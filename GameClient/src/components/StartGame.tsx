@@ -6,6 +6,7 @@ import * as signalR from "@microsoft/signalr";
 import { getCookie, setCookie, userNicknameCookieName } from "../utils/Cookies";
 import { useNotification } from "../utils/NotificationContext";
 import MusicService from "../services/MusicService";
+import DiscordActivityService from "../services/DiscordActivityService";
 
 const StartGame = ({ code }: { code: string | undefined }) => {
     const [nickname, setNickname] = useState(getCookie(userNicknameCookieName) || "");
@@ -17,66 +18,72 @@ const StartGame = ({ code }: { code: string | undefined }) => {
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (!GameService.connection || GameService.connection.state === signalR.HubConnectionState.Disconnected) {
-            GameService.constructor()
-            GameService.startConnection()
-                .then(() => setIsReady(true))
-                .catch(() => {
-                    setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
-                    setIsReady(false);
-                });
-        }
-
-        GameService.connection?.on("ReconnectState", (state: any) => {
-            console.log("Reconnect state code:", state)
-            navigate("/game/" + state, { replace: true });
-        })
-        
-            GameService.onLobbyCreated((roomCode: string) => {
-                navigate(`/lobby/${roomCode}`);
-            });
-
-            GameService.onLobbyJoined((roomCode: string) => {
-                navigate(`/lobby/${roomCode}`);
-            })
-        
-        const ensureConnection = async () => {
+        const initializeConnection = async () => {
             try {
-                if (GameService.getConnectionState() !== window.signalR.HubConnectionState.Connected) {
+                await DiscordActivityService.initialize();
+                const preferredUserId = DiscordActivityService.getUserId() ?? undefined;
 
+                if (!GameService.connection || GameService.connection.state === signalR.HubConnectionState.Disconnected) {
+                    GameService.constructor(preferredUserId);
                     await GameService.startConnection();
                 }
-                setIsReady(true);
-            } catch (error) {
-                console.error("Błąd podczas nawiązywania połączenia z serwerem:", error);
-                setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
-                setIsReady(false);
-            }
-        };
 
-        if (window.signalR && window.signalR.HubConnectionState) {
-            ensureConnection();
-        } else {
+                GameService.connection?.on("ReconnectState", (state: any) => {
+                    console.log("Reconnect state code:", state);
+                    navigate("/game/" + state, { replace: true });
+                });
 
-            if (GameService.getConnectionState() !== 'Connected') {
-                GameService.startConnection()
-                    .then(() => setIsReady(true))
-                    .catch(() => {
+                GameService.onLobbyCreated((roomCode: string) => {
+                    navigate(`/lobby/${roomCode}`);
+                });
+
+                GameService.onLobbyJoined((roomCode: string) => {
+                    navigate(`/lobby/${roomCode}`);
+                });
+
+                const ensureConnection = async () => {
+                    try {
+                        if (GameService.getConnectionState() !== window.signalR.HubConnectionState.Connected) {
+                            await GameService.startConnection();
+                        }
+                        setIsReady(true);
+                    } catch (error) {
+                        console.error("Błąd podczas nawiązywania połączenia z serwerem:", error);
                         setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
                         setIsReady(false);
-                        GameService.constructor()
+                    }
+                };
+
+                if (window.signalR && window.signalR.HubConnectionState) {
+                    ensureConnection();
+                } else {
+                    if (GameService.getConnectionState() !== 'Connected') {
                         GameService.startConnection()
                             .then(() => setIsReady(true))
                             .catch(() => {
                                 setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
                                 setIsReady(false);
-                            });
+                                GameService.constructor(preferredUserId);
+                                GameService.startConnection()
+                                    .then(() => setIsReady(true))
+                                    .catch(() => {
+                                        setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
+                                        setIsReady(false);
+                                    });
+                            }
+                            );
+                    } else {
+                        setIsReady(true);
                     }
-                    );
-            } else {
-                setIsReady(true);
+                }
+            } catch (error) {
+                console.error("Discord Activity init failed:", error);
+                setConnectionError("Nie udało się zainicjalizować Discord Activity. Spróbuj ponownie.");
+                setIsReady(false);
             }
-        }
+        };
+
+        initializeConnection();
         return () => {
             GameService.offRoomCreated();
             GameService.offRoomJoined();
