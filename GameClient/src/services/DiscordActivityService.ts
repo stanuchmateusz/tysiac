@@ -78,8 +78,7 @@ export const DiscordActivityService = {
                 response_type: "code",
                 scope: ["identify"],
                 prompt: "none",
-                state: getState(),
-                redirect_uri: redirectUri
+                state: getState()
             });
 
             const tokenResponse = await exchangeCodeForToken(code);
