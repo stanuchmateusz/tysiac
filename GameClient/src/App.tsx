@@ -9,12 +9,12 @@ import Table from './pages/Table';
 import { NotificationProvider } from './utils/NotificationContext';
 import Notifications from './components/modals/Notifications';
 
-function App() {
+function App({ basename }: { basename: string }) {
   return (
     <NotificationProvider>
       <Notifications />
       <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-neutral-900 via-gray-900 to-blue-950">
-        <BrowserRouter basename={import.meta.env.BASE_URL}>
+        <BrowserRouter basename={basename}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/join/:joinCode?" element={<Home />} />
