@@ -10,6 +10,7 @@ builder.Host.UseSerilog((context, configuration) =>
     configuration.ReadFrom.Configuration(context.Configuration));
 
 builder.Services.AddSignalR();
+builder.Services.AddHttpClient();
 var corsOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>();
 
 builder.Services.AddCors(options =>

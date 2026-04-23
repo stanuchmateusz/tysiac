@@ -14,7 +14,7 @@ function App() {
     <NotificationProvider>
       <Notifications />
       <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-neutral-900 via-gray-900 to-blue-950">
-        <BrowserRouter basename={import.meta.env.BASE_URL}>
+        <BrowserRouter>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/join/:joinCode?" element={<Home />} />

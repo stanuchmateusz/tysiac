@@ -31,6 +31,17 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
     private const int BotTurnDelay = 1200;
     private const int AfterTakeDelay = 2000;
 
+    private string? GetUserIdFromContext()
+    {
+        var httpContext = Context.GetHttpContext();
+        if (httpContext == null)
+        {
+            return null;
+        }
+        var userIdFromQuery = httpContext.Request.Query["userId"];
+        return userIdFromQuery.Count > 0 ? userIdFromQuery[0] : null;
+    }
+
     public override async Task OnConnectedAsync()
     {
         var httpContext = Context.GetHttpContext();
@@ -112,7 +123,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
-        var player = new HumanPlayer(Context.ConnectionId, nickname);
+        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext());
         lobbyManager.JoinRoom(roomCode, player);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
@@ -149,7 +160,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
-        var player = new HumanPlayer(Context.ConnectionId, nickname);
+        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext());
         var roomCode = lobbyManager.CreateRoom(player);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
@@ -224,7 +235,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
             //ignore
         }
     }
-    
+
     public async Task UpdateRoomSettings(string roomCode, GameSettings settings)
     {
         var lobbyService = lobbyManager.GetRoom(roomCode);
@@ -282,7 +293,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
         {
             throw new HubException("Message too long, max length is 512 characters");
         }
-        
+
         await Clients.Groups(roomCode).SendAsync(MessageReceiveMethodName, new { nickname = player.Nickname, message });
     }
 
@@ -436,7 +447,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
         }
     }
 
-    private async Task NotifyRoundSummary(GameService gameService, Tuple<RoundSummary,RoundSummary> roundSummary)
+    private async Task NotifyRoundSummary(GameService gameService, Tuple<RoundSummary, RoundSummary> roundSummary)
     {
         foreach (var player in gameService.Players.Where(p => !p.IsBot))
         {
@@ -482,7 +493,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
                 UserCtx = gameService.GetUserState(player)
             });
         }
-        
+
         while (gameService.CurrentPhase is GamePhase.IncreaseBet or GamePhase.Playing or GamePhase.CardDistribution or GamePhase.Auction)
         {
             var currentPlayer = gameService.GetGameState().CurrentPlayer;

@@ -4,7 +4,6 @@ WORKDIR /app
 COPY package*.json ./
 COPY vite.config.ts ./
 COPY tsconfig*.json ./
-# Use .env.production for production builds
 ARG ENV_FILE=.env
 COPY ${ENV_FILE} .env
 COPY index.html ./

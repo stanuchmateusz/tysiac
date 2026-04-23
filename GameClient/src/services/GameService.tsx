@@ -9,7 +9,12 @@ if (!url) {
 export const GameService = {
 
     connection: null as signalR.HubConnection | null,
-    constructor() {
+    currentUserId: null as string | null,
+    constructor(userId?: string) {
+        this.initConnection(userId);
+    },
+    initConnection: function (userId?: string) {
+        const resolvedUserId = userId ?? getCookie(userIdCookieName);
         if (this.connection &&
             (this.connection.state === signalR.HubConnectionState.Connected ||
                 this.connection.state === signalR.HubConnectionState.Connecting ||
@@ -17,13 +22,18 @@ export const GameService = {
             // Already connected or connecting, do nothing
             return;
         }
+        if (this.connection && this.currentUserId !== resolvedUserId) {
+            this.connection.stop().catch(() => undefined);
+            this.connection = null;
+        }
         if (!this.connection) {
-            const userId = getCookie(userIdCookieName);
+            const encodedUserId = resolvedUserId ? encodeURIComponent(resolvedUserId) : null;
             const connection = new signalR.HubConnectionBuilder()
-                .withUrl(userId ? `${url}/gameHub?userId=${userId}` : `${url}/gameHub`)
+                .withUrl(encodedUserId ? `${url}/gameHub?userId=${encodedUserId}` : `${url}/gameHub`)
                 .withAutomaticReconnect()
                 .build();
             this.connection = connection;
+            this.currentUserId = resolvedUserId ?? null;
         }
     }
     ,

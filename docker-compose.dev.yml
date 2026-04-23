@@ -6,8 +6,6 @@ services:
   frontend:
     ports:
       - "5173:80"
-    environment:
-      - BASE_PATH=/
     build:
       args:
         ENV_FILE: .env.development
