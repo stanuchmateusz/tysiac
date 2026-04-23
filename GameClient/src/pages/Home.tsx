@@ -4,6 +4,7 @@ import Options from "../components/Options";
 import OptionsButton from "../components/OptionButton";
 import { useParams } from "react-router-dom";
 import MusicService from "../services/MusicService";
+import DiscordActivityService from "../services/DiscordActivityService";
 
 export default function Home() {
     const [showOptions, setShowOptions] = useState(false);
@@ -12,11 +13,21 @@ export default function Home() {
     useEffect(() => {
         MusicService.playBackgroundMusic();
 
+        DiscordActivityService.initialize()
+            .then(user => {
+                if (user) {
+                    console.log("Discord user:", user.id, user.username);
+                }
+            })
+            .catch(error => {
+                console.error("Discord Activity init error:", error);
+            });
+
         return () => {
             MusicService.stopBackgroundMusic();
         };
     }, []);
-    
+
     return (
         <>
             <OptionsButton showOptions={() => setShowOptions(true)} />
