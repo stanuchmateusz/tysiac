@@ -7,7 +7,7 @@
 * Connection via signalR
 
 ## How to run:
-I strongly recommend using docker. To run it just git clone the repo and use ```docker-compose up -d ``` Default client adress is http://localhost:5173/
+I strongly recommend using docker. To run it just git clone the repo and use ```make prod ``` Default client adress is http://localhost:5173/
 However if you want to run it without docker then keep in mind that in order to use custom decks you will need to run generate_skins_json.bat/sh script to update skins.json file, and have them in public/asstes/CUSTOM_SKIN_NAME folder
 
 ## Discord Activity integration
@@ -23,9 +23,9 @@ This project supports Discord Embedded Activity auth for identity.
 * DISCORD_REDIRECT_URI (optional, but recommended)
 
 ### Discord developer portal settings
-* Add the embedded app URL: https://maszrum.crabdance.com/tysiac/
+* Add the embedded app URL: https://your.domain.com
 * Add the OAuth2 redirect URL (must match VITE_DISCORD_REDIRECT_URI)
-* Allow the frontend origin in CORS: https://maszrum.crabdance.com
+* Allow the frontend origin in CORS: https://your.domain.com
 
 ### API endpoint
 * POST /api/token - exchanges Discord OAuth2 code for an access token
