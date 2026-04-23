@@ -5,13 +5,11 @@ services:
     environment:
       - DISCORD_CLIENT_ID=your_client_id
       - DISCORD_CLIENT_SECRET=your_client_secret
-      - DISCORD_REDIRECT_URI=https://maszrum.crabdance.com/tysiac/
+      - DISCORD_REDIRECT_URI=https://tysiac.crabdance.com/
 
   frontend:
     ports:
       - "5173:80"
-    environment:
-      - BASE_PATH=/tysiac/
     build:
       args:
         ENV_FILE: .env.production
