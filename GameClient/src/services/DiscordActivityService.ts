@@ -89,6 +89,7 @@ export const DiscordActivityService = {
             });
 
             cachedUser = auth.user as DiscordUser;
+            console.log("Discord user authenticated:", cachedUser);
             return cachedUser;
         })().catch(error => {
             console.error("Discord Activity init failed:", error);
