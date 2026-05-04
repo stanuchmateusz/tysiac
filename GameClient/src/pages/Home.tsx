@@ -39,9 +39,15 @@ export default function Home() {
                     Celem jest zdobycie <span className="font-bold text-blue-400">1000 punktów</span> przez jedną z drużyn.
                 </p>
                 <StartGame code={joinCode} />
-                <p className="text-sm text-gray-400 mt-8">
+                <p className="text-sm text-gray-400 mt-8 flex gap-x-4">
                     <a href="/rules" className="text-blue-400 hover:underline transition-colors duration-150">
                         Zasady gry
+                    </a>
+                    <a href="/terms" className="text-blue-400 hover:underline transition-colors duration-150">
+                        Regulamin
+                    </a>
+                    <a href="/privacy" className="text-blue-400 hover:underline transition-colors duration-150">
+                        Polityka prywatnosci
                     </a>
                 </p>
             </div>
