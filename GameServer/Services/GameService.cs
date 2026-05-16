@@ -588,8 +588,7 @@ public class GameService
         // Check for meld announcement
         Log.Debug("[{Room}] {Player} is putting {Card} on {LastCard} ", RoomCode, player, card, lastCardOnTheTable);
         var allowMeld = settings.GameMode == GameMode.Siadany ||
-                        (settings.GameMode == GameMode.Standard && Round.CardsPlayedInRound == 0);
-
+                        (settings.GameMode == GameMode.Standard && firstCardOnTheTable == null);
         if (allowMeld &&
             (
                 card.Rank == CardRank.Queen &&
