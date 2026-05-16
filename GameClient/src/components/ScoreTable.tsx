@@ -1,4 +1,4 @@
-import { Line } from "react-chartjs-2";
+import { Chart } from "react-chartjs-2";
 import type { UpdateContext } from "../pages/Models";
 import {
     Chart as ChartJS,
@@ -17,10 +17,13 @@ type Props = {
 };
 
 const ScoreTable: React.FC<Props> = ({ gameUserCtx }) => {
-    const rounds = (gameUserCtx?.myTeamScore || []).length;
-    const labels = Array.from({ length: rounds - 1 }).map((_, i) => i + 1);
-    const myScores = (gameUserCtx?.myTeamScore || []).slice(0, rounds).reverse().slice(1);
-    const oppScores = (gameUserCtx?.opponentScore || []).slice(0, rounds).reverse().slice(1);
+    const myScoreRaw = gameUserCtx?.myTeamScore || [];
+    const oppScoreRaw = gameUserCtx?.opponentScore || [];
+    const rounds = Math.min(myScoreRaw.length, oppScoreRaw.length);
+    const dataPoints = Math.max(0, rounds - 1);
+    const labels = Array.from({ length: dataPoints }).map((_, i) => i + 1);
+    const myScores = myScoreRaw.slice(0, rounds).reverse().slice(1);
+    const oppScores = oppScoreRaw.slice(0, rounds).reverse().slice(1);
 
     const data = {
         labels,
@@ -130,7 +133,7 @@ const ScoreTable: React.FC<Props> = ({ gameUserCtx }) => {
             </table>
             {(myScores.length > 1 && oppScores.length > 1) && (
                 <div className="bg-gray-900 rounded-lg p-4 border border-gray-700">
-                    <Line data={data} options={options} height={160} />
+                    <Chart type="line" data={data} options={options} height={160} />
                 </div>
             )}
         </div>

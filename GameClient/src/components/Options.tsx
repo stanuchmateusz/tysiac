@@ -14,7 +14,7 @@ const Options: React.FC<OptionsProps> = ({ isOpen, onClose }) => {
 
     const [musicVolume, setMusicVolume] = useState<number>(() => {
         const savedMusicVolume = getCookie(musicVolumeCookieName);
-        return savedMusicVolume ? parseInt(savedMusicVolume, 10) : 20; // Default 20%
+        return savedMusicVolume ? parseInt(savedMusicVolume, 10) : 10; // Default 10%
     });
     const [soundVolume, setSoundVolume] = useState<number>(() => {
         const savedSoundVolume = getCookie(soundVolumeCookieName);
