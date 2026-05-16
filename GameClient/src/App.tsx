@@ -4,6 +4,8 @@ import Home from './pages/Home';
 import Forbidden from './pages/errors/Forbidden';
 import NotFound from './pages/errors/NotFound';
 import Rules from './pages/Rules';
+import Terms from './pages/Terms';
+import Privacy from './pages/Privacy';
 import Lobby from './pages/Lobby';
 import Table from './pages/Table';
 import { NotificationProvider } from './utils/NotificationContext';
@@ -21,6 +23,8 @@ function App() {
             <Route path="/lobby/:gameCode" element={<Lobby />} />
             <Route path="/game/:gameCode" element={<Table />} />
             <Route path='/rules' element={<Rules />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/privacy" element={<Privacy />} />
             {/* Error pages */}
             <Route path="/403" element={<Forbidden />} />
             <Route path="/404" element={<NotFound />} />

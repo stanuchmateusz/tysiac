@@ -3,7 +3,7 @@ import GameService from "../services/GameService";
 import { ParseHubExcepion, MapErrorMessage } from "../utils/ErrorParser";
 import { useNavigate } from "react-router-dom";
 import * as signalR from "@microsoft/signalr";
-import { getCookie, setCookie, userNicknameCookieName } from "../utils/Cookies";
+import { getCookie, setCookie, userIdCookieName, userNicknameCookieName } from "../utils/Cookies";
 import { useNotification } from "../utils/NotificationContext";
 import MusicService from "../services/MusicService";
 import DiscordActivityService from "../services/DiscordActivityService";
@@ -20,8 +20,17 @@ const StartGame = ({ code }: { code: string | undefined }) => {
     useEffect(() => {
         const initializeConnection = async () => {
             try {
-                await DiscordActivityService.initialize();
-                const preferredUserId = DiscordActivityService.getUserId() ?? undefined;
+                const discordUser = await DiscordActivityService.initialize();
+                const preferredUserId = discordUser?.id ?? DiscordActivityService.getUserId() ?? undefined;
+
+                if (preferredUserId) {
+                    setCookie(userIdCookieName, preferredUserId, 30);
+                }
+
+                if (discordUser?.username && nickname.trim().length === 0) {
+                    setNickname(discordUser.username);
+                    setCookie(userNicknameCookieName, discordUser.username, 30);
+                }
 
                 if (!GameService.connection || GameService.connection.state === signalR.HubConnectionState.Disconnected) {
                     GameService.constructor(preferredUserId);

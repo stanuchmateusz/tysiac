@@ -23,8 +23,6 @@ let cachedUser: DiscordUser | null = null;
 let cachedToken: string | null = null;
 let initPromise: Promise<DiscordUser | null> | null = null;
 
-const isEmbedded = () => window.parent !== window;
-
 const exchangeCodeForToken = async (code: string): Promise<DiscordAuthResponse> => {
     if (!backendUrl) {
         throw new Error("VITE_BACKEND_URL is not defined");
@@ -63,7 +61,8 @@ export const DiscordActivityService = {
         }
 
         initPromise = (async () => {
-            if (!clientId || !isEmbedded()) {
+            if (!clientId) {
+                console.warn("VITE_DISCORD_CLIENT_ID is not defined, skipping Discord Activity initialization");
                 return null;
             }
 
@@ -101,7 +100,6 @@ export const DiscordActivityService = {
     getUser: () => cachedUser,
     getUserId: () => cachedUser?.id ?? null,
     getToken: () => cachedToken,
-    isEmbedded
 };
 
 export default DiscordActivityService;
