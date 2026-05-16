@@ -16,19 +16,19 @@ namespace GameServer.Services;
 public class GameService
 {
     private const int WinRequiredPoints = 1000;
+    private const int MinPlayersStandard = 2;
+    private const int MaxPlayersStandard = 3;
 
     public readonly ImmutableHashSet<IPlayer> Players;
-    private IPlayer Player1 { get; set; }
-    private IPlayer Player2 { get; set; }
-    private IPlayer Player3 { get; set; }
-    private IPlayer Player4 { get; set; }
+    private readonly List<IPlayer> _orderedPlayers = new();
+    private readonly List<Team> _teams = new();
+    private readonly Dictionary<Team, Stack<int>> _teamScores = new();
+    private int _targetHandSize;
 
     private Round Round { get; set; }
 
     private readonly Stack<ICard> _deck = [];
 
-    private Stack<int> _pointsTeam1 = new();
-    private Stack<int> _pointsTeam2 = new();
     public GamePhase CurrentPhase { get; set; } = GamePhase.Start;
     public string RoomCode { get; }
     private HashSet<IPlayer> DisconnectedPlayers { get; set; } = [];
@@ -41,12 +41,11 @@ public class GameService
         settings = lobbyCtx.GameSettings;
         Players = [.. lobbyCtx.Players];
         _humanPlayersCount = Players.Count(player => !player.IsBot);
-        _pointsTeam1.Push(0);
-        _pointsTeam2.Push(0);
         ShuffleDeck(
             InitCards()
             )
             .ForEach(_deck.Push);
+        _targetHandSize = _deck.Count / Players.Count;
         InitGame(lobbyCtx);
     }
 
@@ -61,28 +60,53 @@ public class GameService
 
     private void InitGame(LobbyContext lobbyCtx)
     {
-        //set players sequence
-        Player1 = lobbyCtx.Team1[0];
-        Player2 = lobbyCtx.Team2[0];
-        Player3 = lobbyCtx.Team1[1];
-        Player4 = lobbyCtx.Team2[1];
+        _orderedPlayers.Clear();
+        _teams.Clear();
+        _teamScores.Clear();
 
-        Player1.Team = Team.Team1;
-        Player2.Team = Team.Team2;
-        Player3.Team = Team.Team1;
-        Player4.Team = Team.Team2;
+        if (settings.GameMode == GameMode.Siadany)
+        {
+            if (lobbyCtx.Team1.Count != 2 || lobbyCtx.Team2.Count != 2)
+                throw new InvalidOperationException("Siadany requires 2 players per team");
+
+            _orderedPlayers.Add(lobbyCtx.Team1[0]);
+            _orderedPlayers.Add(lobbyCtx.Team2[0]);
+            _orderedPlayers.Add(lobbyCtx.Team1[1]);
+            _orderedPlayers.Add(lobbyCtx.Team2[1]);
+
+            lobbyCtx.Team1[0].Team = Team.Team1;
+            lobbyCtx.Team1[1].Team = Team.Team1;
+            lobbyCtx.Team2[0].Team = Team.Team2;
+            lobbyCtx.Team2[1].Team = Team.Team2;
+
+            _teams.Add(Team.Team1);
+            _teams.Add(Team.Team2);
+        }
+        else
+        {
+            var availableTeams = new[] { Team.Team1, Team.Team2, Team.Team3, Team.Team4 };
+            _orderedPlayers.AddRange(lobbyCtx.Players);
+            for (var i = 0; i < _orderedPlayers.Count; i++)
+            {
+                _orderedPlayers[i].Team = availableTeams[i];
+                _teams.Add(availableTeams[i]);
+            }
+        }
+
+        foreach (var team in _teams.Distinct())
+        {
+            _teamScores[team] = new Stack<int>(new[] { 0 });
+        }
 
         Round = new Round
         {
-            TurnQueue = new Queue<IPlayer>()
+            TurnQueue = new Queue<IPlayer>(),
+            TeamPoints = _teams.Distinct().ToDictionary(team => team, _ => 0),
+            TeamWonAnyTake = _teams.Distinct().ToDictionary(team => team, _ => false)
         };
 
-        Round.TurnQueue.Enqueue(Player1);
-        Round.TurnQueue.Enqueue(Player2);
-        Round.TurnQueue.Enqueue(Player3);
-        Round.TurnQueue.Enqueue(Player4);
-        Round.OrginalTurnQueue = new Queue<IPlayer>(Round.TurnQueue);
-        Round.CurrentBidWinner = Player4;
+        StartQueueFromPlayer(_orderedPlayers[0]);
+        Round.CurrentBidWinner = GetRightPlayer(_orderedPlayers[0]);
     }
 
     /// <summary>
@@ -121,7 +145,11 @@ public class GameService
     private void CreateAndInitNewRound(IPlayer startingPlayer)
     {
         Log.Information("[{Room}] Creating new round", RoomCode);
-        Round = new Round();
+        Round = new Round
+        {
+            TeamPoints = _teams.Distinct().ToDictionary(team => team, _ => 0),
+            TeamWonAnyTake = _teams.Distinct().ToDictionary(team => team, _ => false)
+        };
         StartQueueFromPlayer(startingPlayer);
         Round.CurrentBidWinner = GetRightPlayer(startingPlayer);
         _deck.Clear(); //should be empty at the start of the round but clear anyway
@@ -134,10 +162,14 @@ public class GameService
 
     private void StartQueueFromPlayer(IPlayer player)
     {
-        Round.TurnQueue.Enqueue(player);
-        Round.TurnQueue.Enqueue(GetLeftPlayer(player));
-        Round.TurnQueue.Enqueue(GetTeammate(player));
-        Round.TurnQueue.Enqueue(GetRightPlayer(player));
+        var startIndex = _orderedPlayers.IndexOf(player);
+        if (startIndex < 0)
+            throw new ArgumentException("Player not in turn order");
+
+        for (var i = 0; i < _orderedPlayers.Count; i++)
+        {
+            Round.TurnQueue.Enqueue(_orderedPlayers[(startIndex + i) % _orderedPlayers.Count]);
+        }
         Round.OrginalTurnQueue = new Queue<IPlayer>(Round.TurnQueue);
     }
 
@@ -160,7 +192,7 @@ public class GameService
                 case GamePhase.Auction:
                     {
                         Log.Debug("[{Room}] GamePhase.Auction", RoomCode);
-                        if (Round.Pass.Count < 3)
+                        if (Round.Pass.Count < _orderedPlayers.Count - 1)
                         {
                             StartQueueFromPlayer(Round.OrginalTurnQueue.First());
                             // filter the queue - remove players that passed
@@ -173,7 +205,7 @@ public class GameService
                 case GamePhase.Playing:
                     {
                         Log.Debug("[{Room}] GamePhase.Playing", RoomCode);
-                        if (Round.CurrentCardsOnTable.Count < 4)
+                        if (Round.CurrentCardsOnTable.Count < _orderedPlayers.Count)
                         {
                             //queue is empty and there aren't 4 cards on the table
                             //(case after change of gamePhase From Card dist to Playing)
@@ -201,65 +233,74 @@ public class GameService
         Log.Debug("[{Room}] Turn advanced to player {Player}", RoomCode, Round.TurnQueue.Peek());
     }
 
-    private IPlayer GetTeammate(IPlayer player)
-    {
-        ArgumentNullException.ThrowIfNull(player);
-        var teammate = Players.FirstOrDefault(p => p.Team == player.Team && p.Id != player.Id);
-        if (teammate == null)
-            throw new ArgumentException("Cannot find teammate for player " + player);
-        return teammate;
-    }
-
     private IPlayer GetLeftPlayer(IPlayer player)
     {
         ArgumentNullException.ThrowIfNull(player);
-
-        if (player == Player1)
-            return Player2;
-        if (player == Player2)
-            return Player3;
-        if (player == Player3)
-            return Player4;
-        if (player == Player4)
-            return Player1;
-
-        throw new ArgumentException("Unknown player");
+        var index = _orderedPlayers.IndexOf(player);
+        if (index < 0)
+            throw new ArgumentException("Unknown player");
+        return _orderedPlayers[(index + 1) % _orderedPlayers.Count];
     }
 
     private IPlayer GetRightPlayer(IPlayer player)
     {
         ArgumentNullException.ThrowIfNull(player);
-
-        if (player == Player1)
-            return Player4;
-        if (player == Player2)
-            return Player1;
-        if (player == Player3)
-            return Player2;
-        if (player == Player4)
-            return Player3;
-
-        throw new ArgumentException("Unknown player");
+        var index = _orderedPlayers.IndexOf(player);
+        if (index < 0)
+            throw new ArgumentException("Unknown player");
+        return _orderedPlayers[(index - 1 + _orderedPlayers.Count) % _orderedPlayers.Count];
     }
 
     private Stack<int> GetTeamPoints(IPlayer player, bool enemy = false)
     {
-        if (player.Team == Team.Team1)
-        {
-            return enemy ? _pointsTeam2 : _pointsTeam1;
-        }
-        //team 2
-        return enemy ? _pointsTeam1 : _pointsTeam2;
+        if (player.Team == null)
+            throw new ArgumentException("Player team is not set");
+
+        return enemy ? GetOpponentsScoreStack(player.Team.Value) : _teamScores[player.Team.Value];
     }
 
     private int GetTeamRoundPoints(IPlayer player, bool enemy = false)
     {
-        if (player.Team == Team.Team1)
+        if (player.Team == null)
+            throw new ArgumentException("Player team is not set");
+
+        return enemy ? GetOpponentsRoundPoints(player.Team.Value) : Round.TeamPoints[player.Team.Value];
+    }
+
+    private Stack<int> GetOpponentsScoreStack(Team team)
+    {
+        var opponentTeams = _teams.Where(t => t != team).Distinct().ToList();
+        return BuildAggregateScoreStack(opponentTeams);
+    }
+
+    private int GetOpponentsRoundPoints(Team team)
+    {
+        var opponentTeams = _teams.Where(t => t != team).Distinct();
+        return opponentTeams.Sum(t => Round.TeamPoints[t]);
+    }
+
+    private Stack<int> BuildAggregateScoreStack(IEnumerable<Team> teams)
+    {
+        var teamList = teams.ToList();
+        if (teamList.Count == 0)
+            return new Stack<int>(new[] { 0 });
+
+        var scoreArrays = teamList.Select(t => _teamScores[t].ToArray()).ToList();
+        var maxLength = scoreArrays.Max(arr => arr.Length);
+        var sums = new int[maxLength];
+
+        for (var i = 0; i < maxLength; i++)
         {
-            return enemy ? Round.Team2Points : Round.Team1Points;
+            var total = 0;
+            foreach (var arr in scoreArrays)
+            {
+                if (i < arr.Length)
+                    total += arr[i];
+            }
+            sums[i] = total;
         }
-        //team 2
-        return enemy ? Round.Team1Points : Round.Team2Points;
+
+        return new Stack<int>(sums.Reverse());
     }
 
     /// <summary>
@@ -277,6 +318,7 @@ public class GameService
                 Round.CurrentCardsOnTable,
                 Round.TrumpSuit.GetValueOrDefault(),
                 Round.CurrentBet,
+                settings.GameMode,
                 DisconnectedPlayers,
                 Round.Pass,
                 CurrentPhase == GamePhase.ShowTable ? DetermineTakeWinner() : null
@@ -292,31 +334,42 @@ public class GameService
     /// <exception cref="ArgumentException">Thrown if the <paramref name="player"/>'s teammate cannot be found (which implies an invalid game state).</exception>
     public UserContext GetUserState(IPlayer player)
     {
-        var teammate = GetTeammate(player);
-        var leftPlayer = GetLeftPlayer(player);
-        var rightPlayer = GetRightPlayer(player);
+        var startIndex = _orderedPlayers.IndexOf(player);
+        if (startIndex < 0)
+            throw new ArgumentException("Player not in turn order");
+
+        var otherPlayers = new List<IPlayer>();
+        for (var i = 1; i < _orderedPlayers.Count; i++)
+        {
+            otherPlayers.Add(_orderedPlayers[(startIndex + i) % _orderedPlayers.Count]);
+        }
+
+        if (player.Team == null)
+            throw new ArgumentException("Team must be set at this point");
         return new UserContext(
             player,
-            teammate,
-            leftPlayer,
-            rightPlayer,
+            otherPlayers,
+            player.Team.Value,
             GetTeamPoints(player),
-            GetTeamPoints(player, true), GetTeamRoundPoints(player), GetTeamRoundPoints(player, true));
+            GetTeamPoints(player, true),
+            GetTeamRoundPoints(player),
+            GetTeamRoundPoints(player, true));
     }
 
     private void DealCards()
     {
-        for (var i = 0; i < 5; i++)
+        var initialHandSize = _targetHandSize - 1;
+        for (var i = 0; i < initialHandSize; i++)
         {
-            Player1.Hand.Add(_deck.Pop());
-            Player2.Hand.Add(_deck.Pop());
-            Player3.Hand.Add(_deck.Pop());
-            Player4.Hand.Add(_deck.Pop());
+            foreach (var player in _orderedPlayers)
+            {
+                player.Hand.Add(_deck.Pop());
+            }
         }
-        SortCards(Player1);
-        SortCards(Player2);
-        SortCards(Player3);
-        SortCards(Player4);
+        foreach (var player in _orderedPlayers)
+        {
+            SortCards(player);
+        }
         Round.Musik = _deck.ToList();
         _deck.Clear();
     }
@@ -338,7 +391,9 @@ public class GameService
     /// <exception cref="InvalidOperationException">Thrown if the number of players is not equal to 4.</exception>
     public void StartGame()
     {
-        if (Players.Count != 4)
+        if (settings.GameMode == GameMode.Siadany && Players.Count != 4)
+            throw new InvalidOperationException("Game not ready to start");
+        if (settings.GameMode == GameMode.Standard && (Players.Count < MinPlayersStandard || Players.Count > MaxPlayersStandard))
             throw new InvalidOperationException("Game not ready to start");
 
         DealCards();
@@ -395,7 +450,7 @@ public class GameService
 
         Round.Pass.Add(player);
         Log.Debug("[{Room}] Player {Player} passed", RoomCode, player);
-        if (Round.Pass.Count == 3 && CurrentPhase == GamePhase.Auction)
+        if (Round.Pass.Count == _orderedPlayers.Count - 1 && CurrentPhase == GamePhase.Auction)
         {
             var winner = Round.CurrentBidWinner;
             Log.Debug("[{Room}] Player {Player} won auction", RoomCode, winner);
@@ -442,11 +497,11 @@ public class GameService
 
         if (distributor != Round.TurnQueue.Peek())
             throw new InvalidOperationException("It's not your turn");
-        
-        if (target.Hand.Count > 5)
-            throw new InvalidOperationException("Target player already has 6 cards");
 
-        if (distributor.Hand.Count <= 6)            
+        if (target.Hand.Count >= _targetHandSize)
+            throw new InvalidOperationException("Target player already has enough cards");
+
+        if (distributor.Hand.Count <= _targetHandSize)
             throw new InvalidOperationException("You have already distributed all your cards");
 
         var cardToGive = distributor.Hand.FirstOrDefault(c => c.ShortName == cardToGiveShortName);
@@ -458,13 +513,13 @@ public class GameService
         target.Hand.Add(cardToGive);
 
         // check if all cards are distributed
-        if (distributor.Hand.Count == 6)
+        if (_orderedPlayers.All(p => p.Hand.Count == _targetHandSize))
         {
-            SortCards(Player1);
-            SortCards(Player2);
-            SortCards(Player3);
-            SortCards(Player4);
-            // All players should have 6 cards, move to playing phase
+            foreach (var player in _orderedPlayers)
+            {
+                SortCards(player);
+            }
+            // All players have target hand size, move to playing phase
             CurrentPhase = GamePhase.Playing;
             Log.Debug("[{Room}] All cards distributed, moving to playing phase", RoomCode);
         }
@@ -532,7 +587,10 @@ public class GameService
 
         // Check for meld announcement
         Log.Debug("[{Room}] {Player} is putting {Card} on {LastCard} ", RoomCode, player, card, lastCardOnTheTable);
-        if (
+        var allowMeld = settings.GameMode == GameMode.Siadany ||
+                        (settings.GameMode == GameMode.Standard && Round.CardsPlayedInRound == 0);
+
+        if (allowMeld &&
             (
                 card.Rank == CardRank.Queen &&
                 player.Hand.Any(c => c.Suit == card.Suit && c.Rank == CardRank.King) &&
@@ -551,7 +609,7 @@ public class GameService
                     player.Nickname, card.ShortName);
                 Round.TrumpSuit = card.Suit;
             }
-            else
+            else if (settings.GameMode == GameMode.Siadany)
             {
                 Log.Debug("[{Room}] New Trump will be announced next round", RoomCode);
                 Round.QueuedTrumpSuit = card.Suit;
@@ -560,8 +618,9 @@ public class GameService
                 player.Team ?? throw new ArgumentException("Team must be set at this point")));
         }
         Round.CurrentCardsOnTable.Add(card);
+        Round.CardsPlayedInRound++;
         Log.Debug("[{Room}] Player {Player} played card {Card}, and there are {X} cards on the table", RoomCode, player.Nickname, card.ShortName, Round.CurrentCardsOnTable.Count);
-        if (Round.CurrentCardsOnTable.Count == 4)
+        if (Round.CurrentCardsOnTable.Count == _orderedPlayers.Count)
         {
             CurrentPhase = GamePhase.ShowTable;
         }
@@ -582,28 +641,23 @@ public class GameService
     /// updating the trump suit if a new one was announced, clearing the table,
     /// and setting up the next turn. If all cards have been played, it proceeds to end the round.
     /// </summary>
-    public Tuple<RoundSummary,RoundSummary>? CompleteTake()
+    public Dictionary<Team, RoundSummary>? CompleteTake()
     {
         var winner = DetermineTakeWinner();
 
         //dequeue trump suit (if required)
-        if (Round.QueuedTrumpSuit != null)
+        if (settings.GameMode == GameMode.Siadany && Round.QueuedTrumpSuit != null)
         {
             Round.TrumpSuit = Round.QueuedTrumpSuit;
             Round.QueuedTrumpSuit = null;
         }
 
         var trickPoints = Round.CurrentCardsOnTable.Sum(card => card.Points);
-        if (winner.Team == Team.Team1)
-        {
-            Round.Team1Points += trickPoints;
-            Round.Team1WonAnyTake = true;
-        }
-        else
-        {
-            Round.Team2Points += trickPoints;
-            Round.Team2WonAnyTake = true;
-        }
+        if (winner.Team == null)
+            throw new ArgumentException("Winner team is not set");
+
+        Round.TeamPoints[winner.Team.Value] += trickPoints;
+        Round.TeamWonAnyTake[winner.Team.Value] = true;
 
         // Clear the current cards on the table 
         Round.CurrentCardsOnTable.Clear();
@@ -613,10 +667,7 @@ public class GameService
         StartQueueFromPlayer(winner);
 
         // check if all players have played their cards
-        if (Player1.Hand.Count == 0 &&
-            Player2.Hand.Count == 0 &&
-            Player3.Hand.Count == 0 &&
-            Player4.Hand.Count == 0)
+        if (_orderedPlayers.All(player => player.Hand.Count == 0))
         {
             return EndRound();
         }
@@ -662,83 +713,62 @@ public class GameService
 
     private int TrumpPointsForTeam(Team team)
     {
-        var teamHasAnyPoints = (team == Team.Team1 && Round.Team1WonAnyTake) || (team == Team.Team2 && Round.Team2WonAnyTake);
+        var teamHasAnyPoints = Round.TeamWonAnyTake.TryGetValue(team, out var hasWon) && hasWon;
         var trumps = Round.SuitToTeam.Where(x => x.Item2 == team);
         return teamHasAnyPoints ? trumps.Sum(tuple => CardUtils.GetTrumpPoints(tuple.Item1)) : 0;
     }
 
-    private Tuple<RoundSummary,RoundSummary>? EndRound()
+    private Dictionary<Team, RoundSummary>? EndRound()
     {
-        Log.Information("[{Room}]  Round ended. Team 1 points: {PointsTeam1}, Team 2 points: {PointsTeam2}", RoomCode, Round.Team1Points, Round.Team2Points);
+        Log.Information("[{Room}] Round ended. Team points: {TeamPoints}", RoomCode, Round.TeamPoints);
 
-        // Check if the team that won the round has enough points to win the bet
         var betWinner = Round.CurrentBidWinner;
-        const int threshold = WinRequiredPoints - WinRequiredPoints / 10; //900 
-        if (betWinner.Team == Team.Team1)
+        if (betWinner.Team == null)
+            throw new ArgumentException("Bet winner team is not set");
+
+        const int threshold = WinRequiredPoints - WinRequiredPoints / 10; //900
+        foreach (var team in _teams.Distinct())
         {
-            var finalPoints = Round.Team1Points + TrumpPointsForTeam(Team.Team1);
-
-            if (finalPoints >= Round.CurrentBet)
+            var roundPoints = Round.TeamPoints[team] + TrumpPointsForTeam(team);
+            if (team == betWinner.Team.Value)
             {
-                Log.Debug("[{Room}] Team 1 managed to get required points {Points}/{BetAmount} ", RoomCode, finalPoints, Round.CurrentBet);
-                var earnedPoints = settings.UnlimitedWin ? RoundTo10(finalPoints) : Round.CurrentBet;
-                _pointsTeam1.Push(_pointsTeam1.Peek() + earnedPoints);
+                if (roundPoints >= Round.CurrentBet)
+                {
+                    Log.Debug("[{Room}] Team {Team} met bet {Points}/{BetAmount}", RoomCode, team, roundPoints, Round.CurrentBet);
+                    var earnedPoints = settings.UnlimitedWin ? RoundTo10(roundPoints) : Round.CurrentBet;
+                    _teamScores[team].Push(_teamScores[team].Peek() + earnedPoints);
+                }
+                else
+                {
+                    Log.Debug("[{Room}] Team {Team} failed bet {Points}/{BetAmount}", RoomCode, team, roundPoints, Round.CurrentBet);
+                    _teamScores[team].Push(_teamScores[team].Peek() - Round.CurrentBet);
+                }
             }
             else
             {
-                Log.Debug("[{Room}] Team 1 failed to get required points {Points}/{BetAmount} ", RoomCode, finalPoints, Round.CurrentBet);
-                _pointsTeam1.Push(_pointsTeam1.Peek() - Round.CurrentBet);
-            }
-
-            var pointsTeam2 = RoundTo10(Round.Team2Points) + TrumpPointsForTeam(Team.Team2);
-
-            if (_pointsTeam2.Peek() < threshold)
-            {
-                Log.Debug("[{Room}] Team 2 got {Points} ", RoomCode, pointsTeam2);
-                _pointsTeam2.Push(_pointsTeam2.Peek() + pointsTeam2);
-            }
-            else
-            {
-                Log.Debug("[{Room}] Team 2 did not get enough points, no points added", RoomCode);
-                _pointsTeam2.Push(_pointsTeam2.Peek());
+                var teamBasePoints = RoundTo10(Round.TeamPoints[team]) + TrumpPointsForTeam(team);
+                if (_teamScores[team].Peek() < threshold)
+                {
+                    Log.Debug("[{Room}] Team {Team} got {Points}", RoomCode, team, teamBasePoints);
+                    _teamScores[team].Push(_teamScores[team].Peek() + teamBasePoints);
+                }
+                else
+                {
+                    Log.Debug("[{Room}] Team {Team} did not get enough points, no points added", RoomCode, team);
+                    _teamScores[team].Push(_teamScores[team].Peek());
+                }
             }
         }
-        else // betWinner.Team == Team.Team2
-        {
-            var finalPoints = Round.Team2Points + TrumpPointsForTeam(Team.Team2);
-            if (finalPoints >= Round.CurrentBet)
-            {
-                Log.Debug("[{Room}] Team 2 managed to get required points {Points}/{BetAmount} ", RoomCode, finalPoints, Round.CurrentBet);
-                var earnedPoints = settings.UnlimitedWin ? RoundTo10(finalPoints) : Round.CurrentBet;
-                _pointsTeam2.Push(_pointsTeam2.Peek() + earnedPoints);
-            }
-            else
-            {
-                Log.Debug("[{Room}] Team 2 failed to get required points {Points}/{BetAmount} ", RoomCode, finalPoints, Round.CurrentBet);
-                _pointsTeam2.Push(_pointsTeam2.Peek() - Round.CurrentBet);
-            }
-            var pointsTeam1 = RoundTo10(Round.Team1Points) + TrumpPointsForTeam(Team.Team1);
-            if (_pointsTeam1.Peek() < threshold)
-            {
-                Log.Debug("[{Room}] Team 1 got {Points} ", RoomCode, pointsTeam1);
-                _pointsTeam1.Push(_pointsTeam1.Peek() + pointsTeam1);
-            }
-            else
-            {
-                Log.Debug("[{Room}] Team 1 did not get enough points, no points added", RoomCode);
-                _pointsTeam1.Push(_pointsTeam1.Peek());
-            }
-        }
-        Log.Debug("[{Room}] Points after round: Team 1: {PointsTeam1}, Team 2: {PointsTeam2}", RoomCode, _pointsTeam1, _pointsTeam2);
+        Log.Debug("[{Room}] Points after round: {Points}", RoomCode, _teamScores.ToDictionary(k => k.Key, v => v.Value.Peek()));
 
         if (IsGameOver())
         {
-            Log.Information("[{Room}] Game over! Team 1 points: {PointsTeam1}, Team 2 points: {PointsTeam2}", RoomCode, _pointsTeam1, _pointsTeam2);
+            //Log.Information("[{Room}] Game over! Team 1 points: {PointsTeam1}, Team 2 points: {PointsTeam2}", RoomCode, _pointsTeam1, _pointsTeam2);
             FinishGame();
             return null;
         }
-        var summary = new Tuple<RoundSummary, RoundSummary>(CreateRoundSummary(Team.Team1),CreateRoundSummary(Team.Team2));
-        
+        var summary = _teams.Distinct().ToDictionary(team => team, CreateRoundSummary);
+
         CurrentPhase = GamePhase.Auction;
         Log.Debug("[{Room}] Game reset to start phase", RoomCode);
         var lastRoomStartPlayer = Round.OrginalTurnQueue.First();
@@ -749,51 +779,42 @@ public class GameService
 
     private RoundSummary CreateRoundSummary(Team team)
     {
-        var team1Melds = Round.Team1WonAnyTake
-            ? Round.SuitToTeam.Where(x => x.Item2 == Team.Team1).Select(tuple => tuple.Item1)
+        var opponentTeams = _teams.Where(t => t != team).Distinct().ToList();
+        var teamWonAnyTake = Round.TeamWonAnyTake.TryGetValue(team, out var won) && won;
+        var teamMelds = teamWonAnyTake
+            ? Round.SuitToTeam.Where(x => x.Item2 == team).Select(tuple => tuple.Item1)
             : [];
-        var team2Melds =  Round.Team2WonAnyTake
-            ? Round.SuitToTeam.Where(x => x.Item2 == Team.Team2).Select(tuple => tuple.Item1)
-            : [];
-        
-        var tempTeam1 = _pointsTeam1.ToArray();
-        var tempTeam2 = _pointsTeam2.ToArray();
-        var team1FinalPoints = tempTeam1[0] - tempTeam1[1];
-        var team2FinalPoints = tempTeam2[0]- tempTeam2[1];
-        if (team == Team.Team1)
-        {
-            return new RoundSummary(
-                Round.CurrentBet, 
-                Round.CurrentBidWinner.Team == team,
-                Round.Team1Points,
-                Round.Team2Points,
-                team1Melds.ToArray(),
-                team2Melds.ToArray(),
-                team1FinalPoints,
-                team2FinalPoints
-                );
-        }
-        else
-        {
-            return new RoundSummary(
-                Round.CurrentBet, 
-                Round.CurrentBidWinner.Team == team,
-                Round.Team2Points,
-                Round.Team1Points,
-                team2Melds.ToArray(),
-                team1Melds.ToArray(),
-                team2FinalPoints,
-                team1FinalPoints
-            );
-        }
+
+        var opponentMelds = opponentTeams
+            .Where(t => Round.TeamWonAnyTake.TryGetValue(t, out var oppWon) && oppWon)
+            .SelectMany(t => Round.SuitToTeam.Where(x => x.Item2 == t).Select(tuple => tuple.Item1));
+
+        var teamScoreDelta = GetScoreDelta(_teamScores[team]);
+        var opponentScoreDelta = opponentTeams.Sum(t => GetScoreDelta(_teamScores[t]));
+
+        return new RoundSummary(
+            Round.CurrentBet,
+            Round.CurrentBidWinner.Team == team,
+            Round.TeamPoints[team],
+            opponentTeams.Sum(t => Round.TeamPoints[t]),
+            teamMelds.ToArray(),
+            opponentMelds.ToArray(),
+            teamScoreDelta,
+            opponentScoreDelta
+        );
+    }
+
+    private static int GetScoreDelta(Stack<int> scores)
+    {
+        var values = scores.ToArray();
+        if (values.Length <= 1)
+            return values.Length == 0 ? 0 : values[0];
+        return values[0] - values[1];
     }
     private bool IsGameOver()
     {
-        return
-            _pointsTeam1.Peek() >= WinRequiredPoints ||
-            _pointsTeam2.Peek() >= WinRequiredPoints ||
-            _pointsTeam1.Peek() <= -WinRequiredPoints ||
-            _pointsTeam2.Peek() <= -WinRequiredPoints;
+        return _teamScores.Values.Any(stack =>
+            stack.Peek() >= WinRequiredPoints || stack.Peek() <= -WinRequiredPoints);
     }
 
     private void FinishGame()

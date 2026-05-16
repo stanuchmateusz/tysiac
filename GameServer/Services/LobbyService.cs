@@ -1,6 +1,7 @@
 using GameServer.Models;
 using GameServer.Models.Context;
 using GameServer.Models.impl;
+using GameServer.Models.Enums;
 using GameServer.Utils;
 
 namespace GameServer.Services;
@@ -31,6 +32,12 @@ public class LobbyService(string code, IPlayer host)
     {
         Context.GameSettings.UnlimitedWin = settings.UnlimitedWin;
         Context.GameSettings.AllowRaise = settings.AllowRaise;
+        Context.GameSettings.GameMode = settings.GameMode;
+        if (Context.GameSettings.GameMode == GameMode.Standard)
+        {
+            Context.Team1.Clear();
+            Context.Team2.Clear();
+        }
     }
 
     public IPlayer? GetPlayer(string ContextConnectionId)
@@ -40,7 +47,8 @@ public class LobbyService(string code, IPlayer host)
 
     public bool AddPlayer(IPlayer player)
     {
-        if (BannedPlayers.Contains(player.Id) || (Context.Players.Count > 3))
+        var maxPlayers = Context.GameSettings.GameMode == GameMode.Standard ? 3 : 4;
+        if (BannedPlayers.Contains(player.Id) || Context.Players.Count >= maxPlayers)
             return false;
         Context.Players.Add(player);
         return true;
@@ -69,25 +77,45 @@ public class LobbyService(string code, IPlayer host)
 
     public int AddBots()
     {
+        if (Context.GameSettings.GameMode == GameMode.Standard)
+        {
+            if (Context.Players.Count >= 3)
+                return 0;
+
+            var addedBotsStandard = 0;
+            var totalBots = Context.Players.Count(player => player.ConnectionId.Contains(AIPlayer.AiPrefix));
+            while (Context.Players.Count < 3 && totalBots < 3)
+            {
+                var bot = new AIPlayer("BOT " + RandomUtils.GenerateRandomName());
+                Context.Players.Add(bot);
+                addedBotsStandard++;
+                totalBots++;
+            }
+            return addedBotsStandard;
+        }
+
         if (Context.Players.Count == 4)
             return 0; // No bots needed, max players reached
         if (Context.Team1.Count == 2 && Context.Team2.Count == 2)
             return 0; // No bots needed, both teams are full
 
-        var addedBots = Context.Players.Count(player => player.ConnectionId.Contains(AIPlayer.AiPrefix));
-        while (Context.Players.Count != 4 && Context.Team1.Count != 2 && addedBots != 3)
+        var addedBots = 0;
+        var totalBotsSiadany = Context.Players.Count(player => player.ConnectionId.Contains(AIPlayer.AiPrefix));
+        while (Context.Players.Count != 4 && Context.Team1.Count != 2 && totalBotsSiadany < 3)
         {
             var bot = new AIPlayer("BOT " + RandomUtils.GenerateRandomName());
             Context.Players.Add(bot);
             Context.Team1.Add(bot);
             addedBots++;
+            totalBotsSiadany++;
         }
-        while (Context.Players.Count != 4 && Context.Team2.Count != 2 && addedBots != 3)
+        while (Context.Players.Count != 4 && Context.Team2.Count != 2 && totalBotsSiadany < 3)
         {
             var bot = new AIPlayer("BOT " + RandomUtils.GenerateRandomName());
             Context.Players.Add(bot);
             Context.Team2.Add(bot);
             addedBots++;
+            totalBotsSiadany++;
         }
         return addedBots;
     }
@@ -112,17 +140,26 @@ public class LobbyService(string code, IPlayer host)
 
     public bool IsLobbyReady()
     {
-        return Context.Players.Count >= 4 && Context.Team1.Count == 2 && Context.Team2.Count == 2;
+        if (Context.GameSettings.GameMode == GameMode.Standard)
+        {
+            return Context.Players.Count is >= 2 and <= 3;
+        }
+
+        return Context.Players.Count == 4 && Context.Team1.Count == 2 && Context.Team2.Count == 2;
     }
 
     public void LeaveTeam(IPlayer player)
     {
+        if (Context.GameSettings.GameMode == GameMode.Standard)
+            return;
         Context.Team1.Remove(player);
         Context.Team2.Remove(player);
     }
 
     public bool JoinTeam1(IPlayer player)
     {
+        if (Context.GameSettings.GameMode == GameMode.Standard)
+            return false;
         if (Context.Team1.Count < 2 && !Context.Team1.Contains(player))
         {
             Context.Team2.Remove(player);
@@ -134,6 +171,8 @@ public class LobbyService(string code, IPlayer host)
 
     public bool JoinTeam2(IPlayer player)
     {
+        if (Context.GameSettings.GameMode == GameMode.Standard)
+            return false;
         if (Context.Team2.Count < 2 && !Context.Team2.Contains(player))
         {
             Context.Team1.Remove(player);

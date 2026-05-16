@@ -9,6 +9,7 @@ public class GameContext(
     List<ICard> cardsOnTable,
     CardSuit trumpSuit,
     int currentBet,
+    GameMode gameMode,
     HashSet<IPlayer> disconnectedPlayers,
     HashSet<IPlayer> passedPlayers,
     IPlayer? takeWinner
@@ -19,7 +20,8 @@ public class GameContext(
     public List<ICard> CardsOnTable { get; } = cardsOnTable;
     public CardSuit TrumpSuit { get; } = trumpSuit;
     public int CurrentBet { get; } = currentBet;
-    public  HashSet<IPlayer>DisconnectedPlayers { get; } = disconnectedPlayers;
+    public GameMode GameMode { get; } = gameMode;
+    public HashSet<IPlayer> DisconnectedPlayers { get; } = disconnectedPlayers;
     public HashSet<IPlayer> PassedPlayers { get; } = passedPlayers;
     public IPlayer? TakeWinner { get; } = takeWinner;
 

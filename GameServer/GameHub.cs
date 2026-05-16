@@ -447,22 +447,18 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
         }
     }
 
-    private async Task NotifyRoundSummary(GameService gameService, Tuple<RoundSummary, RoundSummary> roundSummary)
+    private async Task NotifyRoundSummary(GameService gameService, Dictionary<Team, RoundSummary> roundSummary)
     {
         foreach (var player in gameService.Players.Where(p => !p.IsBot))
         {
             Log.Debug("Player {Nickname} receives summary", player.Nickname);
-            switch (player.Team)
+            if (player.Team != null && roundSummary.TryGetValue(player.Team.Value, out var summary))
             {
-                case Team.Team1:
-                    await Clients.Client(player.ConnectionId).SendAsync(RoundSummaryMethodName, roundSummary.Item1);
-                    break;
-                case Team.Team2:
-                    await Clients.Client(player.ConnectionId).SendAsync(RoundSummaryMethodName, roundSummary.Item2);
-                    break;
-                default:
-                    Log.Warning("Player {Nickname} does not have a team - this should not have happened", player.Nickname);
-                    break;
+                await Clients.Client(player.ConnectionId).SendAsync(RoundSummaryMethodName, summary);
+            }
+            else
+            {
+                Log.Warning("Player {Nickname} does not have a team summary", player.Nickname);
             }
         }
     }

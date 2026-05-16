@@ -1,31 +1,33 @@
-﻿namespace GameServer.Models.Context;
+﻿using GameServer.Models.Enums;
+
+namespace GameServer.Models.Context;
 
 public class UserContext
 {
-    public IPlayerBase Me { get; set; }         
-    public IPlayerBase Teammate { get; set; } 
-    public IPlayerBase LeftPlayer { get; set; } 
-    public IPlayerBase RightPlayer { get; set; } 
-    public int TeammateCards { get; }     // Cards held by teammate
-    public int LeftPlayerCards { get; }    // Cards held by player to left
-    public int RightPlayerCards { get; }   // Cards held by player to right
-    public List<ICard> Hand { get; }  
-    public Stack<int> MyTeamScore { get; }        // Current team score
+    public IPlayerBase Me { get; set; }
+    public List<IPlayerBase> OtherPlayers { get; set; }
+    public List<int> OtherPlayersCards { get; set; }
+    public List<ICard> Hand { get; }
+    public Team MyTeam { get; }
+    public Stack<int> MyTeamScore { get; }
     public Stack<int> OpponentScore { get; }
-    public int MyTeamRoundScore { get; }        // Current team score
+    public int MyTeamRoundScore { get; }
     public int OpponentRoundScore { get; }
 
-    public UserContext(IPlayer me, IPlayer teammate, IPlayer leftPlayer, IPlayer rightPlayer, Stack<int> myTeamScore,
-        Stack<int> opponentScore, int myTeamRoundScore, int opponentRoundScore)
+    public UserContext(
+        IPlayer me,
+        List<IPlayer> otherPlayers,
+        Team myTeam,
+        Stack<int> myTeamScore,
+        Stack<int> opponentScore,
+        int myTeamRoundScore,
+        int opponentRoundScore)
     {
         Me = me;
-        Teammate = teammate;
-        LeftPlayer = leftPlayer;
-        RightPlayer = rightPlayer;
-        TeammateCards = teammate.Hand.Count;
-        LeftPlayerCards = leftPlayer.Hand.Count;
-        RightPlayerCards = rightPlayer.Hand.Count;
+        OtherPlayers = otherPlayers.Cast<IPlayerBase>().ToList();
+        OtherPlayersCards = otherPlayers.Select(p => p.Hand.Count).ToList();
         Hand = me.Hand;
+        MyTeam = myTeam;
         MyTeamScore = myTeamScore;
         OpponentScore = opponentScore;
         MyTeamRoundScore = myTeamRoundScore;
