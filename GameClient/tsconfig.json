@@ -1,8 +1,5 @@
 {
   "files": [],
-  "compilerOptions": {
-    "erasableSyntaxOnly": false
-  },
   "references": [
     {
       "path": "./tsconfig.app.json"

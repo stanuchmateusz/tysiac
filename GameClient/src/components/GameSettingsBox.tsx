@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import type { GameSettings } from "../pages/Models";
-import { GameMode } from "../pages/Models";
 import { FaInfinity, FaArrowUp } from "react-icons/fa";
 import MusicService from "../services/MusicService";
 
@@ -38,15 +37,15 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({ settings, isHost = fa
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <label
-                            className={`glass-radio-option ${gameMode === GameMode.Siadany ? "glass-radio-option-active" : ""} ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                            className={`glass-radio-option ${gameMode === 0 ? "glass-radio-option-active" : ""} ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
                         >
                             <input
                                 type="radio"
                                 name="gameMode"
-                                value={GameMode.Siadany}
-                                checked={gameMode === GameMode.Siadany}
+                                value={0}
+                                checked={gameMode === 0}
                                 onChange={(e) => {
-                                    const nextGameMode = Number(e.target.value) as GameMode;
+                                    const nextGameMode = Number(e.target.value);
                                     setGameMode(nextGameMode);
                                     saveSettings({
                                         unlimitedWin,
@@ -62,15 +61,15 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({ settings, isHost = fa
                             <span className="font-semibold text-slate-100">Siadany</span>
                         </label>
                         <label
-                            className={`glass-radio-option ${gameMode === GameMode.Standard ? "glass-radio-option-active" : ""} ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                            className={`glass-radio-option ${gameMode === 1 ? "glass-radio-option-active" : ""} ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
                         >
                             <input
                                 type="radio"
                                 name="gameMode"
-                                value={GameMode.Standard}
-                                checked={gameMode === GameMode.Standard}
+                                value={1}
+                                checked={gameMode === 1}
                                 onChange={(e) => {
-                                    const nextGameMode = Number(e.target.value) as GameMode;
+                                    const nextGameMode = Number(e.target.value);
                                     setGameMode(nextGameMode);
                                     saveSettings({
                                         unlimitedWin,

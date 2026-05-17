@@ -8,7 +8,6 @@ import { useNavigate, useParams } from "react-router-dom";
 import Options from "../components/Options";
 import GameSettingsBox from "../components/GameSettingsBox";
 import type { ChatMessage, GameSettings, LobbyContext, Player } from "./Models";
-import { GameMode } from "./Models";
 import MusicService from "../services/MusicService";
 import { setCookie, userIdCookieName } from "../utils/Cookies";
 import OptionsButton from "../components/OptionButton";
@@ -108,14 +107,14 @@ const Lobby = () => {
     const gameSettings = lobbyContext?.gameSettings || {
         unlimitedWin: false,
         allowRaise: false,
-        gameMode: GameMode.Siadany
+        gameMode: 0
     };
 
     const host = lobbyContext?.host ?? null;
     const users: Player[] = lobbyContext?.players ?? [];
     const team1: Player[] = lobbyContext?.team1 ?? [];
     const team2: Player[] = lobbyContext?.team2 ?? [];
-    const isStandardMode = gameSettings.gameMode === GameMode.Standard;
+    const isStandardMode = gameSettings.gameMode === 1;
     const canStartGame = isStandardMode
         ? users.length >= 2 && users.length <= 3
         : team1.length === 2 && team2.length === 2;
