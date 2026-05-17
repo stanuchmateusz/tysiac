@@ -411,14 +411,13 @@ const Table = () => {
                     {/* Mobile buttons under header */}
                     <div className="sm:hidden w-full flex  gap-4 px-4 py-2">
                         {!showChat && (<button
-                            className={`cursor-pointer px-4 py-2 bg-gradient-to-r from-gray-800 to-gray-900 text-white rounded-lg font-semibold border border-blue-900 shadow-md
-                  ${hasNewMessage ? 'animate-glow border-yellow-400 shadow-yellow-400/60' : ''}`}
+                            className={`btn-glass-secondary px-4 py-2 ${hasNewMessage ? 'glass-glow border-yellow-300/80' : ''}`}
                             onClick={() => setShowChat(true)}
                         >
                             Pokaż chat
                         </button>)}
                         <button
-                            className="hover:from-gray-900 hover:to-black cursor-pointer px-4 py-2 bg-gradient-to-r from-blue-800 to-gray-900 text-white rounded-lg font-semibold border border-blue-900 shadow-md"
+                            className="btn-glass-primary px-4 py-2"
                             onClick={() => setShowScoreModal(true)}
                         >
                             Wyniki
@@ -431,16 +430,14 @@ const Table = () => {
                     {!showChat && (
                         <div className="hidden sm:flex fixed left-8 bottom-8 z-30 flex-col gap-4">
                             <button
-                                className={`px-5 py-3 bg-gradient-to-r from-gray-800 to-gray-900 hover:from-gray-900 hover:to-black text-white rounded-xl font-semibold shadow-lg border-2 border-blue-900 transition-all duration-150 opacity-90 cursor-pointer
-                       ${hasNewMessage ? 'animate-glow border-yellow-400 shadow-yellow-400/60' : ''}
-                    `}
+                                className={`btn-glass-secondary px-5 py-3 ${hasNewMessage ? 'glass-glow border-yellow-300/80' : ''}`}
                                 onClick={() => setShowChat(true)}
                             >
                                 Pokaż chat
                             </button>
 
                             <button
-                                className="px-5 py-3 bg-gradient-to-r from-blue-800 to-gray-900 hover:from-gray-900 hover:to-black text-white rounded-xl font-semibold shadow-lg border-2 border-blue-900 transition-all duration-150 opacity-90 cursor-pointer"
+                                className="btn-glass-primary px-5 py-3"
                                 onClick={() => setShowScoreModal(true)}
                             >
                                 Wyniki

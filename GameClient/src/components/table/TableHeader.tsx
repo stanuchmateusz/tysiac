@@ -41,7 +41,7 @@ const TableHeader: React.FC<TableHeaderProps> = ({ gameCtx, gameUserCtx, handleL
                 <Timer />
                 <button
                     onClick={handleLeaveRoom}
-                    className="px-3 py-2 bg-gradient-to-r from-red-500 to-red-700 hover:from-red-600 hover:to-red-800 text-white rounded-xl font-semibold shadow flex items-center gap-2 transition-all duration-150 cursor-pointer text-sm sm:text-base"
+                    className="btn-glass-danger btn-glass-sm px-3 py-2 flex items-center gap-2 text-sm sm:text-base"
                     aria-label="Wyjdź"
                 >
                     Wyjdź <ImExit />

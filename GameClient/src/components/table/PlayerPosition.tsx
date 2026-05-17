@@ -43,22 +43,18 @@ const PlayerPosition: React.FC<PlayerPositionProps> = ({
     if (cardDirection === "left") cardRowClass += " flex-col-reverse";
     if (cardDirection === "right") cardRowClass += " flex-col";
 
-    let playerInfoClass = "rounded-full md:px-2 sm:px-4 py-2 transition-all duration-150 ";
-    let borderColorClass = "border-gray-700";
+    let playerInfoClass = "rounded-full md:px-3 sm:px-4 py-2 transition-all duration-150 border font-medium ";
 
     if (highlightGold) {
-        playerInfoClass += "bg-yellow-400 text-black font-bold animate-pulse ";
-        borderColorClass = "border-yellow-300";
+        playerInfoClass += "backdrop-blur-md bg-amber-500/35 text-amber-100 border-amber-300/80 shadow-[0_0_16px_rgba(251,191,36,0.35)] animate-pulse font-bold";
     } else if (hasPassed) {
-        playerInfoClass += "bg-gray-800 text-gray-300 ";
-        borderColorClass = "border-red-400";
+        playerInfoClass += "backdrop-blur-md bg-slate-700/45 text-slate-200 border-rose-300/70";
     } else if (isTakeWinner) {
-        playerInfoClass += "bg-green-500 text-white ";
-        borderColorClass = "border-green-400";
+        playerInfoClass += "backdrop-blur-md bg-emerald-600/35 text-emerald-100 border-emerald-300/80 shadow-[0_0_14px_rgba(16,185,129,0.3)]";
     } else {
-        playerInfoClass += "bg-gray-800 text-white ";
+        playerInfoClass += "backdrop-blur-md bg-slate-800/45 text-slate-100 border-slate-300/35";
     }
-    playerInfoClass += `border-2 ${borderColorClass} cursor-default`;
+    playerInfoClass += " cursor-default";
 
     const dropZoneClasses = isOver && isDropTargetActive
         ? "border-green-500 bg-green-700/30 backdrop-blur-sm"
