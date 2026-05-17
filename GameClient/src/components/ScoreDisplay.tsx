@@ -1,4 +1,4 @@
-import type { GameContext, GameUserContext, GameMode } from "../pages/Models";
+import type { GameContext, GameUserContext } from "../pages/Models";
 
 type ScoreDisplayProps = {
     gameCtx?: GameContext | null;
