@@ -10,6 +10,8 @@ If you are new to the repo, read these files in order:
 3. `GameServer/Services/GameService.cs` (core game rules and phases)
 4. `GameClient/src/services/GameService.tsx` (SignalR client wrapper)
 5. `GameClient/src/App.tsx` (routes and page flow)
+6. `GameServer/Controllers/DiscordAuthController.cs` (Discord OAuth token exchange)
+7. `GameClient/src/services/DiscordActivityService.ts` (Discord embedded auth)
 
 ## Quick Run
 
@@ -38,7 +40,7 @@ Set these in Compose if you need Discord OAuth working:
 - `DISCORD_CLIENT_SECRET`
 - `DISCORD_REDIRECT_URI`
 
-Frontend uses `VITE_BACKEND_URL` in the `.env.*` file selected by the Docker build arg.
+Frontend uses `VITE_BACKEND_URL` plus `VITE_DISCORD_CLIENT_ID` and `VITE_DISCORD_REDIRECT_URI` from the `.env.*` file selected by the Docker build arg.
 
 ## Realtime API Contract (SignalR)
 
@@ -51,10 +53,15 @@ Frontend uses `VITE_BACKEND_URL` in the `.env.*` file selected by the Docker bui
 - Game: `GameCreated`, `GameStarted`, `UpdateContext`, `RoundSummary`, `ReconnectState`, `LeaveGame`
 - Chat: `MessageRecieve`
 
+## HTTP API (REST)
+
+- `POST /api/token` exchanges a Discord OAuth code for an access token.
+- `GET /api/GameData/skins` lists available card deck skins.
+
 ## Core Game Phases
 
 `GameService` drives phases:
-- `Start` -> `Auction` -> `IncreaseBet` (optional) -> `CardDistribution` -> `Playing` -> `ShowTable` -> `GameOver`
+- `Start` -> `Auction` -> `IncreaseBet` (optional, when `allowRaise` is on) -> `CardDistribution` -> `Playing` -> `ShowTable` -> `GameOver`
 
 AI agents should treat these as authoritative. UI logic should follow `GameContext.gamePhase`.
 
@@ -99,4 +106,4 @@ Backend tests are limited to card rule validation:
 
 - The hub can run multiple bot turns in a tight loop; avoid long CPU work in hub context.
 - Removing all human players removes the game room; reconnection only works if a room still exists.
-- `GameService` assumes 4 players; changes in lobby size need a full refactor.
+- Player count is enforced per game mode (Siadany requires 4; Standard allows 2-3).

@@ -1,138 +1,109 @@
-# Architecture
+# AI Agent Operations Guide
 
-This document explains how the Tysiac siadany codebase is structured and how the game flows end-to-end. It is intended as a deep-dive reference for AI agents working in this repository.
+This guide is optimized for AI agents working on this repository. It explains how to run the project, where to look first, and how to reason about the realtime game flow.
 
-## System Overview
+## Where to Look First
 
-The project is a real-time, multiplayer card game with a React + TypeScript frontend and an ASP.NET Core backend using SignalR for realtime communication.
+If you are new to the repo, read these files in order:
+1. `GameServer/Program.cs` (startup, DI, CORS, SignalR)
+2. `GameServer/GameHub.cs` (realtime API and orchestration)
+3. `GameServer/Services/GameService.cs` (core game rules and phases)
+4. `GameClient/src/services/GameService.tsx` (SignalR client wrapper)
+5. `GameClient/src/App.tsx` (routes and page flow)
+6. `GameServer/Controllers/DiscordAuthController.cs` (Discord OAuth token exchange)
+7. `GameClient/src/services/DiscordActivityService.ts` (Discord embedded auth)
 
-- Frontend: React 19 + Vite + TypeScript
-- Backend: ASP.NET Core (.NET 9) + SignalR
-- Realtime transport: SignalR hub at `/gameHub`
-- Deployment: Docker Compose + Nginx proxy for `/api/`
+## Quick Run
 
-## Component Map
+### Development
 
-- GameClient (frontend)
-  - Entry: `src/main.tsx` -> `src/App.tsx`
-  - Pages: Home, Lobby, Table, Rules, Terms, Privacy
-  - Services: SignalR client wrapper in `src/services/GameService.tsx`
-  - Models: frontend typings in `src/pages/Models.tsx`
-- GameServer (backend)
-  - Entry: `Program.cs`
-  - SignalR hub: `GameHub.cs`
-  - Game flow: `Services/GameService.cs`
-  - Managers: `Services/GameManager.cs`, `Services/LobbyManager.cs`
-  - AI: `Services/AiService.cs`
-  - Tests: `GameServer.Test/CardUtilsTests.cs`
+```
+make dev
+```
 
-## Backend Architecture
+- Frontend: http://localhost:5173
+- Backend: http://localhost:5224
 
-### Startup and Hosting
+### Production
 
-`Program.cs` sets up:
-- Serilog logging
-- SignalR hub
-- CORS policy (allowed origins come from `appsettings.json`)
-- DI singletons for `GameManager` and `LobbyManager`
+```
+make prod
+```
 
-### SignalR Hub (GameHub)
+- Frontend (Nginx): http://localhost:5173
+- Backend (Nginx proxied): http://localhost:5173/api/
 
-`GameHub` is the realtime API. Key behaviors:
-- Connection restore: if `userId` is passed in the query, the hub attempts to reattach to a running game
-- Lobby lifecycle: create/join rooms, set teams, add bots, update settings
-- Game lifecycle: start game, bid, distribute cards, play cards, leave game
+## Environment Variables
 
-Important events and methods:
-- Server -> client: `RoomCreated`, `RoomJoined`, `LobbyUpdate`, `GameCreated`, `GameStarted`, `UpdateContext`, `RoundSummary`, `MessageRecieve`, `ReconnectState`, `Kicked`
-- Client -> server: `CreateRoom`, `JoinRoom`, `JoinTeam`, `LeaveTeam`, `AddBots`, `KickPlayer`, `StartRoom`, `StartGame`, `PlaceBid`, `PassBid`, `GiveCard`, `PlayCard`, `GetLobbyContext`, `GetGameContext`, `SendMessage`, `LeaveGame`
+Set these in Compose if you need Discord OAuth working:
+- `DISCORD_CLIENT_ID`
+- `DISCORD_CLIENT_SECRET`
+- `DISCORD_REDIRECT_URI`
 
-### Game Managers
+Frontend uses `VITE_BACKEND_URL` plus `VITE_DISCORD_CLIENT_ID` and `VITE_DISCORD_REDIRECT_URI` from the `.env.*` file selected by the Docker build arg.
 
-- `GameManager` owns active games keyed by room code.
-  - On disconnect, it pauses games and removes rooms if all humans left.
-  - On reconnect, it reassigns the user to a new connection id.
-- `LobbyManager` owns lobbies keyed by room code.
-  - It creates rooms, joins players, assigns teams, and removes empty lobbies.
+## Realtime API Contract (SignalR)
 
-### Core Game Flow (GameService)
+### Client -> Server
+- Lobby: `CreateRoom`, `JoinRoom`, `JoinTeam`, `LeaveTeam`, `AddBots`, `KickPlayer`, `UpdateRoomSettings`, `StartRoom`, `GetLobbyContext`, `SendMessage`
+- Game: `StartGame`, `GetGameContext`, `PlaceBid`, `PassBid`, `GiveCard`, `PlayCard`, `LeaveGame`
 
-`GameService` holds the entire game state and enforces rules. Key concepts:
-- Four players are fixed as P1..P4 and paired into Team1 and Team2.
-- Phases: `Start` -> `Auction` -> `IncreaseBet` -> `CardDistribution` -> `Playing` -> `ShowTable` -> `GameOver`
-- Round state is tracked in a `Round` object (turn queue, cards on table, melds, points).
+### Server -> Client
+- Lobby: `RoomCreated`, `RoomJoined`, `LobbyUpdate`, `Kicked`
+- Game: `GameCreated`, `GameStarted`, `UpdateContext`, `RoundSummary`, `ReconnectState`, `LeaveGame`
+- Chat: `MessageRecieve`
 
-Key transitions:
-- `StartGame()` deals cards and enters `Auction`.
-- `PlaceBid()` / `PassBid()` drive auction and optional `IncreaseBet`.
-- `DistributeCard()` handles the auction winner distributing extra cards.
-- `PlayCard()` validates and records a play, then either advances turn or enters `ShowTable`.
-- `CompleteTake()` resolves a trick, updates points, and advances to the next trick or ends round.
-- `EndRound()` updates cumulative scores and either starts a new round or ends the game.
+## HTTP API (REST)
 
-Scoring logic highlights:
-- Bids must be divisible by 10 and higher than the current bet.
-- Melds (King + Queen of same suit) set or queue trump suit.
-- Round scoring uses a 900-point threshold before the non-bidding team can score.
+- `POST /api/token` exchanges a Discord OAuth code for an access token.
+- `GET /api/GameData/skins` lists available card deck skins.
 
-### AI (AiService)
+## Core Game Phases
 
-`AiService` runs bot decisions based on current phase:
-- Auction: bid or pass based on hand evaluation
-- IncreaseBet: either increase bid or pass
-- CardDistribution: choose which card to give to each neighbor
-- Playing: choose a legal card, prefer highest valid play
+`GameService` drives phases:
+- `Start` -> `Auction` -> `IncreaseBet` (optional, when `allowRaise` is on) -> `CardDistribution` -> `Playing` -> `ShowTable` -> `GameOver`
 
-The hub runs a bot loop after each update if the current player is a bot, with a delay between moves.
+AI agents should treat these as authoritative. UI logic should follow `GameContext.gamePhase`.
 
-## Frontend Architecture
+## Common Workflows
 
-### App Entry and Routing
+### Create and Start a Game
+1. `CreateRoom(nickname)`
+2. `JoinTeam(roomCode, isTeam1)` for all players
+3. `StartRoom(roomCode)`
+4. `GameCreated` event arrives, then `GameStarted`
+5. Client receives `UpdateContext`
 
-- Entry: `src/main.tsx`
-- Routes: `src/App.tsx`
-  - `/` and `/join/:joinCode?` -> Home
-  - `/lobby/:gameCode` -> Lobby
-  - `/game/:gameCode` -> Table
+### Reconnect to an Active Game
+- Client sends `userId` query param in SignalR URL.
+- Hub calls `TryToRestoreConnection` and, if successful, emits `ReconnectState`.
+- Client should call `GetGameContext` after reconnect to refresh UI.
 
-### SignalR Client Wrapper
+### Bidding and Play
+- Auction winner can optionally raise (if `GameSettings.allowRaise`).
+- Auction winner distributes extra cards to other players.
+- Once all players have 6 cards, phase switches to `Playing`.
+- Four cards -> `ShowTable`, then `CompleteTake()` runs on the server.
 
-`src/services/GameService.tsx` manages the SignalR connection.
-- It builds a connection to `VITE_BACKEND_URL`.
-- If a `userId` cookie exists, it is sent as `?userId=...` to allow reconnection.
-- It exposes `createRoom`, `joinRoom`, and the basic event subscriptions used by the UI.
+## Diagnostics
 
-### Shared Models
+- Serilog writes to console by default.
+- Backend is the source of truth; always validate UI behavior against `GameContext`.
+- If the game seems stuck, check `Round.TurnQueue` and `GamePhase` transitions in `GameService`.
 
-`src/pages/Models.tsx` defines frontend versions of:
-- `GameContext`, `GameUserContext`, `LobbyContext`
-- `GameSettings`, `Card`, `RoundSummary`
+## Tests
 
-These map directly to backend DTOs in `GameServer/Models/Context`.
+Backend tests are limited to card rule validation:
+- `GameServer.Test/CardUtilsTests.cs`
 
-## Deployment and Runtime
+## Safe Areas for Extension
 
-### Docker and Nginx
+- UI: new pages or UI components can be added without touching backend logic.
+- Backend: new hub methods should coordinate with `GameService` and return only minimal DTOs.
+- Bots: improve `AiService` heuristics without changing protocol.
 
-- Compose files define `backend` and `frontend` services.
-- `GameClient/nginx.conf.template`:
-  - Serves the React build.
-  - Proxies `/api/*` to the backend at `http://backend:5000/`.
+## Known Risks
 
-### Environment and Config
-
-- CORS allowed origins are configured in `GameServer/appsettings.json` under `Cors:Origins`.
-- Discord OAuth values are passed via environment variables in Compose:
-  - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI`
-
-## Testing
-
-`GameServer.Test/CardUtilsTests.cs` covers `CardUtils.CanPlay()` behavior in common scenarios.
-
-## Key Invariants and Pitfalls
-
-- Rooms are removed when all human players disconnect.
-- `GameService.SortCards()` skips bots, so bot hands are not re-ordered.
-- Connection restore relies on `userId` from the query string and can rebind to the first matching game.
-- `GameService` assumes exactly 4 players; start will throw otherwise.
-- `GameHub.NotifyUpdatedGameState()` can run multiple bot turns in a loop; avoid long blocking work on the hub thread.
+- The hub can run multiple bot turns in a tight loop; avoid long CPU work in hub context.
+- Removing all human players removes the game room; reconnection only works if a room still exists.
+- Player count is enforced per game mode (Siadany requires 4; Standard allows 2-3).
