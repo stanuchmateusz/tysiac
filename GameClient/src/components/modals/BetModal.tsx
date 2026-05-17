@@ -44,8 +44,8 @@ export default function BetModal({
                 <div className="flex gap-3 mb-4">
                     <button
                         className={`btn-glass-primary flex items-center gap-2 ${disabled || currentBet >= maxBet
-                                ? 'opacity-50 cursor-not-allowed'
-                                : ''
+                            ? 'opacity-50 cursor-not-allowed'
+                            : ''
                             }`}
                         onClick={onRaise}
                         disabled={disabled || currentBet >= maxBet}
@@ -55,8 +55,8 @@ export default function BetModal({
                     </button>
                     <button
                         className={`btn-glass-primary flex items-center gap-2 ${disabled || currentBet <= minBet
-                                ? 'opacity-50 cursor-not-allowed'
-                                : ''
+                            ? 'opacity-50 cursor-not-allowed'
+                            : ''
                             }`}
                         onClick={onLower}
                         disabled={disabled || currentBet <= minBet}

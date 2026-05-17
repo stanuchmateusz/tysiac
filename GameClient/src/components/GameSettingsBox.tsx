@@ -123,8 +123,8 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({ settings, isHost = fa
                 <div className="mt-6 flex justify-end">
                     <button
                         className={`px-6 py-2 font-semibold rounded-lg shadow transition-all duration-200 ${changesSaved
-                                ? "btn-glass-secondary opacity-70 cursor-not-allowed"
-                                : "btn-glass-success cursor-pointer"
+                            ? "btn-glass-secondary opacity-70 cursor-not-allowed"
+                            : "btn-glass-success cursor-pointer"
                             }`}
                         onClick={() => {
                             onChange({ unlimitedWin, allowRaise, gameMode });
