@@ -25,29 +25,28 @@ export default function BetModal({
 }) {
     if (!open) return null;
     return (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70">
-            <div className="bg-gradient-to-br from-slate-900  to-blue-900 rounded-2xl p-8 shadow-2xl min-w-[340px] flex flex-col items-center animate-fade-in relative">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+            <div className="glass-modal p-8 min-w-[360px] flex flex-col items-center animate-fade-in relative">
                 {onClose && (
                     <button
-                        className="absolute top-3 right-3 text-gray-300 hover:text-red-400 text-xl"
+                        className="absolute top-4 right-4 text-slate-400 hover:text-cyan-400 text-xl transition-colors"
                         onClick={onClose}
                         aria-label="Zamknij"
                     >
                         <FaTimes />
                     </button>
                 )}
-                <h2 className="text-3xl font-bold mb-4 text-white drop-shadow">Licytacja</h2>
-                <div className="mb-6 text-lg text-blue-200 flex flex-col items-center">
+                <h2 className="text-3xl font-bold mb-6 text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-blue-300 drop-shadow">Licytacja</h2>
+                <div className="mb-6 text-lg text-cyan-200 flex flex-col items-center">
                     <span>Wybrany zakład:</span>
-                    <span className="font-extrabold text-yellow-300 text-4xl drop-shadow-lg mt-1">{currentBet}</span>
+                    <span className="font-extrabold text-amber-300 text-4xl drop-shadow-lg mt-2">{currentBet}</span>
                 </div>
-                <div className="flex gap-3 mb-2">
+                <div className="flex gap-3 mb-4">
                     <button
-                        className={`flex items-center gap-2 px-5 py-2 rounded-lg text-white font-semibold shadow-md text-lg transition-all duration-150 ${
-                            disabled || currentBet >= maxBet
-                                ? 'bg-gray-500 cursor-not-allowed opacity-70'
-                                : 'bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800 cursor-pointer'
-                        }`}
+                        className={`btn-glass-primary flex items-center gap-2 ${disabled || currentBet >= maxBet
+                                ? 'opacity-50 cursor-not-allowed'
+                                : ''
+                            }`}
                         onClick={onRaise}
                         disabled={disabled || currentBet >= maxBet}
                         title="Podbij zakład"
@@ -55,11 +54,10 @@ export default function BetModal({
                         <FaArrowUp /> +10
                     </button>
                     <button
-                        className={`flex items-center gap-2 px-5 py-2 rounded-lg text-white font-semibold shadow-md text-lg transition-all duration-150 ${
-                            disabled || currentBet <= minBet
-                                ? 'bg-gray-500 cursor-not-allowed opacity-70'
-                                : 'bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800 cursor-pointer'
-                        }`}
+                        className={`btn-glass-primary flex items-center gap-2 ${disabled || currentBet <= minBet
+                                ? 'opacity-50 cursor-not-allowed'
+                                : ''
+                            }`}
                         onClick={onLower}
                         disabled={disabled || currentBet <= minBet}
                         title="Obniż zakład"
@@ -67,9 +65,10 @@ export default function BetModal({
                         <FaArrowDown /> -10
                     </button>
                 </div>
-                <div className="flex gap-3 mt-2">
+                <div className="flex gap-3 mt-4 w-full">
                     <button
-                        className="flex items-center gap-2 px-5 py-2 bg-gradient-to-r from-red-500 to-red-700 hover:from-red-600 hover:to-red-800 rounded-lg text-white font-semibold shadow-md text-lg transition-all duration-150 cursor-pointer"
+                        className={`btn-glass-danger flex-1 flex items-center justify-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : ''
+                            }`}
                         onClick={onPass}
                         disabled={disabled}
                         title="Pasuj"
@@ -77,7 +76,8 @@ export default function BetModal({
                         <FaHandPaper /> Pass
                     </button>
                     <button
-                        className="flex items-center gap-2 px-5 py-2 bg-gradient-to-r from-green-500 to-green-700 hover:from-green-600 hover:to-green-800 rounded-lg text-white font-semibold shadow-md text-lg transition-all duration-150 cursor-pointer"
+                        className={`btn-glass-success flex-1 flex items-center justify-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : ''
+                            }`}
                         onClick={onAccept}
                         disabled={disabled}
                         title="Akceptuj zakład"
@@ -85,8 +85,8 @@ export default function BetModal({
                         <FaCheck /> Akceptuj
                     </button>
                 </div>
-                <div className="mt-4 text-xs text-gray-400">
-                    Minimalny zakład: <span className="font-bold">{minBet}</span> | Maksymalny zakład: <span className="font-bold">{maxBet}</span>
+                <div className="mt-6 text-xs text-slate-400 text-center">
+                    Minimalny zakład: <span className="font-bold text-slate-300">{minBet}</span> | Maksymalny: <span className="font-bold text-slate-300">{maxBet}</span>
                 </div>
             </div>
         </div>

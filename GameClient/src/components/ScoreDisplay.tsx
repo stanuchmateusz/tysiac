@@ -47,13 +47,16 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ gameCtx, gameUserCtx }) => 
         },
     ];
 
-    // Add opponent scores (aggregated from other players)
-    if (gameUserCtx.opponentScore && gameUserCtx.opponentScore.length > 0) {
-        playerScores.push({
-            playerName: "Przeciwnicy",
-            score: gameUserCtx.opponentScore[0] ?? 0,
-            isMe: false,
-            color: "from-orange-500/20 to-red-500/20 border-orange-400/30",
+    // Add individual opponent player scores
+    if (gameUserCtx.otherPlayers && gameUserCtx.otherPlayersScores) {
+        gameUserCtx.otherPlayers.forEach((player, idx) => {
+            const playerScore = gameUserCtx.otherPlayersScores?.[idx]?.[0] ?? 0;
+            playerScores.push({
+                playerName: player.nickname,
+                score: playerScore,
+                isMe: false,
+                color: "from-orange-500/20 to-red-500/20 border-orange-400/30",
+            });
         });
     }
 
@@ -66,7 +69,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ gameCtx, gameUserCtx }) => 
                         }`}
                 >
                     <div className="flex items-center gap-2">
-                        <span className={`${player.isMe ? "text-cyan-200" : "text-orange-200"} text-xs font-semibold`}>
+                        <span className={`${player.isMe ? "text-cyan-200" : "text-orange-200"} text-xs font-semibold truncate max-w-[80px]`}>
                             {player.playerName}:
                         </span>
                         <span className={`${player.isMe ? "text-cyan-100" : "text-orange-100"} font-bold text-base`}>

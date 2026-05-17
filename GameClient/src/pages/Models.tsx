@@ -62,7 +62,8 @@ export interface GameUserContext {
     hand: Card[];
     myTeam: number;
     myTeamScore: number[]; //my
-    opponentScore: number[]; //wy
+    opponentScore: number[]; //wy (aggregated for backward compatibility)
+    otherPlayersScores: number[][]; // Individual scores for each other player
     myTeamRoundScore: number;
     opponentRoundScore: number;
 }

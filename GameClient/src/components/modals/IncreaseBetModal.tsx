@@ -17,47 +17,46 @@ const IncreaseBetModal: React.FC<IncreaseBetModalProps> = (
 ) => {
     if (!open) return null;
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-            <div className="bg-gradient-to-br from-slate-900  to-blue-900 rounded-2xl p-8 shadow-2xl min-w-[340px] flex flex-col items-center animate-fade-in relative">
-                <h2 className="text-3xl font-bold mb-4 text-white drop-shadow">Udało Ci się wygrać licytację</h2>
-                <div className="flex gap-3 mb-2">
-                    <div className="mb-6 text-lg text-blue-200 flex flex-col items-center">
-                        <span>Obecny zakład:</span>
-                        <span className="font-extrabold text-green-600 text-4xl drop-shadow-lg mt-1">{minBet - 10}</span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+            <div className="glass-modal p-8 min-w-[360px] flex flex-col items-center animate-fade-in">
+                <h2 className="text-3xl font-bold mb-6 text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 to-cyan-300 drop-shadow text-center">Wygrałeś licytację!</h2>
+
+                <div className="grid grid-cols-2 gap-4 mb-6 w-full">
+                    <div className="backdrop-blur-md bg-emerald-500/20 border border-emerald-400/30 rounded-xl p-4 text-center">
+                        <p className="text-emerald-200 text-xs font-semibold mb-1">Obecny zakład:</p>
+                        <p className="text-emerald-100 font-extrabold text-2xl">{minBet - 10}</p>
                     </div>
-                    <div className="mb-3 text-lg text-blue-200 flex flex-col items-center">
-                        <span>Pobij zakład do:</span>
-                        <span className="font-extrabold text-yellow-300 text-4xl drop-shadow-lg mt-1">{currentBet}</span>
-                        <div className="flex gap-3 mt-7 mb-2">
-                            <button
-                                className={`flex items-center gap-2 px-5 py-2 rounded-lg text-white font-semibold shadow-md text-lg transition-all duration-150 ${disabled || currentBet >= maxBet
-                                    ? 'bg-gray-500 cursor-not-allowed opacity-70'
-                                    : 'bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800 cursor-pointer'
-                                    }`}
-                                onClick={onRaise}
-                                disabled={disabled || currentBet >= maxBet}
-                                title="Podbij zakład"
-                            >
-                                <FaArrowUp /> +10
-                            </button>
-                            <button
-                                className={`flex items-center gap-2 px-5 py-2 rounded-lg text-white font-semibold shadow-md text-lg transition-all duration-150 ${disabled || currentBet <= minBet
-                                    ? 'bg-gray-500 cursor-not-allowed opacity-70'
-                                    : 'bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800 cursor-pointer'
-                                    }`}
-                                onClick={onLower}
-                                disabled={disabled || currentBet <= minBet}
-                                title="Obniż zakład"
-                            >
-                                <FaArrowDown /> -10
-                            </button>
-                        </div>
+                    <div className="backdrop-blur-md bg-amber-500/20 border border-amber-400/30 rounded-xl p-4 text-center">
+                        <p className="text-amber-200 text-xs font-semibold mb-1">Podbij do:</p>
+                        <p className="text-amber-100 font-extrabold text-2xl">{currentBet}</p>
                     </div>
                 </div>
 
-                <div className="flex gap-3 mt-2">
+                <div className="flex gap-3 mb-4 w-full">
                     <button
-                        className="flex items-center gap-2 px-5 py-2 bg-gradient-to-r from-green-500 to-green-700 hover:from-green-600 hover:to-green-800 rounded-lg text-white font-semibold shadow-md text-lg transition-all duration-150 cursor-pointer"
+                        className={`btn-glass-primary flex-1 flex items-center justify-center gap-2 ${disabled || currentBet >= maxBet ? 'opacity-50 cursor-not-allowed' : ''
+                            }`}
+                        onClick={onRaise}
+                        disabled={disabled || currentBet >= maxBet}
+                        title="Podbij zakład"
+                    >
+                        <FaArrowUp /> +10
+                    </button>
+                    <button
+                        className={`btn-glass-primary flex-1 flex items-center justify-center gap-2 ${disabled || currentBet <= minBet ? 'opacity-50 cursor-not-allowed' : ''
+                            }`}
+                        onClick={onLower}
+                        disabled={disabled || currentBet <= minBet}
+                        title="Obniż zakład"
+                    >
+                        <FaArrowDown /> -10
+                    </button>
+                </div>
+
+                <div className="flex gap-3 w-full">
+                    <button
+                        className={`btn-glass-secondary flex-1 flex items-center justify-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : ''
+                            }`}
                         onClick={onPass}
                         disabled={disabled}
                         title="Zostań"
@@ -65,7 +64,8 @@ const IncreaseBetModal: React.FC<IncreaseBetModalProps> = (
                         <FaHandPaper /> Zostań
                     </button>
                     <button
-                        className="flex items-center gap-2 px-5 py-2 bg-gradient-to-r from-yellow-500 to-yellow-700 hover:from-yellow-600 hover:to-yellow-800 rounded-lg text-white font-semibold shadow-md text-lg transition-all duration-150 cursor-pointer"
+                        className={`btn-glass-success flex-1 flex items-center justify-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : ''
+                            }`}
                         onClick={onAccept}
                         disabled={disabled}
                         title="Podbij"
@@ -73,7 +73,6 @@ const IncreaseBetModal: React.FC<IncreaseBetModalProps> = (
                         <FaCheck /> Podbij
                     </button>
                 </div>
-
             </div>
         </div>
     );

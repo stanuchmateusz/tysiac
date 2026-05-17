@@ -11,6 +11,7 @@ public class UserContext
     public Team MyTeam { get; }
     public Stack<int> MyTeamScore { get; }
     public Stack<int> OpponentScore { get; }
+    public List<Stack<int>> OtherPlayersScores { get; } // Individual scores for each other player (Standard mode)
     public int MyTeamRoundScore { get; }
     public int OpponentRoundScore { get; }
 
@@ -20,6 +21,7 @@ public class UserContext
         Team myTeam,
         Stack<int> myTeamScore,
         Stack<int> opponentScore,
+        List<Stack<int>> otherPlayersScores,
         int myTeamRoundScore,
         int opponentRoundScore)
     {
@@ -30,6 +32,7 @@ public class UserContext
         MyTeam = myTeam;
         MyTeamScore = myTeamScore;
         OpponentScore = opponentScore;
+        OtherPlayersScores = otherPlayersScores;
         MyTeamRoundScore = myTeamRoundScore;
         OpponentRoundScore = opponentRoundScore;
     }

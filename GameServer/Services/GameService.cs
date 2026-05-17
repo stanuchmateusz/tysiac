@@ -346,12 +346,23 @@ public class GameService
 
         if (player.Team == null)
             throw new ArgumentException("Team must be set at this point");
+
+        // Get individual scores for each other player
+        var otherPlayersScores = new List<Stack<int>>();
+        foreach (var otherPlayer in otherPlayers)
+        {
+            if (otherPlayer.Team == null)
+                throw new ArgumentException("Other player team must be set");
+            otherPlayersScores.Add(_teamScores[otherPlayer.Team.Value]);
+        }
+
         return new UserContext(
             player,
             otherPlayers,
             player.Team.Value,
             GetTeamPoints(player),
             GetTeamPoints(player, true),
+            otherPlayersScores,
             GetTeamRoundPoints(player),
             GetTeamRoundPoints(player, true));
     }
