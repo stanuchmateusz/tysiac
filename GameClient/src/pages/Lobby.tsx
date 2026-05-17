@@ -218,7 +218,6 @@ const Lobby = () => {
                 });
             });
         console.debug("Settings changed:", newSettings);
-        MusicService.playClick();
     };
 
     const onStartGame = () => {

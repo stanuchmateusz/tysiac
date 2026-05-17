@@ -16,13 +16,15 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({ settings, isHost = fa
         setUnlimitedWin(settings.unlimitedWin);
         setAllowRaise(settings.allowRaise);
         setGameMode(settings.gameMode);
-        setChangesSaved(true);
     }, [settings]);
 
     const [unlimitedWin, setUnlimitedWin] = useState(settings.unlimitedWin);
     const [allowRaise, setAllowRaise] = useState(settings.allowRaise);
     const [gameMode, setGameMode] = useState(settings.gameMode);
-    const [changesSaved, setChangesSaved] = useState(true);
+
+    const saveSettings = (nextSettings: GameSettings) => {
+        onChange(nextSettings);
+    };
 
     return (
         <div className="w-full bg-gradient-to-br from-gray-700 via-gray-800 to-gray-900 rounded-xl p-6 flex flex-col shadow-2xl">
@@ -44,8 +46,13 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({ settings, isHost = fa
                                 value={GameMode.Siadany}
                                 checked={gameMode === GameMode.Siadany}
                                 onChange={(e) => {
-                                    setGameMode(Number(e.target.value));
-                                    setChangesSaved(false);
+                                    const nextGameMode = Number(e.target.value) as GameMode;
+                                    setGameMode(nextGameMode);
+                                    saveSettings({
+                                        unlimitedWin,
+                                        allowRaise,
+                                        gameMode: nextGameMode,
+                                    });
                                     MusicService.playClick();
                                 }}
                                 disabled={!isHost}
@@ -63,8 +70,13 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({ settings, isHost = fa
                                 value={GameMode.Standard}
                                 checked={gameMode === GameMode.Standard}
                                 onChange={(e) => {
-                                    setGameMode(Number(e.target.value));
-                                    setChangesSaved(false);
+                                    const nextGameMode = Number(e.target.value) as GameMode;
+                                    setGameMode(nextGameMode);
+                                    saveSettings({
+                                        unlimitedWin,
+                                        allowRaise,
+                                        gameMode: nextGameMode,
+                                    });
                                     MusicService.playClick();
                                 }}
                                 disabled={!isHost}
@@ -87,12 +99,17 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({ settings, isHost = fa
                         className="accent-blue-500 scale-125"
                         checked={unlimitedWin}
                         onChange={(e) => {
-                            setUnlimitedWin(e.target.checked);
-                            setChangesSaved(false);
+                            const nextUnlimitedWin = e.target.checked;
+                            const nextAllowRaise = nextUnlimitedWin ? false : allowRaise;
+
+                            setUnlimitedWin(nextUnlimitedWin);
+                            setAllowRaise(nextAllowRaise);
+                            saveSettings({
+                                unlimitedWin: nextUnlimitedWin,
+                                allowRaise: nextAllowRaise,
+                                gameMode,
+                            });
                             MusicService.playClick();
-                            if (e.target.checked && allowRaise) {
-                                setAllowRaise(false);
-                            }
                         }}
                         disabled={!isHost}
                     />
@@ -109,34 +126,22 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({ settings, isHost = fa
                         className="accent-green-500 scale-125"
                         checked={allowRaise}
                         onChange={(e) => {
-                            setAllowRaise(e.target.checked);
+                            const nextAllowRaise = e.target.checked;
+                            const nextUnlimitedWin = nextAllowRaise ? false : unlimitedWin;
+
+                            setAllowRaise(nextAllowRaise);
+                            setUnlimitedWin(nextUnlimitedWin);
+                            saveSettings({
+                                unlimitedWin: nextUnlimitedWin,
+                                allowRaise: nextAllowRaise,
+                                gameMode,
+                            });
                             MusicService.playClick();
-                            if (unlimitedWin && e.target.checked)
-                                setUnlimitedWin(false);
-                            setChangesSaved(false);
                         }}
                         disabled={!isHost}
                     />
                 </div>
             </div>
-            {isHost && (
-                <div className="mt-6 flex justify-end">
-                    <button
-                        className={`px-6 py-2 font-semibold rounded-lg shadow transition-all duration-200 ${changesSaved
-                            ? "btn-glass-secondary opacity-70 cursor-not-allowed"
-                            : "btn-glass-success cursor-pointer"
-                            }`}
-                        onClick={() => {
-                            onChange({ unlimitedWin, allowRaise, gameMode });
-                            setChangesSaved(true);
-                            MusicService.playClick();
-                        }}
-                        disabled={changesSaved}
-                    >
-                        {changesSaved ? "Zapisano" : "Zapisz zmiany"}
-                    </button>
-                </div>
-            )}
         </div>
     );
 };
