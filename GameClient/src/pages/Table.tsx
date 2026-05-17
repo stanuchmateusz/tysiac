@@ -346,11 +346,13 @@ const Table = () => {
             <EndGameModal
                 open={showEndGameModal}
                 gameUserCtx={gameUserCtx}
+                gameMode={gameCtx?.gameMode}
                 onLeave={handleLeaveRoom}
             />
             <ScoreModal
                 open={showScoreModal}
                 gameUserCtx={gameUserCtx}
+                gameMode={gameCtx?.gameMode}
                 onClose={() => setShowScoreModal(false)}
             />
             {/* Chat on the left, fixed position */}
