@@ -1,0 +1,295 @@
+/* Unified Theme for Tysiąc Siadany */
+
+:root {
+    /* Glassmorphism base colors */
+    --glass-light: rgba(226, 232, 240, 0.1);
+    --glass-medium: rgba(148, 163, 184, 0.2);
+    --glass-dark: rgba(15, 23, 42, 0.4);
+
+    /* Border colors for glass effect */
+    --border-glass-light: rgba(203, 213, 225, 0.3);
+    --border-glass-medium: rgba(148, 163, 184, 0.5);
+
+    /* Score colors */
+    --score-my-bg: rgba(34, 197, 94, 0.15);
+    --score-my-border: rgba(34, 197, 94, 0.4);
+    --score-my-text: rgb(134, 239, 172);
+
+    --score-opp-bg: rgba(249, 115, 22, 0.15);
+    --score-opp-border: rgba(249, 115, 22, 0.4);
+    --score-opp-text: rgb(253, 186, 116);
+
+    --score-team-bg: rgba(6, 182, 212, 0.15);
+    --score-team-border: rgba(6, 182, 212, 0.4);
+    --score-team-text: rgb(165, 243, 252);
+
+    /* Action colors */
+    --action-success: rgb(34, 197, 94);
+    --action-danger: rgb(239, 68, 68);
+    --action-warning: rgb(251, 146, 60);
+    --action-info: rgb(6, 182, 212);
+}
+
+/* Unified glassmorphism card style */
+.glass-card {
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    background-color: var(--glass-dark);
+    border: 1px solid var(--border-glass-medium);
+    border-radius: 1rem;
+    padding: 1rem;
+    transition: all 0.3s cubic-bezier(0.23, 1, 0.320, 1);
+}
+
+.glass-card:hover {
+    background-color: rgba(30, 41, 59, 0.5);
+    border-color: var(--border-glass-light);
+}
+
+/* Unified glassmorphism header */
+.glass-header {
+    backdrop-filter: blur(12px) saturate(180%);
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.6), rgba(30, 41, 59, 0.4));
+    border-bottom: 1px solid var(--border-glass-medium);
+}
+
+/* Score display badges */
+.score-badge-my {
+    background: var(--score-my-bg);
+    border: 1px solid var(--score-my-border);
+    color: var(--score-my-text);
+}
+
+.score-badge-opp {
+    background: var(--score-opp-bg);
+    border: 1px solid var(--score-opp-border);
+    color: var(--score-opp-text);
+}
+
+.score-badge-team {
+    background: var(--score-team-bg);
+    border: 1px solid var(--score-team-border);
+    color: var(--score-team-text);
+}
+
+/* Modal styles */
+.glass-modal-overlay {
+    background-color: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+.glass-modal {
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.8));
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    border: 1px solid var(--border-glass-light);
+    border-radius: 1.5rem;
+}
+
+/* Table styles with glass effect */
+.glass-table {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    background-color: rgba(15, 23, 42, 0.4);
+}
+
+.glass-table thead {
+    background: linear-gradient(90deg, rgba(30, 41, 59, 0.6), rgba(41, 53, 74, 0.5));
+    border-bottom: 1px solid var(--border-glass-medium);
+}
+
+.glass-table tbody tr {
+    border-bottom: 1px solid var(--border-glass-light);
+    transition: background-color 0.2s ease;
+}
+
+.glass-table tbody tr:hover {
+    background-color: rgba(51, 65, 85, 0.3);
+}
+
+/* Status indicators */
+.status-win {
+    color: var(--action-success);
+    font-weight: 600;
+}
+
+.status-loss {
+    color: var(--action-danger);
+    font-weight: 600;
+}
+
+.status-draw {
+    color: var(--action-warning);
+    font-weight: 600;
+}
+
+/* Consistent button styles */
+.btn-glass-primary {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.6), rgba(8, 145, 178, 0.6));
+    border: 1px solid rgba(6, 182, 212, 0.4);
+    color: rgb(165, 243, 252);
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.75rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.btn-glass-primary:hover {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.8), rgba(8, 145, 178, 0.8));
+    border-color: rgb(165, 243, 252);
+    box-shadow: 0 0 16px rgba(6, 182, 212, 0.4);
+}
+
+.btn-glass-primary:active {
+    transform: scale(0.98);
+}
+
+.btn-glass-secondary {
+    background: linear-gradient(135deg, rgba(71, 85, 105, 0.5), rgba(71, 85, 105, 0.3));
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    color: rgb(203, 213, 225);
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.75rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.btn-glass-secondary:hover {
+    background: linear-gradient(135deg, rgba(100, 116, 139, 0.6), rgba(100, 116, 139, 0.4));
+    border-color: rgb(203, 213, 225);
+}
+
+.btn-glass-secondary:active {
+    transform: scale(0.98);
+}
+
+.btn-glass-danger {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.6), rgba(220, 38, 38, 0.6));
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    color: rgb(254, 202, 202);
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.75rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.btn-glass-danger:hover {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.8), rgba(220, 38, 38, 0.8));
+    border-color: rgb(254, 202, 202);
+    box-shadow: 0 0 16px rgba(239, 68, 68, 0.4);
+}
+
+.btn-glass-danger:active {
+    transform: scale(0.98);
+}
+
+.btn-glass-success {
+    background: linear-gradient(135deg, rgba(34, 197, 94, 0.6), rgba(22, 163, 74, 0.6));
+    border: 1px solid rgba(34, 197, 94, 0.4);
+    color: rgb(187, 247, 208);
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.75rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.btn-glass-success:hover {
+    background: linear-gradient(135deg, rgba(34, 197, 94, 0.8), rgba(22, 163, 74, 0.8));
+    border-color: rgb(187, 247, 208);
+    box-shadow: 0 0 16px rgba(34, 197, 94, 0.4);
+}
+
+.btn-glass-success:active {
+    transform: scale(0.98);
+}
+
+/* Small button variant */
+.btn-glass-sm {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+}
+
+/* Large button variant */
+.btn-glass-lg {
+    padding: 1rem 2rem;
+    font-size: 1.125rem;
+}
+
+/* Button group styling */
+.btn-group-glass {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+/* Radio-like glass options */
+.glass-radio-option {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    border-radius: 0.75rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: linear-gradient(135deg, rgba(51, 65, 85, 0.45), rgba(30, 41, 59, 0.35));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: all 0.2s ease;
+}
+
+.glass-radio-option:hover {
+    border-color: rgba(165, 243, 252, 0.65);
+    background: linear-gradient(135deg, rgba(71, 85, 105, 0.5), rgba(30, 41, 59, 0.4));
+}
+
+.glass-radio-option-active {
+    border-color: rgba(6, 182, 212, 0.8);
+    box-shadow: 0 0 14px rgba(6, 182, 212, 0.35);
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.28), rgba(8, 145, 178, 0.2));
+}
+
+.glass-radio-dot {
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 9999px;
+    border: 2px solid rgba(148, 163, 184, 0.9);
+    background: transparent;
+    flex-shrink: 0;
+}
+
+.glass-radio-option-active .glass-radio-dot {
+    border-color: rgba(103, 232, 249, 1);
+    background: radial-gradient(circle at center, rgba(34, 211, 238, 1) 40%, rgba(34, 211, 238, 0) 42%);
+}
+
+/* Animation improvements */
+@keyframes glass-glow {
+    0% {
+        box-shadow: 0 0 8px rgba(6, 182, 212, 0.3);
+    }
+
+    50% {
+        box-shadow: 0 0 16px rgba(6, 182, 212, 0.6);
+    }
+
+    100% {
+        box-shadow: 0 0 8px rgba(6, 182, 212, 0.3);
+    }
+}
+
+.glass-glow {
+    animation: glass-glow 2s ease-in-out infinite;
+}

@@ -9,94 +9,69 @@ namespace GameServer.Services;
 
 public static class AiService
 {
-    
-    public static void ProcessTurn(GameService gameService , AIPlayer player)
+
+    public static void ProcessTurn(GameService gameService, AIPlayer player)
     {
         var gameCtx = gameService.GetGameState();
         var userCtx = gameService.GetUserState(player);
-        Log.Debug("Game Stage {Stage}",gameCtx.GamePhase );
+        Log.Debug("Game Stage {Stage}", gameCtx.GamePhase);
         Log.Debug("Processing move for {BotName}", userCtx.Me.Nickname);
-        var cardsString = userCtx.Hand.Select(v => v+" ");
+        var cardsString = userCtx.Hand.Select(v => v + " ");
         Log.Debug("[ {Cards}] player cards", cardsString);
         switch (gameCtx.GamePhase)
         {
             case GamePhase.Auction:
-            {
-                ProcessAuction(gameService, player, gameCtx, userCtx);
-                break;
-            }
+                {
+                    ProcessAuction(gameService, player, gameCtx, userCtx);
+                    break;
+                }
             case GamePhase.IncreaseBet:
-            {
-                ProcessIncreaseBet(gameService, player, gameCtx, userCtx);
-                break;
-            }
+                {
+                    ProcessIncreaseBet(gameService, player, gameCtx, userCtx);
+                    break;
+                }
             case GamePhase.CardDistribution:
-            {
-                ProcessCardDistribution(gameService, player, userCtx);
-                break;
-            }
+                {
+                    ProcessCardDistribution(gameService, player, userCtx);
+                    break;
+                }
             case GamePhase.Playing:
-            {
-                ProcessPlaying(gameService, player, userCtx, gameCtx);
-                break;
-            }
+                {
+                    ProcessPlaying(gameService, player, userCtx, gameCtx);
+                    break;
+                }
             case GamePhase.Start:
             case GamePhase.GameOver:
             case GamePhase.ShowTable:
             default:
-            {
-                Log.Debug("Game Phase {Phase}", gameCtx.GamePhase);
-                break;
-            }
+                {
+                    Log.Debug("Game Phase {Phase}", gameCtx.GamePhase);
+                    break;
+                }
         }
     }
 
     private static void ProcessCardDistribution(GameService gameService, AIPlayer player, UserContext userCtx)
     {
         var botHand = userCtx.Hand;
+        if (userCtx.OtherPlayers.Count == 0)
+            return;
 
-        if (userCtx.LeftPlayerCards == 5)
+        var minCards = userCtx.OtherPlayersCards.Min();
+        var minIndex = userCtx.OtherPlayersCards.IndexOf(minCards);
+        var target = userCtx.OtherPlayers[minIndex];
+
+        var cardToGive = botHand.OrderBy(card => card.Points).First();
+        var trumps = CardUtils.GetTrumps(botHand);
+        var queens = botHand.Where(c => c.Rank == CardRank.Queen).ToList();
+        if (queens.Any(c => !trumps.Contains(c.Suit)))
         {
-            var card = botHand.OrderBy(card => card.Points).ToList()[0];
-            var trumps = CardUtils.GetTrumps(botHand);
-            //daj mu damę nie rozbijając meldunków
-            var queens = botHand.Where(c => c.Rank == CardRank.Queen).ToList();
-            if(queens.Any(c => !trumps.Contains(c.Suit)))
-            {
-                card = queens[0];
-            }
-            Log.Debug("Bot gives {Card} to {Player}", card,player);
-            gameService.DistributeCard(player, card.ShortName,
-                gameService.GetPlayerFromRoom(userCtx.LeftPlayer.ConnectionId) ?? throw new InvalidOperationException("Bot's Left player not found"));
-                    
+            cardToGive = queens[0];
         }
-        else if (userCtx.TeammateCards == 5)
-        {
-            var card = botHand.OrderByDescending(card => card.Points).ToList()[0];
-            var trumps = CardUtils.GetTrumps(botHand);
-            // give away king ("no meld")
-            var kings = botHand.Where(c => c.Rank == CardRank.King).ToList();
-            if(kings.Any(c => !trumps.Contains(c.Suit )))
-            {
-                card = kings[0];
-            }
-            Log.Debug("Bot gives {Card} to {Player}", card,player);
-            gameService.DistributeCard(player, card.ShortName
-                , gameService.GetPlayerFromRoom(userCtx.Teammate.ConnectionId) ?? throw new InvalidOperationException("Bot's teammate not found"));
-        }
-        else if (userCtx.RightPlayerCards == 5)
-        {
-            var card = botHand.OrderBy(card => card.Points).ToList()[0];
-            var trumps = CardUtils.GetTrumps(botHand);
-            // give away a queen without ruining meld
-            var queens = botHand.Where(c => c.Rank == CardRank.Queen).ToList();
-            if(queens.Any(c => !trumps.Contains(c.Suit )))
-            {
-                card = queens[0];
-            }
-            Log.Debug("Bot gives {Card} to {Player}", card,player);
-            gameService.DistributeCard(player, card.ShortName, gameService.GetPlayerFromRoom(userCtx.RightPlayer.ConnectionId) ?? throw new InvalidOperationException("Bot's right player not found"));
-        }
+
+        Log.Debug("Bot gives {Card} to {Player}", cardToGive, player);
+        gameService.DistributeCard(player, cardToGive.ShortName,
+            gameService.GetPlayerFromRoom(target.ConnectionId) ?? throw new InvalidOperationException("Bot target not found"));
     }
 
     private static void ProcessPlaying(GameService gameService, AIPlayer player, UserContext userCtx, GameContext gameCtx)
@@ -108,17 +83,17 @@ public static class AiService
         {
             cards = botHand;
         }
-        var card = CardUtils.GetCardToPlay(cards, gameCtx.CardsOnTable.Count > 0 ? gameCtx.CardsOnTable[^1] : null); 
+        var card = CardUtils.GetCardToPlay(cards, gameCtx.CardsOnTable.Count > 0 ? gameCtx.CardsOnTable[^1] : null);
         gameService.PlayCard(player, card);
         Log.Debug("Bot plays {Card}", card);
     }
-    
+
     private static void ProcessIncreaseBet(GameService gameService, AIPlayer player, GameContext gameCtx, UserContext userCtx)
     {
         var possibleToPLay = CurrentBid(userCtx);
         var currentBid = gameCtx.CurrentBet;
         Log.Debug("Points :{Points}", possibleToPLay);
-                
+
         if (currentBid <= possibleToPLay)
         {
             // make sure that bid is a multiple of 10
@@ -128,7 +103,7 @@ public static class AiService
                 gameService.PassBid(player);
                 Log.Debug("Bot passes");
             }
-            gameService.PlaceBid(player, res );
+            gameService.PlaceBid(player, res);
             Log.Debug("Bot bids {Bid}", res);
         }
         else
@@ -137,13 +112,13 @@ public static class AiService
             Log.Debug("Bot passes");
         }
     }
-    
+
     private static void ProcessAuction(GameService gameService, AIPlayer player, GameContext gameCtx, UserContext userCtx)
     {
         var possibleToPLay = CurrentBid(userCtx);
         var currentBid = gameCtx.CurrentBet;
         Log.Debug("Points :{Points}", possibleToPLay);
-                
+
         if (currentBid + 10 <= possibleToPLay)
         {
             gameService.PlaceBid(player, currentBid + 10);
@@ -164,21 +139,21 @@ public static class AiService
         const double randomRisc = 0.2;
         const int baseVal = 50;
         var trumps = CardUtils.GetTrumps(botHand);
-        var asAndTenBonus = 
-            trumps.Where(trump => 
+        var asAndTenBonus =
+            trumps.Where(trump =>
                 botHand.Select(c => c.Suit == trump && c.Rank == CardRank.As).Any())
                 .Sum(trump => 10);
         var pointsFromTrumps = trumps.Select(CardUtils.GetTrumpPoints).Sum();
         var halfTrumps = CardUtils.GetHalfTrumps(botHand)
             .Select(c => CardUtils.GetTrumpPoints(c.Suit))
-            .Select(v => (int)(v * halfTrumpPercentage)).Sum(); 
-        
-        var possibleToPLay = pointsFromTrumps + halfTrumps; 
+            .Select(v => (int)(v * halfTrumpPercentage)).Sum();
+
+        var possibleToPLay = pointsFromTrumps + halfTrumps;
         possibleToPLay += botHand.Select(c => c.Points).Sum(arg => arg);
-        var random = new Random().Next( (int)(possibleToPLay * randomRisc)); 
+        var random = new Random().Next((int)(possibleToPLay * randomRisc));
         possibleToPLay += random;
         if (possibleToPLay == 0)
             possibleToPLay = maxBid;
-        return Math.Min(baseVal + asAndTenBonus + possibleToPLay,maxBid);// make sure not to bet over MAX
+        return Math.Min(baseVal + asAndTenBonus + possibleToPLay, maxBid);// make sure not to bet over MAX
     }
 }

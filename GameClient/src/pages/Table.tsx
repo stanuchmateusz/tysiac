@@ -113,6 +113,8 @@ const Table = () => {
 
     const gameCtx = updateCtx?.gameCtx;
     const gameUserCtx = updateCtx?.userCtx || null;
+    const otherPlayers = gameUserCtx?.otherPlayers ?? [];
+    const otherPlayersCards = gameUserCtx?.otherPlayersCards ?? [];
     const minBet = (gameCtx?.currentBet ?? 100) + 10;
     const maxBet = 400;
     const [bet, setBet] = useState(minBet);
@@ -298,12 +300,16 @@ const Table = () => {
                 let targetPlayerConnectionId: string | undefined = undefined;
                 if (event.over.data.current) {
                     targetPlayerConnectionId = (event.over.data.current.player as Player).connectionId;
-                    const card = event.active.id as string;
-                    console.debug("Droped on player ", event.active, targetPlayerConnectionId);
-                    handleDropOnPlayer(targetPlayerConnectionId, card);
-                } else {
-                    console.error("Dragged player data is undefined!", event.over.data.current);
                 }
+
+                // Fallback for cases where dnd-kit does not expose current data reliably.
+                if (!targetPlayerConnectionId) {
+                    targetPlayerConnectionId = targetId.replace(DnDTypes.TABLE_PLAYER, "");
+                }
+
+                const card = event.active.id as string;
+                console.debug("Droped on player ", event.active, targetPlayerConnectionId);
+                handleDropOnPlayer(targetPlayerConnectionId, card);
             }
         }
     }
@@ -344,11 +350,13 @@ const Table = () => {
             <EndGameModal
                 open={showEndGameModal}
                 gameUserCtx={gameUserCtx}
+                gameMode={gameCtx?.gameMode}
                 onLeave={handleLeaveRoom}
             />
             <ScoreModal
                 open={showScoreModal}
                 gameUserCtx={gameUserCtx}
+                gameMode={gameCtx?.gameMode}
                 onClose={() => setShowScoreModal(false)}
             />
             {/* Chat on the left, fixed position */}
@@ -403,14 +411,13 @@ const Table = () => {
                     {/* Mobile buttons under header */}
                     <div className="sm:hidden w-full flex  gap-4 px-4 py-2">
                         {!showChat && (<button
-                            className={`cursor-pointer px-4 py-2 bg-gradient-to-r from-gray-800 to-gray-900 text-white rounded-lg font-semibold border border-blue-900 shadow-md
-                  ${hasNewMessage ? 'animate-glow border-yellow-400 shadow-yellow-400/60' : ''}`}
+                            className={`btn-glass-secondary px-4 py-2 ${hasNewMessage ? 'glass-glow border-yellow-300/80' : ''}`}
                             onClick={() => setShowChat(true)}
                         >
                             Pokaż chat
                         </button>)}
                         <button
-                            className="hover:from-gray-900 hover:to-black cursor-pointer px-4 py-2 bg-gradient-to-r from-blue-800 to-gray-900 text-white rounded-lg font-semibold border border-blue-900 shadow-md"
+                            className="btn-glass-primary px-4 py-2"
                             onClick={() => setShowScoreModal(true)}
                         >
                             Wyniki
@@ -423,16 +430,14 @@ const Table = () => {
                     {!showChat && (
                         <div className="hidden sm:flex fixed left-8 bottom-8 z-30 flex-col gap-4">
                             <button
-                                className={`px-5 py-3 bg-gradient-to-r from-gray-800 to-gray-900 hover:from-gray-900 hover:to-black text-white rounded-xl font-semibold shadow-lg border-2 border-blue-900 transition-all duration-150 opacity-90 cursor-pointer
-                       ${hasNewMessage ? 'animate-glow border-yellow-400 shadow-yellow-400/60' : ''}
-                    `}
+                                className={`btn-glass-secondary px-5 py-3 ${hasNewMessage ? 'glass-glow border-yellow-300/80' : ''}`}
                                 onClick={() => setShowChat(true)}
                             >
                                 Pokaż chat
                             </button>
 
                             <button
-                                className="px-5 py-3 bg-gradient-to-r from-blue-800 to-gray-900 hover:from-gray-900 hover:to-black text-white rounded-xl font-semibold shadow-lg border-2 border-blue-900 transition-all duration-150 opacity-90 cursor-pointer"
+                                className="btn-glass-primary px-5 py-3"
                                 onClick={() => setShowScoreModal(true)}
                             >
                                 Wyniki
@@ -445,36 +450,41 @@ const Table = () => {
                         <div className="flex-1 flex flex-col items-center justify-center relative p-4 sm:p-6 md:p-8">
                             <DndContext sensors={sensors} onDragEnd={handleCardDrop}>
                                 {/* Players around the table (without current user's hand) */}
-                                <PlayerPosition
-                                    player={gameUserCtx?.teammate}
-                                    position="absolute top-4 sm:top-6 left-1/2 -translate-x-1/2"
-                                    cardCount={gameUserCtx?.teammateCards}
-                                    cardDirection="normal"
-                                    highlightGold={gameCtx?.currentPlayer.connectionId === gameUserCtx?.teammate?.connectionId}
-                                    hasPassed={gameCtx?.gamePhase === 1 && !!gameCtx?.passedPlayers?.find(p => p.connectionId === gameUserCtx?.teammate?.connectionId)}
-                                    isTakeWinner={gameCtx?.gamePhase === 5 && gameCtx?.takeWinner?.connectionId === gameUserCtx?.teammate?.connectionId}
-                                    isDropTargetActive={gameCtx?.gamePhase === 2 && isCurrentPlayer && !playersGivenCard.includes(gameUserCtx?.teammate?.connectionId || '')}
-                                />
-                                <PlayerPosition
-                                    player={gameUserCtx?.leftPlayer}
-                                    position="absolute left-4 sm:left-6 top-1/2 -translate-y-1/2"
-                                    cardCount={gameUserCtx?.leftPlayerCards}
-                                    cardDirection="left"
-                                    highlightGold={gameCtx?.currentPlayer.connectionId === gameUserCtx?.leftPlayer?.connectionId}
-                                    hasPassed={gameCtx?.gamePhase === 1 && !!gameCtx?.passedPlayers?.find(p => p.connectionId === gameUserCtx?.leftPlayer?.connectionId)}
-                                    isTakeWinner={gameCtx?.gamePhase === 5 && gameCtx?.takeWinner?.connectionId === gameUserCtx?.leftPlayer?.connectionId}
-                                    isDropTargetActive={gameCtx?.gamePhase === 2 && isCurrentPlayer && !playersGivenCard.includes(gameUserCtx?.leftPlayer?.connectionId || '')}
-                                />
-                                <PlayerPosition
-                                    player={gameUserCtx?.rightPlayer}
-                                    position="absolute right-4 sm:right-6 top-1/2 -translate-y-1/2"
-                                    cardCount={gameUserCtx?.rightPlayerCards}
-                                    cardDirection="right"
-                                    highlightGold={gameCtx?.currentPlayer.connectionId === gameUserCtx?.rightPlayer?.connectionId}
-                                    hasPassed={gameCtx?.gamePhase === 1 && !!gameCtx?.passedPlayers?.find(p => p.connectionId === gameUserCtx?.rightPlayer?.connectionId)}
-                                    isTakeWinner={gameCtx?.gamePhase === 5 && gameCtx?.takeWinner?.connectionId === gameUserCtx?.rightPlayer?.connectionId}
-                                    isDropTargetActive={gameCtx?.gamePhase === 2 && isCurrentPlayer && !playersGivenCard.includes(gameUserCtx?.rightPlayer?.connectionId || '')}
-                                />
+                                {(() => {
+                                    const layouts: Record<number, Array<{ position: string; cardDirection: "normal" | "left" | "right" }>> = {
+                                        1: [
+                                            { position: "absolute top-4 sm:top-6 left-1/2 -translate-x-1/2", cardDirection: "normal" }
+                                        ],
+                                        2: [
+                                            { position: "absolute left-4 sm:left-6 top-1/2 -translate-y-1/2", cardDirection: "left" },
+                                            { position: "absolute right-4 sm:right-6 top-1/2 -translate-y-1/2", cardDirection: "right" }
+                                        ],
+                                        3: [
+                                            { position: "absolute left-4 sm:left-6 top-1/2 -translate-y-1/2", cardDirection: "left" },
+                                            { position: "absolute top-4 sm:top-6 left-1/2 -translate-x-1/2", cardDirection: "normal" },
+                                            { position: "absolute right-4 sm:right-6 top-1/2 -translate-y-1/2", cardDirection: "right" }
+                                        ]
+                                    };
+
+                                    const layout = layouts[otherPlayers.length] || [];
+                                    return otherPlayers.map((player, index) => {
+                                        const seat = layout[index];
+                                        if (!seat) return null;
+                                        return (
+                                            <PlayerPosition
+                                                key={player.connectionId}
+                                                player={player}
+                                                position={seat.position}
+                                                cardCount={otherPlayersCards[index]}
+                                                cardDirection={seat.cardDirection}
+                                                highlightGold={gameCtx?.currentPlayer.connectionId === player.connectionId}
+                                                hasPassed={gameCtx?.gamePhase === 1 && !!gameCtx?.passedPlayers?.find(p => p.connectionId === player.connectionId)}
+                                                isTakeWinner={gameCtx?.gamePhase === 5 && gameCtx?.takeWinner?.connectionId === player.connectionId}
+                                                isDropTargetActive={gameCtx?.gamePhase === 2 && isCurrentPlayer && !playersGivenCard.includes(player.connectionId)}
+                                            />
+                                        );
+                                    });
+                                })()}
                                 {/* Cards on table (center) */}
                                 <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full pointer-events-none">
                                     {/* Drop Zone for playing cards */}

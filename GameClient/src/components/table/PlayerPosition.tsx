@@ -1,5 +1,5 @@
 import type { Player } from "../../pages/Models";
-import React from 'react';
+import React from "react";
 import { cardSizeCookieName, getCookie } from "../../utils/Cookies";
 import { useDroppable } from "@dnd-kit/core";
 import { DnDTypes } from "../../utils/DndTypes";
@@ -8,56 +8,59 @@ export interface PlayerPositionProps {
     player?: Player,
     position: string,
     cardCount?: number,
-    cardDirection?: 'normal' | 'left' | 'right' | 'none',
+    cardDirection?: "normal" | "left" | "right" | "none",
     highlightGold?: boolean,
     hasPassed?: boolean,
     isTakeWinner?: boolean,
     isDropTargetActive?: boolean;
 }
 
-const PlayerPosition: React.FC<PlayerPositionProps> = ({ player, position, cardCount = 0, cardDirection = 'none', highlightGold, isTakeWinner, hasPassed, isDropTargetActive }) => {
-    
-    const { active,isOver, setNodeRef } = useDroppable({
-            id: DnDTypes.TABLE_PLAYER+player?.id,
-            disabled: !isDropTargetActive,
-            data: {
-                player: player
-            }
-          });
+const PlayerPosition: React.FC<PlayerPositionProps> = ({
+    player,
+    position,
+    cardCount = 0,
+    cardDirection = "none",
+    highlightGold,
+    isTakeWinner,
+    hasPassed,
+    isDropTargetActive
+}) => {
+    const { active, isOver, setNodeRef } = useDroppable({
+        id: DnDTypes.TABLE_PLAYER + player?.connectionId,
+        disabled: !isDropTargetActive,
+        data: {
+            player: player
+        }
+    });
+
     if (!player) return null;
 
-    let cardStyle = '';
-    if (cardDirection === 'left') cardStyle = 'rotate-[-90deg]';
-    if (cardDirection === 'right') cardStyle = 'rotate-[90deg]';
+    let cardStyle = "";
+    if (cardDirection === "left") cardStyle = "rotate-[-90deg]";
+    if (cardDirection === "right") cardStyle = "rotate-[90deg]";
 
+    let cardRowClass = "flex gap-0.25";
+    if (cardDirection === "left") cardRowClass += " flex-col-reverse";
+    if (cardDirection === "right") cardRowClass += " flex-col";
 
-    let cardRowClass = 'flex gap-0.25';
-    if (cardDirection === 'left') cardRowClass += ' flex-col-reverse';
-    if (cardDirection === 'right') cardRowClass += ' flex-col';
-
-    let playerInfoClass = 'rounded-full md:px-2 sm:px-4 py-2 transition-all duration-150 ';
-    let borderColorClass = 'border-gray-700';
+    let playerInfoClass = "rounded-full md:px-3 sm:px-4 py-2 transition-all duration-150 border font-medium ";
 
     if (highlightGold) {
-        playerInfoClass += 'bg-yellow-400 text-black font-bold animate-pulse ';
-        borderColorClass = 'border-yellow-300';
+        playerInfoClass += "backdrop-blur-md bg-amber-500/35 text-amber-100 border-amber-300/80 shadow-[0_0_16px_rgba(251,191,36,0.35)] animate-pulse font-bold";
     } else if (hasPassed) {
-        playerInfoClass += 'bg-gray-800 text-gray-300 ';
-        borderColorClass = 'border-red-400';
+        playerInfoClass += "backdrop-blur-md bg-slate-700/45 text-slate-200 border-rose-300/70";
     } else if (isTakeWinner) {
-        playerInfoClass += 'bg-green-500 text-white ';
-        borderColorClass = 'border-green-400';
+        playerInfoClass += "backdrop-blur-md bg-emerald-600/35 text-emerald-100 border-emerald-300/80 shadow-[0_0_14px_rgba(16,185,129,0.3)]";
+    } else {
+        playerInfoClass += "backdrop-blur-md bg-slate-800/45 text-slate-100 border-slate-300/35";
     }
-    else {
-        playerInfoClass += 'bg-gray-800 text-white ';
-    }
-    playerInfoClass += `border-2 ${borderColorClass} cursor-default`;
+    playerInfoClass += " cursor-default";
 
     const dropZoneClasses = isOver && isDropTargetActive
-        ? 'border-green-500 bg-green-700/30 backdrop-blur-sm'
-        : 'border-transparent';
+        ? "border-green-500 bg-green-700/30 backdrop-blur-sm"
+        : "border-transparent";
 
-    const cardSize = getCookie(cardSizeCookieName) || 'm';
+    const cardSize = getCookie(cardSizeCookieName) || "m";
 
     const cardSizeClasses: Record<string, string> = {
         "xs": "min-w-[100px] min-h-[130px]",
@@ -70,45 +73,37 @@ const PlayerPosition: React.FC<PlayerPositionProps> = ({ player, position, cardC
     };
 
     return (
-    <div
-        className={`absolute ${position} ${cardSizeClasses[cardSize] || cardSizeClasses['m']} flex flex-col items-center p-2 rounded-xl  transition-all duration-150 ${dropZoneClasses} hover:scale-[1.03]`}
-        ref={setNodeRef}
-        style={{
-            pointerEvents: isOver && isDropTargetActive ? 'auto' : 'none'
-        }}
-    >
-        <div className="flex flex-row items-center gap-1 mb-2">
-            {/* Avatar z inicjałami
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg shadow-md
-                ${highlightGold ? "bg-yellow-300 text-black animate-pulse" : isTakeWinner ? "bg-green-500 text-white animate-pulse" : "bg-blue-900 text-blue-200"}
-            `}>
-                {player.nickname.slice(0, 2).toUpperCase()}
-            </div> */}
-            {/* Nick + PASS badge */}
-            <div className={playerInfoClass}>
-                {player.nickname}
-                {hasPassed && (
-                    <span className="ml-2 px-2 py-0.5 rounded-full bg-red-400 text-white text-xs font-bold shadow">PASS</span>
-                )}
+        <div
+            className={`absolute ${position} ${cardSizeClasses[cardSize] || cardSizeClasses["m"]} flex flex-col items-center p-2 rounded-xl transition-all duration-150 ${dropZoneClasses} hover:scale-[1.03]`}
+            ref={setNodeRef}
+            style={{
+                pointerEvents: isDropTargetActive ? "auto" : "none",
+                zIndex: isDropTargetActive ? 30 : "auto"
+            }}
+        >
+            <div className="flex flex-row items-center gap-1 mb-2">
+                <div className={playerInfoClass}>
+                    {player.nickname}
+                    {hasPassed && (
+                        <span className="ml-2 px-2 py-0.5 rounded-full bg-red-400 text-white text-xs font-bold shadow">PASS</span>
+                    )}
+                </div>
             </div>
-        </div>
-        {/* Karty */}
-        <div className={cardRowClass}>
-            {Array.from({ length: cardCount }).map((_, idx) => (
-                <div
-                    key={idx}
-                    className={`w-10 h-14 bg-gradient-to-br from-blue-900 to-blue-700 border-2 border-blue-700 rounded-lg shadow-lg ${cardStyle} transition-all duration-150`}
-                />
-            ))}
-        </div>
-        {/* Drop zone */}
-        {active && isDropTargetActive && (
-            <div className="absolute inset-0 flex items-center justify-center text-white/80 text-xs pointer-events-none bg-green-700/40 rounded-xl animate-pulse">
-                Upuść kartę
+            <div className={cardRowClass}>
+                {Array.from({ length: cardCount }).map((_, idx) => (
+                    <div
+                        key={idx}
+                        className={`w-10 h-14 bg-gradient-to-br from-blue-900 to-blue-700 border-2 border-blue-700 rounded-lg shadow-lg ${cardStyle} transition-all duration-150`}
+                    />
+                ))}
             </div>
-        )}
-    </div>
-);
-}
+            {active && isDropTargetActive && (
+                <div className="absolute inset-0 flex items-center justify-center text-white/80 text-xs pointer-events-none bg-green-700/40 rounded-xl animate-pulse">
+                    Upuść kartę
+                </div>
+            )}
+        </div>
+    );
+};
 
 export default PlayerPosition;

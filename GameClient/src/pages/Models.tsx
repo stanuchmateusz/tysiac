@@ -22,9 +22,15 @@ export interface LobbyContext {
     gameSettings: GameSettings
 }
 
+export enum GameMode {
+    Siadany = 0,
+    Standard = 1
+}
+
 export interface GameSettings {
-    unlimitedWin: boolean; 
+    unlimitedWin: boolean;
     allowRaise: boolean;
+    gameMode: GameMode;
 }
 export interface ChatMessage {
     nickname: string;
@@ -43,6 +49,7 @@ export interface GameContext {
     cardsOnTable: Card[];
     trumpSuit: number;
     currentBet: number;
+    gameMode: GameMode;
     disconnectedPlayers: Player[];
     passedPlayers: Player[];
     takeWinner: Player | null; //Not null only when gamePhase is 5 (ShowTable) 
@@ -50,21 +57,19 @@ export interface GameContext {
 
 export interface GameUserContext {
     me: Player;
-    teammate: Player;
-    leftPlayer: Player;
-    rightPlayer: Player;
-    teammateCards: number;
-    leftPlayerCards: number;
-    rightPlayerCards: number;
+    otherPlayers: Player[];
+    otherPlayersCards: number[];
     hand: Card[];
+    myTeam: number;
     myTeamScore: number[]; //my
-    opponentScore: number[]; //wy
+    opponentScore: number[]; //wy (aggregated for backward compatibility)
+    otherPlayersScores: number[][]; // Individual scores for each other player
     myTeamRoundScore: number;
     opponentRoundScore: number;
 }
 
 export interface RoundSummary {
-    roundBet : number,
+    roundBet: number,
     didWeWonBet: boolean,
     myTeamScoreFromCards: number,
     opponentScoreFromCards: number,

@@ -22,7 +22,7 @@ const Timer = () => {
     }, []);
 
     return (
-        <span className="flex items-center gap-1 bg-gray-900/80 text-gray-200 px-3 py-1.5 rounded-lg font-semibold shadow text-base">
+        <span className="flex items-center gap-1 backdrop-blur-md bg-slate-800/45 border border-slate-500/40 text-cyan-100 px-3 py-1.5 rounded-xl font-semibold shadow text-base">
             ⏱ <span>{formatTime(timer)}</span>
         </span>
     );
