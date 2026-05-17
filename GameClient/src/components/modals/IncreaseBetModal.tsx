@@ -17,7 +17,7 @@ const IncreaseBetModal: React.FC<IncreaseBetModalProps> = (
 ) => {
     if (!open) return null;
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-transparent">
             <div className="glass-modal p-8 min-w-[360px] flex flex-col items-center animate-fade-in">
                 <h2 className="text-3xl font-bold mb-6 text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 to-cyan-300 drop-shadow text-center">Wygrałeś licytację!</h2>
 

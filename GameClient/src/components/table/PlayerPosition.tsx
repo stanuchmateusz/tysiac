@@ -26,7 +26,7 @@ const PlayerPosition: React.FC<PlayerPositionProps> = ({
     isDropTargetActive
 }) => {
     const { active, isOver, setNodeRef } = useDroppable({
-        id: DnDTypes.TABLE_PLAYER + player?.id,
+        id: DnDTypes.TABLE_PLAYER + player?.connectionId,
         disabled: !isDropTargetActive,
         data: {
             player: player

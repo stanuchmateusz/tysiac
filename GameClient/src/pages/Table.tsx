@@ -300,12 +300,16 @@ const Table = () => {
                 let targetPlayerConnectionId: string | undefined = undefined;
                 if (event.over.data.current) {
                     targetPlayerConnectionId = (event.over.data.current.player as Player).connectionId;
-                    const card = event.active.id as string;
-                    console.debug("Droped on player ", event.active, targetPlayerConnectionId);
-                    handleDropOnPlayer(targetPlayerConnectionId, card);
-                } else {
-                    console.error("Dragged player data is undefined!", event.over.data.current);
                 }
+
+                // Fallback for cases where dnd-kit does not expose current data reliably.
+                if (!targetPlayerConnectionId) {
+                    targetPlayerConnectionId = targetId.replace(DnDTypes.TABLE_PLAYER, "");
+                }
+
+                const card = event.active.id as string;
+                console.debug("Droped on player ", event.active, targetPlayerConnectionId);
+                handleDropOnPlayer(targetPlayerConnectionId, card);
             }
         }
     }

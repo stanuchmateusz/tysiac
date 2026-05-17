@@ -25,7 +25,7 @@ export default function BetModal({
 }) {
     if (!open) return null;
     return (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-transparent">
             <div className="glass-modal p-8 min-w-[360px] flex flex-col items-center animate-fade-in relative">
                 {onClose && (
                     <button

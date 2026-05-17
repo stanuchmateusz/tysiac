@@ -270,13 +270,18 @@ const Lobby = () => {
                                     <div className="overflow-x-auto">
                                         <div className="flex gap-4">
                                             {/* Team 1 */}
-                                            <div className="flex-1 bg-gradient-to-br from-blue-900 via-blue-800 to-blue-950 rounded-xl p-4 shadow-lg">
-                                                <h3 className="text-xl font-bold text-blue-200 mb-3 text-center">Drużyna I</h3>
+                                            <div className="flex-1 backdrop-blur-md bg-blue-900/35 border border-blue-500/30 rounded-xl p-4 shadow-lg">
+                                                <h3 className="text-xl font-bold text-blue-200 mb-3 text-center flex items-center justify-center gap-2">
+                                                    Drużyna I
+                                                    {team1.some(u => me && u.connectionId === me.connectionId) && (
+                                                        <span className="glass-radio-option glass-radio-option-active text-xs px-2 py-1">Wybrana</span>
+                                                    )}
+                                                </h3>
                                                 <div className="flex flex-col gap-2">
                                                     {team1.length > 0 ? team1.map((user: Player, idx: number) => (
                                                         <div
                                                             key={idx}
-                                                            className={`flex items-center gap-3 bg-blue-800/70 rounded px-3 py-2 shadow ${isMe(user) ? "border-2 border-blue-400" : "border border-blue-700"
+                                                            className={`flex items-center gap-3 backdrop-blur-sm bg-blue-800/40 rounded px-3 py-2 shadow ${isMe(user) ? "border-2 border-blue-300" : "border border-blue-700/60"
                                                                 }`}
                                                         >
                                                             <div className="w-8 h-8 rounded-full bg-blue-900 flex items-center justify-center text-base font-bold text-blue-200">
@@ -296,7 +301,7 @@ const Lobby = () => {
                                                 <div className="mt-4">
                                                     {team1.some(u => me && u.connectionId === me.connectionId) ? (
                                                         <button
-                                                            className="cursor-pointer w-full px-4 py-2 rounded font-semibold shadow bg-gradient-to-r from-gray-600 to-gray-800 hover:from-gray-700 hover:to-gray-900 text-white flex items-center justify-center gap-2"
+                                                            className="btn-glass-danger w-full px-4 py-2 flex items-center justify-center gap-2"
                                                             onClick={handleLeaveTeam}
                                                             disabled={teamCooldown}
                                                         >
@@ -304,9 +309,9 @@ const Lobby = () => {
                                                         </button>
                                                     ) : (
                                                         <button
-                                                            className={`w-full px-4 py-2 rounded font-semibold shadow flex items-center justify-center gap-2 ${team1.length === 2 || teamCooldown
-                                                                ? "bg-gray-500 cursor-not-allowed opacity-70"
-                                                                : "bg-gradient-to-r from-blue-400 to-blue-700 hover:from-blue-500 hover:to-blue-800 text-white cursor-pointer"
+                                                            className={`w-full px-4 py-2 flex items-center justify-center gap-2 ${team1.length === 2 || teamCooldown
+                                                                ? "btn-glass-secondary opacity-60 cursor-not-allowed"
+                                                                : "btn-glass-primary cursor-pointer"
                                                                 }`}
                                                             disabled={team1.length === 2 || teamCooldown}
                                                             onClick={() => handleJoinTeam(true)}
@@ -320,13 +325,18 @@ const Lobby = () => {
                                                 </div>
                                             </div>
                                             {/* Team 2 */}
-                                            <div className="flex-1 bg-gradient-to-br from-pink-900 via-pink-800 to-pink-950 rounded-xl p-4 shadow-lg">
-                                                <h3 className="text-xl font-bold text-pink-200 mb-3 text-center">Drużyna II</h3>
+                                            <div className="flex-1 backdrop-blur-md bg-pink-900/35 border border-pink-500/30 rounded-xl p-4 shadow-lg">
+                                                <h3 className="text-xl font-bold text-pink-200 mb-3 text-center flex items-center justify-center gap-2">
+                                                    Drużyna II
+                                                    {team2.some(u => me && u.connectionId === me.connectionId) && (
+                                                        <span className="glass-radio-option glass-radio-option-active text-xs px-2 py-1">Wybrana</span>
+                                                    )}
+                                                </h3>
                                                 <div className="flex flex-col gap-2">
                                                     {team2.length > 0 ? team2.map((user: Player, idx: number) => (
                                                         <div
                                                             key={idx}
-                                                            className={`flex items-center gap-3 bg-pink-800/70 rounded px-3 py-2 shadow ${isMe(user) ? "border-2 border-pink-400" : "border border-pink-700"
+                                                            className={`flex items-center gap-3 backdrop-blur-sm bg-pink-800/40 rounded px-3 py-2 shadow ${isMe(user) ? "border-2 border-pink-300" : "border border-pink-700/60"
                                                                 }`}
                                                         >
                                                             <div className="w-8 h-8 rounded-full bg-pink-900 flex items-center justify-center text-base font-bold text-pink-100">
@@ -346,7 +356,7 @@ const Lobby = () => {
                                                 <div className="mt-4">
                                                     {team2.some(u => me && u.connectionId === me.connectionId) ? (
                                                         <button
-                                                            className="w-full px-4 py-2 rounded font-semibold shadow bg-gradient-to-r from-gray-600 to-gray-800 hover:from-gray-700 hover:to-gray-900 text-white flex items-center justify-center gap-2"
+                                                            className="btn-glass-danger w-full px-4 py-2 flex items-center justify-center gap-2"
                                                             onClick={handleLeaveTeam}
                                                             disabled={teamCooldown}
                                                         >
@@ -354,9 +364,9 @@ const Lobby = () => {
                                                         </button>
                                                     ) : (
                                                         <button
-                                                            className={`w-full px-4 py-2 rounded font-semibold shadow flex items-center justify-center gap-2 ${team2.length === 2 || teamCooldown
-                                                                ? "bg-gray-500 cursor-not-allowed opacity-70"
-                                                                : "bg-gradient-to-r from-pink-400 to-pink-700 hover:from-pink-500 hover:to-pink-800 text-white cursor-pointer"
+                                                            className={`w-full px-4 py-2 flex items-center justify-center gap-2 ${team2.length === 2 || teamCooldown
+                                                                ? "btn-glass-secondary opacity-60 cursor-not-allowed"
+                                                                : "btn-glass-primary cursor-pointer"
                                                                 }`}
                                                             disabled={team2.length === 2 || teamCooldown}
                                                             onClick={() => handleJoinTeam(false)}

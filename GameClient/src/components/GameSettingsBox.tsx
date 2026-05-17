@@ -29,24 +29,51 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({ settings, isHost = fa
             <h2 className="text-2xl font-bold mb-5 text-center text-blue-300 tracking-wide drop-shadow">Ustawienia gry</h2>
             <div className="flex flex-col gap-4">
                 {/* Game Mode Option */}
-                <div className="flex items-center gap-4 bg-gray-800 rounded-lg p-4 shadow">
-                    <div className="flex-1">
+                <div className="bg-gray-800 rounded-lg p-4 shadow">
+                    <div className="mb-3">
                         <div className="font-semibold text-blue-200">Tryb gry</div>
                         <div className="text-xs text-gray-400">Siadany (4 graczy, 2 drużyny) lub Standard (2-3 graczy, solo)</div>
                     </div>
-                    <select
-                        className="bg-gray-900 text-white rounded px-3 py-2 border border-gray-700"
-                        value={gameMode}
-                        onChange={(e) => {
-                            setGameMode(Number(e.target.value));
-                            setChangesSaved(false);
-                            MusicService.playClick();
-                        }}
-                        disabled={!isHost}
-                    >
-                        <option value={GameMode.Siadany}>Siadany</option>
-                        <option value={GameMode.Standard}>Standard</option>
-                    </select>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label
+                            className={`glass-radio-option ${gameMode === GameMode.Siadany ? "glass-radio-option-active" : ""} ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                        >
+                            <input
+                                type="radio"
+                                name="gameMode"
+                                value={GameMode.Siadany}
+                                checked={gameMode === GameMode.Siadany}
+                                onChange={(e) => {
+                                    setGameMode(Number(e.target.value));
+                                    setChangesSaved(false);
+                                    MusicService.playClick();
+                                }}
+                                disabled={!isHost}
+                                className="sr-only"
+                            />
+                            <span className="glass-radio-dot" />
+                            <span className="font-semibold text-slate-100">Siadany</span>
+                        </label>
+                        <label
+                            className={`glass-radio-option ${gameMode === GameMode.Standard ? "glass-radio-option-active" : ""} ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                        >
+                            <input
+                                type="radio"
+                                name="gameMode"
+                                value={GameMode.Standard}
+                                checked={gameMode === GameMode.Standard}
+                                onChange={(e) => {
+                                    setGameMode(Number(e.target.value));
+                                    setChangesSaved(false);
+                                    MusicService.playClick();
+                                }}
+                                disabled={!isHost}
+                                className="sr-only"
+                            />
+                            <span className="glass-radio-dot" />
+                            <span className="font-semibold text-slate-100">Standard</span>
+                        </label>
+                    </div>
                 </div>
                 {/* Unlimited Win Option */}
                 <div className="flex items-center gap-4 bg-gray-800 rounded-lg p-4 shadow">
@@ -96,8 +123,8 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({ settings, isHost = fa
                 <div className="mt-6 flex justify-end">
                     <button
                         className={`px-6 py-2 font-semibold rounded-lg shadow transition-all duration-200 ${changesSaved
-                                ? "bg-green-600 text-white cursor-not-allowed opacity-70"
-                                : "cursor-pointer bg-blue-600 hover:bg-blue-700 text-white animate-pulse"
+                                ? "btn-glass-secondary opacity-70 cursor-not-allowed"
+                                : "btn-glass-success cursor-pointer"
                             }`}
                         onClick={() => {
                             onChange({ unlimitedWin, allowRaise, gameMode });
