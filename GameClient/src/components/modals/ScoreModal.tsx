@@ -1,10 +1,9 @@
 import ScoreTable from "../ScoreTable";
-import type { GameMode } from "../../pages/Models";
 
 interface ScoreModalProps {
     open: boolean;
     gameUserCtx: any;
-    gameMode?: GameMode;
+    gameMode?: number;
     onClose: () => void;
 }
 

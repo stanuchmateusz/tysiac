@@ -22,15 +22,10 @@ export interface LobbyContext {
     gameSettings: GameSettings
 }
 
-export enum GameMode {
-    Siadany = 0,
-    Standard = 1
-}
-
 export interface GameSettings {
     unlimitedWin: boolean;
     allowRaise: boolean;
-    gameMode: GameMode;
+    gameMode: number;
 }
 export interface ChatMessage {
     nickname: string;
@@ -49,7 +44,7 @@ export interface GameContext {
     cardsOnTable: Card[];
     trumpSuit: number;
     currentBet: number;
-    gameMode: GameMode;
+    gameMode: number;
     disconnectedPlayers: Player[];
     passedPlayers: Player[];
     takeWinner: Player | null; //Not null only when gamePhase is 5 (ShowTable) 
