@@ -10,6 +10,7 @@ public class LobbyContext
     public string Code { get; }
     public IPlayer Host { get; set; }
     public IGameSettings GameSettings { get; set; } = new GameSettings();
+    public bool IsPublic { get; set; }
 
     public LobbyContext(string code, List<IPlayer> players, List<IPlayer> team1, List<IPlayer> team2, IGameSettings gameSettings)
     {

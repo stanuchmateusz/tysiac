@@ -219,6 +219,17 @@ const Lobby = () => {
         console.debug("Settings changed:", newSettings);
     };
 
+    const handlePublicChange = (isPublic: boolean) => {
+        GameService.setLobbyPublic(gameCode, isPublic)
+            .catch(err => {
+                console.error("Error updating lobby visibility:", err);
+                notify({
+                    message: "Błąd podczas zmiany widoczności pokoju. Spróbuj ponownie.",
+                    type: "error"
+                });
+            });
+    };
+
     const onStartGame = () => {
         GameService.connection?.invoke("StartRoom", gameCode);
     };
@@ -452,7 +463,13 @@ const Lobby = () => {
                                         🤖 Dodaj boty</button>)
                                 }
                             </div>
-                            <GameSettingsBox isHost={IsHost()} onChange={handleSettingsChange} settings={gameSettings} />
+                            <GameSettingsBox
+                                isHost={IsHost()}
+                                isPublic={lobbyContext?.isPublic ?? true}
+                                onChange={handleSettingsChange}
+                                onPublicChange={handlePublicChange}
+                                settings={gameSettings}
+                            />
 
                         </div>
                         <div>

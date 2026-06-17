@@ -155,17 +155,33 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
         await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyManager.GetRoom(roomCode).GetContext());
     }
 
-    public async Task CreateRoom(string nickname)
+    public async Task CreateRoom(string nickname, bool isPublic = true)
     {
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
         var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext());
-        var roomCode = lobbyManager.CreateRoom(player);
+        var roomCode = lobbyManager.CreateRoom(player, isPublic);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
         await Clients.Caller.SendAsync(LobbyCreatedMethodName, roomCode);
-        Log.Information("Created room {RoomCode}", roomCode);
+        Log.Information("Created room {RoomCode} (public: {IsPublic})", roomCode, isPublic);
+    }
+
+    public Task<IReadOnlyList<PublicLobbySummary>> GetPublicLobbies()
+    {
+        return Task.FromResult(lobbyManager.GetPublicLobbies());
+    }
+
+    public async Task SetLobbyPublic(string roomCode, bool isPublic)
+    {
+        var lobbyService = lobbyManager.GetRoom(roomCode);
+        if (!lobbyService.isHost(Context.ConnectionId))
+            throw new HubException("Only host can change lobby visibility");
+
+        lobbyManager.SetLobbyPublic(roomCode, isPublic);
+        await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyService.GetContext());
+        Log.Information("Room {RoomCode} public visibility set to {IsPublic}", roomCode, isPublic);
     }
 
     public async Task LeaveTeam(string roomCode)

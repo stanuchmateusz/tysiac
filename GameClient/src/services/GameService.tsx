@@ -1,5 +1,6 @@
 import * as signalR from "@microsoft/signalr"
 import { getCookie, userIdCookieName } from "../utils/Cookies";
+import type { PublicLobbySummary } from "../pages/Models";
 
 const url = import.meta.env.VITE_BACKEND_URL
 if (!url) {
@@ -61,13 +62,27 @@ export const GameService = {
             console.error(" Connection is not established or is disconnected.");
         }
     },
-    createRoom: async function (nickname: string) {
+    createRoom: async function (nickname: string, isPublic: boolean = true) {
         if (this.connection && this.connection.state === signalR.HubConnectionState.Connected) {
-            await this.connection.invoke("CreateRoom", nickname)
+            await this.connection.invoke("CreateRoom", nickname, isPublic)
                 .catch(err => {
                     console.error("Error creating room:", err);
                 }
                 );
+        } else {
+            console.error(" Connection is not established or is disconnected.");
+        }
+    },
+    getPublicLobbies: async function (): Promise<PublicLobbySummary[]> {
+        if (this.connection && this.connection.state === signalR.HubConnectionState.Connected) {
+            return await this.connection.invoke<PublicLobbySummary[]>("GetPublicLobbies");
+        }
+        console.error(" Connection is not established or is disconnected.");
+        return [];
+    },
+    setLobbyPublic: async function (roomCode: string, isPublic: boolean) {
+        if (this.connection && this.connection.state === signalR.HubConnectionState.Connected) {
+            await this.connection.invoke("SetLobbyPublic", roomCode, isPublic);
         } else {
             console.error(" Connection is not established or is disconnected.");
         }

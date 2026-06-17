@@ -8,14 +8,41 @@ import { useNotification } from "../utils/NotificationContext";
 import MusicService from "../services/MusicService";
 import DiscordActivityService from "../services/DiscordActivityService";
 
-const StartGame = ({ code }: { code: string | undefined }) => {
-    const [nickname, setNickname] = useState(getCookie(userNicknameCookieName) || "");
+const StartGame = ({
+    code,
+    nickname: externalNickname,
+    onNicknameChange,
+    onReadyChange,
+}: {
+    code: string | undefined;
+    nickname?: string;
+    onNicknameChange?: (nickname: string) => void;
+    onReadyChange?: (ready: boolean) => void;
+}) => {
+    const [nickname, setNickname] = useState(externalNickname ?? (getCookie(userNicknameCookieName) || ""));
     const [roomCode, setRoomCode] = useState(code ?? "");
+    const [isPublic, setIsPublic] = useState(true);
     const [isReady, setIsReady] = useState(false);
     const [connectionError, setConnectionError] = useState<string | null>(null);
     const { notify } = useNotification()
 
     const navigate = useNavigate();
+
+    const updateReady = (ready: boolean) => {
+        setIsReady(ready);
+        onReadyChange?.(ready);
+    };
+
+    const updateNickname = (value: string) => {
+        setNickname(value);
+        onNicknameChange?.(value);
+    };
+
+    useEffect(() => {
+        if (externalNickname !== undefined && externalNickname !== nickname) {
+            setNickname(externalNickname);
+        }
+    }, [externalNickname]);
 
     useEffect(() => {
         const initializeConnection = async () => {
@@ -28,7 +55,7 @@ const StartGame = ({ code }: { code: string | undefined }) => {
                 }
 
                 if (discordUser?.username && nickname.trim().length === 0) {
-                    setNickname(discordUser.username);
+                    updateNickname(discordUser.username);
                     setCookie(userNicknameCookieName, discordUser.username, 30);
                 }
 
@@ -55,11 +82,11 @@ const StartGame = ({ code }: { code: string | undefined }) => {
                         if (GameService.getConnectionState() !== window.signalR.HubConnectionState.Connected) {
                             await GameService.startConnection();
                         }
-                        setIsReady(true);
+                        updateReady(true);
                     } catch (error) {
                         console.error("Błąd podczas nawiązywania połączenia z serwerem:", error);
                         setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
-                        setIsReady(false);
+                        updateReady(false);
                     }
                 };
 
@@ -68,27 +95,27 @@ const StartGame = ({ code }: { code: string | undefined }) => {
                 } else {
                     if (GameService.getConnectionState() !== 'Connected') {
                         GameService.startConnection()
-                            .then(() => setIsReady(true))
+                            .then(() => updateReady(true))
                             .catch(() => {
                                 setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
-                                setIsReady(false);
+                                updateReady(false);
                                 GameService.constructor(preferredUserId);
                                 GameService.startConnection()
-                                    .then(() => setIsReady(true))
+                                    .then(() => updateReady(true))
                                     .catch(() => {
                                         setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
-                                        setIsReady(false);
+                                        updateReady(false);
                                     });
                             }
                             );
                     } else {
-                        setIsReady(true);
+                        updateReady(true);
                     }
                 }
             } catch (error) {
                 console.error("Discord Activity init failed:", error);
                 setConnectionError("Nie udało się zainicjalizować Discord Activity. Spróbuj ponownie.");
-                setIsReady(false);
+                updateReady(false);
             }
         };
 
@@ -116,7 +143,7 @@ const StartGame = ({ code }: { code: string | undefined }) => {
         }
         MusicService.playClick()
         setCookie(userNicknameCookieName, nickname, 30);
-        GameService.createRoom(nickname)
+        GameService.createRoom(nickname, isPublic)
             .catch(err => {
                 console.error("Błąd podczas tworzenia pokoju:", err);
             });
@@ -164,9 +191,9 @@ const StartGame = ({ code }: { code: string | undefined }) => {
     }
     useEffect(() => {
         if (GameService.getConnectionState() === signalR.HubConnectionState.Connected) {
-            setIsReady(true);
+            updateReady(true);
         } else {
-            setIsReady(false);
+            updateReady(false);
         }
     }, [GameService.getConnectionState()]);
     const validateNickname = (nickname: string) => {
@@ -180,7 +207,7 @@ const StartGame = ({ code }: { code: string | undefined }) => {
     }
 
     return (
-        <div className="flex flex-col items-center justify-center w-full gap-4">
+        <div className="flex flex-col w-full gap-4">
             {connectionError && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
                     <div className="bg-white rounded-2xl shadow-2xl px-8 py-10 flex flex-col items-center max-w-sm w-full border border-red-300 animate-fade-in">
@@ -200,24 +227,41 @@ const StartGame = ({ code }: { code: string | undefined }) => {
                     </div>
                 </div>
             )}
-            <div className="flex flex-col gap-4 w-full max-w-md  px-8 py-8">
-                <input
-                    type="text"
-                    name="nickname"
-                    maxLength={20}
-                    pattern="[a-zA-Z0-9_]{3,20}"
-                    required
-                    placeholder="Twój pseudonim..."
-                    className="p-3 border border-gray-700 rounded-lg bg-neutral-800 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-lg w-full"
-                    value={nickname}
-                    onChange={e => setNickname(e.target.value)}
-                />
+
+            <input
+                type="text"
+                name="nickname"
+                maxLength={20}
+                pattern="[a-zA-Z0-9_]{3,20}"
+                required
+                placeholder="Twój pseudonim..."
+                className="p-3 border border-gray-700 rounded-lg bg-neutral-800 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-lg w-full"
+                value={nickname}
+                onChange={e => updateNickname(e.target.value)}
+            />
+
+            <div className="w-full rounded-xl border border-gray-700 bg-neutral-800/60 p-4 flex flex-col gap-3">
                 <button
-                    className="px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800 text-white rounded-lg font-semibold shadow-md transition-all duration-150 cursor-pointer text-lg w-full"
+                    className="w-full px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800 text-white rounded-lg font-semibold shadow-md transition-all duration-150 cursor-pointer text-lg"
                     onClick={handleHostGame}
                 >
                     Zostań gospodarzem
                 </button>
+                <label className="flex w-full items-center gap-3 rounded-lg border border-gray-700/80 bg-neutral-900/50 px-4 py-3 text-sm text-gray-300 cursor-pointer select-none">
+                    <input
+                        type="checkbox"
+                        className="h-4 w-4 shrink-0 accent-blue-500"
+                        checked={isPublic}
+                        onChange={e => setIsPublic(e.target.checked)}
+                    />
+                    <span className="leading-snug">Pokój widoczny na liście publicznej</span>
+                </label>
+            </div>
+
+            <div className="flex flex-col gap-2">
+                <p className="text-xs font-medium uppercase tracking-wide text-gray-500 text-center">
+                    lub dołącz kodem
+                </p>
                 <div className="flex flex-col sm:flex-row gap-3 w-full">
                     <input
                         type="password"
@@ -229,19 +273,17 @@ const StartGame = ({ code }: { code: string | undefined }) => {
                         onChange={e => setRoomCode(e.target.value)}
                     />
                     <button
-                        className="px-6 py-3 bg-gradient-to-r from-green-500 to-green-700 hover:from-green-600 hover:to-green-800 text-white rounded-lg font-semibold shadow-md transition-all duration-150 cursor-pointer text-lg w-full sm:w-auto"
+                        className="px-6 py-3 bg-gradient-to-r from-green-500 to-green-700 hover:from-green-600 hover:to-green-800 text-white rounded-lg font-semibold shadow-md transition-all duration-150 cursor-pointer text-lg w-full sm:w-auto sm:min-w-[9.5rem]"
                         onClick={handleJoinGame}
                     >
-                        Dołącz do gry
+                        Dołącz
                     </button>
                 </div>
-
-                <div className={`px-4 py-2 text-xs font-semibold select-none transition-all duration-200 ${isReady && !connectionError ? 'text-gray-300' : 'text-red-200 animate-pulse'}`}>
-                    {isReady && !connectionError ? 'Połączono z serwerem' : 'Brak połączenia z serwerem'}
-                </div>
-
             </div>
 
+            <div className={`text-center text-xs font-semibold select-none transition-all duration-200 ${isReady && !connectionError ? 'text-gray-300' : 'text-red-200 animate-pulse'}`}>
+                {isReady && !connectionError ? 'Połączono z serwerem' : 'Brak połączenia z serwerem'}
+            </div>
         </div>
     );
 }

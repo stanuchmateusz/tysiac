@@ -14,12 +14,33 @@ public class LobbyManager
     /// </summary>
     /// <param name="player">The player who is creating and will initially host the room.</param>
     /// <returns>The generated unique code for the newly created room.</returns>
-    public string CreateRoom(IPlayer player)
+    public string CreateRoom(IPlayer player, bool isPublic = true)
     {
-        var roomCode = RandomUtils.GenerateRoomCode();
+        string roomCode;
+        do
+        {
+            roomCode = RandomUtils.GenerateRoomCode();
+        } while (_lobbies.ContainsKey(roomCode));
+
         var lobbyService = new LobbyService(roomCode, player);
+        lobbyService.SetIsPublic(isPublic);
         _lobbies.Add(roomCode, lobbyService);
         return roomCode;
+    }
+
+    public IReadOnlyList<PublicLobbySummary> GetPublicLobbies()
+    {
+        return _lobbies.Values
+            .Where(l => l.IsPublic && !l.IsFull())
+            .Select(l => l.ToPublicSummary())
+            .OrderByDescending(x => x.PlayerCount)
+            .ToList();
+    }
+
+    public void SetLobbyPublic(string roomCode, bool isPublic)
+    {
+        var lobby = GetRoom(roomCode);
+        lobby.SetIsPublic(isPublic);
     }
 
     /// <summary>
