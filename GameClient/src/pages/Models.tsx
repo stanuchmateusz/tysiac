@@ -19,7 +19,20 @@ export interface LobbyContext {
     team1: Player[];
     team2: Player[];
     code: string;
-    gameSettings: GameSettings
+    gameSettings: GameSettings;
+    isPublic?: boolean;
+}
+
+export interface PublicLobbySummary {
+    code: string;
+    hostNickname: string;
+    playerCount: number;
+    maxPlayers: number;
+    gameMode: number;
+    allowRaise: boolean;
+    unlimitedWin: boolean;
+    team1Count: number;
+    team2Count: number;
 }
 
 export interface GameSettings {

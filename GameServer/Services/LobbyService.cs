@@ -28,6 +28,36 @@ public class LobbyService(string code, IPlayer host)
         return Context;
     }
 
+    public bool IsPublic => Context.IsPublic;
+
+    public void SetIsPublic(bool isPublic)
+    {
+        Context.IsPublic = isPublic;
+    }
+
+    public bool IsFull()
+    {
+        var maxPlayers = Context.GameSettings.GameMode == GameMode.Standard ? 3 : 4;
+        return Context.Players.Count >= maxPlayers;
+    }
+
+    public PublicLobbySummary ToPublicSummary()
+    {
+        var maxPlayers = Context.GameSettings.GameMode == GameMode.Standard ? 3 : 4;
+        return new PublicLobbySummary
+        {
+            Code = Context.Code,
+            HostNickname = Context.Host.Nickname,
+            PlayerCount = Context.Players.Count,
+            MaxPlayers = maxPlayers,
+            GameMode = Context.GameSettings.GameMode,
+            AllowRaise = Context.GameSettings.AllowRaise,
+            UnlimitedWin = Context.GameSettings.UnlimitedWin,
+            Team1Count = Context.Team1.Count,
+            Team2Count = Context.Team2.Count
+        };
+    }
+
     public void UpdateGameSettings(IGameSettings settings)
     {
         Context.GameSettings.UnlimitedWin = settings.UnlimitedWin;

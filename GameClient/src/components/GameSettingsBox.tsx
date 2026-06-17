@@ -1,15 +1,23 @@
 import React, { useEffect, useState } from "react";
 import type { GameSettings } from "../pages/Models";
-import { FaInfinity, FaArrowUp } from "react-icons/fa";
+import { FaInfinity, FaArrowUp, FaGlobe } from "react-icons/fa";
 import MusicService from "../services/MusicService";
 
 type GameSettingsBoxProps = {
     settings: GameSettings;
     isHost?: boolean;
+    isPublic?: boolean;
     onChange: (settings: GameSettings) => void;
+    onPublicChange?: (isPublic: boolean) => void;
 };
 
-const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({ settings, isHost = false, onChange }) => {
+const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({
+    settings,
+    isHost = false,
+    isPublic = false,
+    onChange,
+    onPublicChange,
+}) => {
 
     useEffect(() => {
         setUnlimitedWin(settings.unlimitedWin);
@@ -135,6 +143,24 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({ settings, isHost = fa
                                 allowRaise: nextAllowRaise,
                                 gameMode,
                             });
+                            MusicService.playClick();
+                        }}
+                        disabled={!isHost}
+                    />
+                </div>
+                {/* Public lobby toggle */}
+                <div className="flex items-center gap-4 bg-gray-800 rounded-lg p-4 shadow">
+                    <FaGlobe className="text-cyan-400 text-2xl" />
+                    <div className="flex-1">
+                        <div className="font-semibold text-cyan-200">Publiczny pokój</div>
+                        <div className="text-xs text-gray-400">Pokój widoczny na liście publicznych lobby</div>
+                    </div>
+                    <input
+                        type="checkbox"
+                        className="accent-cyan-500 scale-125"
+                        checked={isPublic}
+                        onChange={(e) => {
+                            onPublicChange?.(e.target.checked);
                             MusicService.playClick();
                         }}
                         disabled={!isHost}

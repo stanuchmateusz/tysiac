@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import StartGame from "../components/StartGame";
+import PublicLobbyList from "../components/PublicLobbyList";
 import Options from "../components/Options";
 import OptionsButton from "../components/OptionButton";
 import { useParams } from "react-router-dom";
 import MusicService from "../services/MusicService";
 import DiscordActivityService from "../services/DiscordActivityService";
+import { getCookie, userNicknameCookieName } from "../utils/Cookies";
 
 export default function Home() {
     const [showOptions, setShowOptions] = useState(false);
+    const [nickname, setNickname] = useState(getCookie(userNicknameCookieName) || "");
+    const [isReady, setIsReady] = useState(false);
     const { joinCode } = useParams<{ joinCode: string }>();
 
     useEffect(() => {
@@ -32,14 +36,32 @@ export default function Home() {
         <>
             <OptionsButton showOptions={() => setShowOptions(true)} />
 
-            <div className="bg-gray-800/90 rounded-2xl shadow-2xl px-10 py-10 flex flex-col items-center w-full max-w-lg relative">
-                <h1 className="text-5xl font-extrabold mb-4 text-blue-300 drop-shadow-lg tracking-wide">Tysiąc siadany</h1>
-                <p className="text-lg text-gray-200 mb-8 text-center">
-                    Gra karciana dla 4 graczy, rozdzielnych na dwie równe drużyny.<br />
-                    Celem jest zdobycie <span className="font-bold text-blue-400">1000 punktów</span> przez jedną z drużyn.
+            <div className="bg-gray-800/90 rounded-2xl shadow-2xl px-6 sm:px-10 py-10 flex flex-col items-center w-full max-w-xl relative">
+                <h1 className="text-4xl sm:text-5xl font-extrabold mb-3 text-blue-300 drop-shadow-lg tracking-wide text-center">
+                    Tysiąc
+                </h1>
+                <p className="text-base sm:text-lg text-gray-200 mb-8 text-center leading-relaxed">
+                    Polska gra karciana online — wybierz tryb{" "}
+                    <span className="font-semibold text-blue-300">klasyczny</span> (2–3 graczy)
+                    lub <span className="font-semibold text-blue-300">siadany</span> (4 graczy w drużynach).
+                    <br />
+                    Celem jest zdobycie <span className="font-bold text-blue-400">1000 punktów</span>.
                 </p>
-                <StartGame code={joinCode} />
-                <p className="text-sm text-gray-400 mt-8 flex gap-x-4">
+
+                <div className="w-full flex flex-col gap-6">
+                    <StartGame
+                        code={joinCode}
+                        nickname={nickname}
+                        onNicknameChange={setNickname}
+                        onReadyChange={setIsReady}
+                    />
+
+                    <div className="w-full border-t border-gray-700/80" />
+
+                    <PublicLobbyList nickname={nickname} isReady={isReady} />
+                </div>
+
+                <p className="text-sm text-gray-400 mt-8 flex flex-wrap justify-center gap-x-4 gap-y-1">
                     <a href="/rules" className="text-blue-400 hover:underline transition-colors duration-150">
                         Zasady gry
                     </a>
