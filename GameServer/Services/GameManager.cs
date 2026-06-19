@@ -33,6 +33,19 @@ public class GameManager
     {
         return _tables.GetValueOrDefault(roomCode);
     }
+
+    public IReadOnlyList<AdminGameSummary> GetAllActiveGames()
+    {
+        return _tables.Values.Select(g => g.ToAdminSummary()).ToList();
+    }
+
+    public void RemoveSpectatorFromAll(string connectionId)
+    {
+        foreach (var table in _tables.Values)
+        {
+            table.RemoveAdminSpectator(connectionId);
+        }
+    }
     
     /// <summary>
     /// Removes the game service (table) associated with the specified room code.

@@ -27,6 +27,7 @@ builder.Services.AddControllers();
 // builder.Services.AddSingleton<IGameManager,GameManager>();
 builder.Services.AddSingleton<GameManager>();
 builder.Services.AddSingleton<LobbyManager>();
+builder.Services.AddSingleton<AdminAuthService>();
 
 var app = builder.Build();
 

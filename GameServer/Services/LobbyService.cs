@@ -58,6 +58,29 @@ public class LobbyService(string code, IPlayer host)
         };
     }
 
+    public AdminLobbySummary ToAdminSummary()
+    {
+        var maxPlayers = Context.GameSettings.GameMode == GameMode.Standard ? 3 : 4;
+        return new AdminLobbySummary
+        {
+            Code = Context.Code,
+            HostNickname = Context.Host.Nickname,
+            PlayerCount = Context.Players.Count,
+            MaxPlayers = maxPlayers,
+            GameMode = Context.GameSettings.GameMode,
+            AllowRaise = Context.GameSettings.AllowRaise,
+            UnlimitedWin = Context.GameSettings.UnlimitedWin,
+            IsPublic = Context.IsPublic,
+            Team1Count = Context.Team1.Count,
+            Team2Count = Context.Team2.Count,
+            Players = Context.Players.Select(p => new AdminLobbyPlayerSummary
+            {
+                Nickname = p.Nickname,
+                IsBot = p.IsBot
+            }).ToList()
+        };
+    }
+
     public void UpdateGameSettings(IGameSettings settings)
     {
         Context.GameSettings.UnlimitedWin = settings.UnlimitedWin;

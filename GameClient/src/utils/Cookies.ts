@@ -4,6 +4,7 @@ export const musicMutedCookieName = "musicMuted"
 export const soundMutedCookieName = "soundMuted"
 export const userIdCookieName = "tysiac_userId"
 export const userNicknameCookieName = "tysiac_nickname"
+export const adminTokenCookieName = "tysiac_admin_token"
 export const deckSkinCookieName = "deckSkin"
 export const cardSizeCookieName = "cardSize"
 
@@ -27,4 +28,8 @@ export const setCookie = (name: string, value: string, days: number, sameSite: "
     let sameSiteAttr = `; SameSite=${sameSite}`;
     let secureAttr = sameSite === "None" ? "; Secure" : "";
     document.cookie = name + "=" + (value || "") + expires + "; path=/" + sameSiteAttr + secureAttr;
+};
+
+export const deleteCookie = (name: string) => {
+    document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/";
 };
