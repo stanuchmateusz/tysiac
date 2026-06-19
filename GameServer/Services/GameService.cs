@@ -32,6 +32,7 @@ public class GameService
     public GamePhase CurrentPhase { get; set; } = GamePhase.Start;
     public string RoomCode { get; }
     private HashSet<IPlayer> DisconnectedPlayers { get; set; } = [];
+    private readonly HashSet<string> _adminSpectators = new();
     private readonly int _humanPlayersCount;
     private readonly IGameSettings settings;
 
@@ -393,6 +394,52 @@ public class GameService
     public IPlayer? GetPlayerFromRoom(string contextConnectionId)
     {
         return Players.FirstOrDefault(p => p.ConnectionId == contextConnectionId);
+    }
+
+    public bool HasAdminSpectators => _adminSpectators.Count > 0;
+    public IReadOnlyCollection<string> AdminSpectators => _adminSpectators;
+
+    public void AddAdminSpectator(string connectionId) => _adminSpectators.Add(connectionId);
+
+    public void RemoveAdminSpectator(string connectionId) => _adminSpectators.Remove(connectionId);
+
+    public AdminGameSummary ToAdminSummary()
+    {
+        var humanPlayers = Players.Where(p => !p.IsBot).ToList();
+        return new AdminGameSummary
+        {
+            Code = RoomCode,
+            GameMode = settings.GameMode,
+            GamePhase = CurrentPhase,
+            PlayerCount = Players.Count,
+            HumanCount = humanPlayers.Count,
+            DisconnectedCount = DisconnectedPlayers.Count,
+            Players = Players.Select(p => new AdminGamePlayerSummary
+            {
+                Nickname = p.Nickname,
+                IsBot = p.IsBot,
+                Team = p.Team
+            }).ToList()
+        };
+    }
+
+    public AdminSpectatorContext GetAdminSpectatorState()
+    {
+        var players = _orderedPlayers.Select(p => new AdminSpectatorPlayerView
+        {
+            Player = p,
+            Hand = p.Hand.ToList(),
+            Team = p.Team,
+            Score = p.Team != null ? _teamScores[p.Team.Value] : new Stack<int>()
+        }).ToList();
+
+        return new AdminSpectatorContext
+        {
+            GameCtx = GetGameState(),
+            Players = players,
+            RemainingDeck = Round.Musik.Count > 0 ? Round.Musik.ToList() : null,
+            TeamRoundScores = Round.TeamPoints.ToDictionary(kv => kv.Key, kv => kv.Value)
+        };
     }
 
     /// <summary>

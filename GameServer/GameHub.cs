@@ -11,7 +11,7 @@ namespace GameServer;
 
 using Microsoft.AspNetCore.SignalR;
 
-public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
+public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAuthService adminAuthService)
     : Hub
 {
     private const string LeaveGameMethodName = "LeaveGame";
@@ -19,6 +19,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
     private const string UpdateMethodName = "UpdateContext";
     private const string RoundSummaryMethodName = "RoundSummary";
     private const string MessageReceiveMethodName = "MessageRecieve";
+    private const string AdminSpectatorUpdateMethodName = "AdminSpectatorUpdate";
 
     private const string KickedMethodName = "Kicked";
     private const string LobbyJoinedMethodName = "RoomJoined";
@@ -103,6 +104,8 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
         {
             await NotifyUpdatedGameState(game);
         }
+
+        gameManager.RemoveSpectatorFromAll(Context.ConnectionId);
 
         await base.OnDisconnectedAsync(exception);
     }
@@ -313,6 +316,52 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
         await Clients.Groups(roomCode).SendAsync(MessageReceiveMethodName, new { nickname = player.Nickname, message });
     }
 
+    #region Admin
+
+    public Task<bool> AdminValidateToken(string token)
+    {
+        return Task.FromResult(adminAuthService.IsTokenValid(token));
+    }
+
+    public Task<IReadOnlyList<AdminLobbySummary>> AdminGetAllLobbies(string token)
+    {
+        adminAuthService.ValidateToken(token);
+        return Task.FromResult(lobbyManager.GetAllLobbies());
+    }
+
+    public Task<IReadOnlyList<AdminGameSummary>> AdminGetAllGames(string token)
+    {
+        adminAuthService.ValidateToken(token);
+        return Task.FromResult(gameManager.GetAllActiveGames());
+    }
+
+    public Task<LobbyContext> AdminGetLobbyDetail(string token, string roomCode)
+    {
+        adminAuthService.ValidateToken(token);
+        return Task.FromResult(lobbyManager.GetRoom(roomCode).GetContext());
+    }
+
+    public async Task AdminSpectateGame(string token, string roomCode)
+    {
+        adminAuthService.ValidateToken(token);
+        var gameService = gameManager.GetRoom(roomCode);
+        if (gameService == null)
+            throw new HubException(GameNotFoundExceptionMessage);
+
+        gameService.AddAdminSpectator(Context.ConnectionId);
+        await Clients.Caller.SendAsync(AdminSpectatorUpdateMethodName, gameService.GetAdminSpectatorState());
+    }
+
+    public Task AdminStopSpectating(string token, string roomCode)
+    {
+        adminAuthService.ValidateToken(token);
+        var gameService = gameManager.GetRoom(roomCode);
+        gameService?.RemoveAdminSpectator(Context.ConnectionId);
+        return Task.CompletedTask;
+    }
+
+    #endregion
+
     #region Game Actions
 
     public async Task GetGameContext(string roomCode)
@@ -494,6 +543,18 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
         await NotifyUpdatedGameState(roomService);
     }
 
+    private async Task NotifyAdminSpectators(GameService gameService)
+    {
+        if (!gameService.HasAdminSpectators)
+            return;
+
+        var adminCtx = gameService.GetAdminSpectatorState();
+        foreach (var connId in gameService.AdminSpectators)
+        {
+            await Clients.Client(connId).SendAsync(AdminSpectatorUpdateMethodName, adminCtx);
+        }
+    }
+
     private async Task NotifyUpdatedGameState(GameService gameService)
     {
         var gameContext = gameService.GetGameState();
@@ -505,6 +566,8 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
                 UserCtx = gameService.GetUserState(player)
             });
         }
+
+        await NotifyAdminSpectators(gameService);
 
         while (gameService.CurrentPhase is GamePhase.IncreaseBet or GamePhase.Playing or GamePhase.CardDistribution or GamePhase.Auction)
         {
@@ -531,6 +594,8 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager)
                         UserCtx = gameService.GetUserState(player)
                     });
                 }
+
+                await NotifyAdminSpectators(gameService);
 
                 if (gameService.CurrentPhase == GamePhase.GameOver)
                 {

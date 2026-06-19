@@ -37,6 +37,14 @@ public class LobbyManager
             .ToList();
     }
 
+    public IReadOnlyList<AdminLobbySummary> GetAllLobbies()
+    {
+        return _lobbies.Values
+            .Select(l => l.ToAdminSummary())
+            .OrderByDescending(x => x.PlayerCount)
+            .ToList();
+    }
+
     public void SetLobbyPublic(string roomCode, bool isPublic)
     {
         var lobby = GetRoom(roomCode);

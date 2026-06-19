@@ -1,13 +1,15 @@
-import type { Player } from "../../pages/Models";
+import type { Card, Player } from "../../pages/Models";
 import React from "react";
 import { cardSizeCookieName, getCookie } from "../../utils/Cookies";
 import { useDroppable } from "@dnd-kit/core";
 import { DnDTypes } from "../../utils/DndTypes";
+import CardComponent from "../CardComponent";
 
 export interface PlayerPositionProps {
     player?: Player,
     position: string,
     cardCount?: number,
+    cards?: Card[],
     cardDirection?: "normal" | "left" | "right" | "none",
     highlightGold?: boolean,
     hasPassed?: boolean,
@@ -19,6 +21,7 @@ const PlayerPosition: React.FC<PlayerPositionProps> = ({
     player,
     position,
     cardCount = 0,
+    cards,
     cardDirection = "none",
     highlightGold,
     isTakeWinner,
@@ -90,12 +93,29 @@ const PlayerPosition: React.FC<PlayerPositionProps> = ({
                 </div>
             </div>
             <div className={cardRowClass}>
-                {Array.from({ length: cardCount }).map((_, idx) => (
-                    <div
-                        key={idx}
-                        className={`w-10 h-14 bg-gradient-to-br from-blue-900 to-blue-700 border-2 border-blue-700 rounded-lg shadow-lg ${cardStyle} transition-all duration-150`}
-                    />
-                ))}
+                {cards && cards.length > 0
+                    ? cards.map((card, idx) => (
+                        <div key={card.shortName + idx} className={cardStyle}>
+                            <CardComponent
+                                card={card}
+                                cardSizeRecord={{
+                                    "xs": "w-8 h-11",
+                                    "s": "w-9 h-13",
+                                    "m": "w-10 h-14",
+                                    "l": "w-12 h-17",
+                                    "xl": "w-14 h-20",
+                                    "xxl": "w-16 h-22",
+                                    "xxxl": "w-18 h-24"
+                                }}
+                            />
+                        </div>
+                    ))
+                    : Array.from({ length: cardCount }).map((_, idx) => (
+                        <div
+                            key={idx}
+                            className={`w-10 h-14 bg-gradient-to-br from-blue-900 to-blue-700 border-2 border-blue-700 rounded-lg shadow-lg ${cardStyle} transition-all duration-150`}
+                        />
+                    ))}
             </div>
             {active && isDropTargetActive && (
                 <div className="absolute inset-0 flex items-center justify-center text-white/80 text-xs pointer-events-none bg-green-700/40 rounded-xl animate-pulse">

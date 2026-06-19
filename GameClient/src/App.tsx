@@ -8,6 +8,8 @@ import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
 import Lobby from './pages/Lobby';
 import Table from './pages/Table';
+import Admin from './pages/Admin';
+import AdminSpectate from './pages/AdminSpectate';
 import { NotificationProvider } from './utils/NotificationContext';
 import Notifications from './components/modals/Notifications';
 
@@ -22,6 +24,8 @@ function App() {
             <Route path="/join/:joinCode?" element={<Home />} />
             <Route path="/lobby/:gameCode" element={<Lobby />} />
             <Route path="/game/:gameCode" element={<Table />} />
+            <Route path="/sys/panel" element={<Admin />} />
+            <Route path="/sys/panel/spectate/:gameCode" element={<AdminSpectate />} />
             <Route path='/rules' element={<Rules />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="/privacy" element={<Privacy />} />

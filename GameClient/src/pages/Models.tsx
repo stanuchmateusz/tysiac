@@ -35,6 +35,55 @@ export interface PublicLobbySummary {
     team2Count: number;
 }
 
+export interface AdminLobbyPlayerSummary {
+    nickname: string;
+    isBot: boolean;
+}
+
+export interface AdminLobbySummary {
+    code: string;
+    hostNickname: string;
+    playerCount: number;
+    maxPlayers: number;
+    gameMode: number;
+    allowRaise: boolean;
+    unlimitedWin: boolean;
+    isPublic: boolean;
+    team1Count: number;
+    team2Count: number;
+    players: AdminLobbyPlayerSummary[];
+}
+
+export interface AdminGamePlayerSummary {
+    nickname: string;
+    isBot: boolean;
+    team: number | null;
+}
+
+export interface AdminGameSummary {
+    code: string;
+    gameMode: number;
+    gamePhase: number;
+    playerCount: number;
+    humanCount: number;
+    disconnectedCount: number;
+    players: AdminGamePlayerSummary[];
+}
+
+export interface AdminSpectatorPlayerView {
+    player: Player;
+    hand: Card[];
+    team: number | null;
+    score: number[];
+}
+
+export interface AdminSpectatorContext {
+    gameCtx: GameContext;
+    players: AdminSpectatorPlayerView[];
+    remainingDeck: Card[] | null;
+    teamRoundScores: Record<number, number>;
+}
+
 export interface GameSettings {
     unlimitedWin: boolean;
     allowRaise: boolean;
