@@ -399,6 +399,8 @@ const Table = () => {
             />
             <RoundSummaryModal
                 roundSummary={roundSummary}
+                gameMode={gameCtx?.gameMode}
+                otherPlayers={gameUserCtx?.otherPlayers}
             />
             {/* Main surface */}
             <div className="h-screen w-full flex flex-col items-center justify-center bg-gradient-to-br from-neutral-900 via-gray-900 to-blue-950 pt-3 pb-3">

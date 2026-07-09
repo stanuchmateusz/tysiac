@@ -10,7 +10,10 @@ public class RoundSummary(
     CardSuit[] myTeamMeldSuits,
     CardSuit[] opponentMeldSuits,
     int myTeamFinalScore,
-    int opponentFinalScore)
+    int opponentFinalScore,
+    int[] otherPlayersScoreFromCards,
+    CardSuit[][] otherPlayersMeldSuits,
+    int[] otherPlayersFinalScores)
 {
     public int RoundBet { get; } = roundBet;
     public bool DidWeWonBet { get; } = didWeWonBet;
@@ -20,4 +23,7 @@ public class RoundSummary(
     public CardSuit[] OpponentMeldSuits { get; } = opponentMeldSuits;
     public int MyTeamFinalScore { get; } = myTeamFinalScore;
     public int OpponentFinalScore { get; } = opponentFinalScore;
+    public int[] OtherPlayersScoreFromCards { get; } = otherPlayersScoreFromCards;
+    public CardSuit[][] OtherPlayersMeldSuits { get; } = otherPlayersMeldSuits;
+    public int[] OtherPlayersFinalScores { get; } = otherPlayersFinalScores;
 }

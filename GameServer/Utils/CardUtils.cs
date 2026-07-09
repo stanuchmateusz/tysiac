@@ -45,6 +45,36 @@ public static class CardUtils
         }
         return cardSuits;
     }
+
+    /// <summary>
+    /// Determines whether playing the given card should register a meld (trump announcement).
+    /// Standard: queen with king in hand, only when leading the trick.
+    /// Siadany: same as Standard, plus king on opponent's queen during the trick.
+    /// </summary>
+    public static bool ShouldRegisterMeld(
+        GameMode gameMode,
+        ICard card,
+        ICard? firstCardOnTable,
+        ICard? lastCardOnTable,
+        IEnumerable<ICard> playerHand)
+    {
+        var allowMeld = gameMode == GameMode.Siadany ||
+                        (gameMode == GameMode.Standard && firstCardOnTable == null);
+        if (!allowMeld)
+            return false;
+
+        var queenMeld = card.Rank == CardRank.Queen &&
+                        playerHand.Any(c => c.Suit == card.Suit && c.Rank == CardRank.King) &&
+                        firstCardOnTable == null;
+
+        var kingOnQueenMeld = gameMode == GameMode.Siadany &&
+                              lastCardOnTable != null &&
+                              card.Rank == CardRank.King &&
+                              card.Suit == lastCardOnTable.Suit &&
+                              lastCardOnTable.Rank == CardRank.Queen;
+
+        return queenMeld || kingOnQueenMeld;
+    }
     
     /// <summary>
     /// Determines if a specific card can be legally played by a player in the current state of a trick.
