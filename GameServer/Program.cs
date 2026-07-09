@@ -28,6 +28,8 @@ builder.Services.AddControllers();
 builder.Services.AddSingleton<GameManager>();
 builder.Services.AddSingleton<LobbyManager>();
 builder.Services.AddSingleton<AdminAuthService>();
+builder.Services.AddSingleton<DiscordLobbyBridge>();
+builder.Services.AddHostedService<DiscordBotService>();
 
 var app = builder.Build();
 

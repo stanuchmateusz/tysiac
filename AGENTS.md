@@ -40,18 +40,21 @@ Set these in Compose if you need Discord OAuth working:
 - `DISCORD_CLIENT_SECRET`
 - `DISCORD_REDIRECT_URI`
 
-Frontend uses `VITE_BACKEND_URL` plus `VITE_DISCORD_CLIENT_ID` and `VITE_DISCORD_REDIRECT_URI` from the `.env.*` file selected by the Docker build arg.
+Optional Discord bot (slash commands for channel lobbies):
+- `DISCORD_BOT_TOKEN` — if empty, the bot does not start
+- `DISCORD_GUILD_ID` — optional, speeds up slash command registration in dev
+
+Frontend uses `VITE_BACKEND_URL` plus `VITE_DISCORD_CLIENT_ID` and `VITE_DISCORD_REDIRECT_URI` from the `.env.*` file selected by the Docker build arg. If `VITE_DISCORD_CLIENT_ID` is empty, Discord Activity features are disabled in the browser.
 
 ## Realtime API Contract (SignalR)
 
 ### Client -> Server
-- Lobby: `CreateRoom`, `JoinRoom`, `JoinTeam`, `LeaveTeam`, `AddBots`, `KickPlayer`, `UpdateRoomSettings`, `StartRoom`, `GetLobbyContext`, `SendMessage`
+- Lobby: `CreateRoom`, `JoinRoom`, `JoinTeam`, `LeaveTeam`, `AddBots`, `KickPlayer`, `UpdateRoomSettings`, `StartRoom`, `GetLobbyContext`, `JoinDiscordChannelLobby`
 - Game: `StartGame`, `GetGameContext`, `PlaceBid`, `PassBid`, `GiveCard`, `PlayCard`, `LeaveGame`
 
 ### Server -> Client
 - Lobby: `RoomCreated`, `RoomJoined`, `LobbyUpdate`, `Kicked`
 - Game: `GameCreated`, `GameStarted`, `UpdateContext`, `RoundSummary`, `ReconnectState`, `LeaveGame`
-- Chat: `MessageRecieve`
 
 ## HTTP API (REST)
 

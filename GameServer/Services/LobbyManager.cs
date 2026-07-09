@@ -14,13 +14,22 @@ public class LobbyManager
     /// </summary>
     /// <param name="player">The player who is creating and will initially host the room.</param>
     /// <returns>The generated unique code for the newly created room.</returns>
-    public string CreateRoom(IPlayer player, bool isPublic = true)
+    public string CreateRoom(IPlayer player, bool isPublic = true, string? preferredRoomCode = null)
     {
         string roomCode;
-        do
+        if (!string.IsNullOrWhiteSpace(preferredRoomCode))
         {
-            roomCode = RandomUtils.GenerateRoomCode();
-        } while (_lobbies.ContainsKey(roomCode));
+            if (_lobbies.ContainsKey(preferredRoomCode))
+                throw new HubException("Room code already in use");
+            roomCode = preferredRoomCode;
+        }
+        else
+        {
+            do
+            {
+                roomCode = RandomUtils.GenerateRoomCode();
+            } while (_lobbies.ContainsKey(roomCode));
+        }
 
         var lobbyService = new LobbyService(roomCode, player);
         lobbyService.SetIsPublic(isPublic);

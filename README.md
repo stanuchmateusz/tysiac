@@ -21,6 +21,8 @@ This project supports Discord Embedded Activity auth for identity.
 * DISCORD_CLIENT_ID
 * DISCORD_CLIENT_SECRET
 * DISCORD_REDIRECT_URI (optional, but recommended)
+* DISCORD_BOT_TOKEN (optional — if empty, Discord bot is disabled)
+* DISCORD_GUILD_ID (optional — faster slash command registration in dev)
 
 ### Discord developer portal settings
 * Add the embedded app URL: https://your.domain.com

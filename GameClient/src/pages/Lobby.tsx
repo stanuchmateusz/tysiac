@@ -1,53 +1,41 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { GrHide, GrView } from "react-icons/gr";
 import { ImExit } from "react-icons/im";
-import { IoMdAddCircle, IoMdSend } from "react-icons/io";
+import { IoMdAddCircle } from "react-icons/io";
 import { FaCrown } from "react-icons/fa";
 import GameService from "../services/GameService";
 import { useNavigate, useParams } from "react-router-dom";
 import Options from "../components/Options";
 import GameSettingsBox from "../components/GameSettingsBox";
-import type { ChatMessage, GameSettings, LobbyContext, Player } from "./Models";
+import type { GameSettings, LobbyContext, Player } from "./Models";
 import MusicService from "../services/MusicService";
 import { setCookie, userIdCookieName } from "../utils/Cookies";
 import OptionsButton from "../components/OptionButton";
 import { useNotification } from "../utils/NotificationContext";
 import CardComponent from "../components/CardComponent";
+import { useDiscordLayout } from "../hooks/useDiscordLayout";
 
 
 const Lobby = () => {
     const { notify } = useNotification();
     const navigate = useNavigate();
+    const { isCompact } = useDiscordLayout();
     // --- Cooldown states ---
-    const [chatCooldown, setChatCooldown] = useState(false);
     const [teamCooldown, setTeamCooldown] = useState(false);
 
     // --- Anti-spam states ---
-    const [chatAttempts, setChatAttempts] = useState<number[]>([]); // timestamps
     const [teamAttempts, setTeamAttempts] = useState<number[]>([]); // timestamps
     const [showOptions, setShowOptions] = useState(false);
 
     const { gameCode } = useParams<{ gameCode: string }>();
-    const [chatMessages, setChatMessages] = useState<ChatMessage[]>([{ nickname: "System", message: "Witaj w grze! Użyj czatu, aby komunikować się z innymi graczami." }]);
     const [showCode, setShowCode] = useState(false);
-    const chatInputRef = useRef<HTMLInputElement>(null);
     const [lobbyContext, setLobbyContext] = useState<LobbyContext | null>(null);
     const [me, setMe] = useState<Player | null>(null);
-    const chatMessagesEndRef = useRef<HTMLDivElement>(null);
 
     if (!gameCode) {
         navigate("/", { replace: true });
         return;
     }
-
-    useEffect(() => {
-        if (chatMessagesEndRef.current) {
-            chatMessagesEndRef.current.scrollIntoView({
-                behavior: "smooth",
-                block: "nearest"
-            })
-        }
-    }, [chatMessages]);
 
     useEffect(() => {
         const connection = GameService.connection;
@@ -70,11 +58,6 @@ const Lobby = () => {
             }
         };
 
-        // Handle incoming chat messages
-        const handleMessageReceive = (message: ChatMessage) => {
-            setChatMessages(prevMessages => [...prevMessages, message]);
-        };
-
         // Finish lobby start the game
         const handleGameCreated = () => {
             console.log("New game created");
@@ -94,13 +77,11 @@ const Lobby = () => {
 
         connection.on("Kicked", handleGetKicked); //Got kicked
         connection.on("GameCreated", handleGameCreated); //Game was started
-        connection.on("MessageRecieve", handleMessageReceive);//Lobby message received
         connection.on("LobbyUpdate", handleRoomUpdate);//Lobby updated
 
         return () => {
             connection.off("Kicked", handleGetKicked);
             connection.off("GameCreated", handleGameCreated);
-            connection.off("MessageRecieve", handleMessageReceive);
             connection.off("LobbyUpdate", handleRoomUpdate);
         };
     }, [GameService.connection]);
@@ -125,38 +106,6 @@ const Lobby = () => {
         return GameService.connection?.state === "Connected" && GameService.connection?.connectionId == host?.connectionId;
     }
     const isMe = (player: Player) => me && player.connectionId === me.connectionId;
-    const handleSendMessage = () => {
-        const now = Date.now();
-        // Filter atteps since last 10 secs
-        const recent = chatAttempts.filter(ts => now - ts < 10000);
-        if (recent.length >= 4) {
-            notify({
-                message: "Za dużo wiadomości! Odczekaj 5 sekund.",
-                type: "error"
-            });
-            setChatCooldown(true);
-            setTimeout(() => {
-                setChatCooldown(false);
-                setChatAttempts([]);
-            }, 5000);
-            return;
-        }
-        if (chatCooldown) return;
-        const input = chatInputRef.current;
-        if (input) {
-            const message = input.value.trim();
-            if (message && message.length > 0 && message.length <= 512) {
-                GameService.connection?.invoke("SendMessage", gameCode, message);
-                input.value = '';
-                setChatAttempts([...recent, now]);
-            } else {
-                notify({
-                    message: "Wiadomość musi mieć od 1 do 512 znaków.",
-                    type: "error"
-                });
-            }
-        }
-    };
     const JoinTeamHandler = (isTeam1: boolean, gameCode: string) => {
         GameService.connection?.invoke("JoinTeam", gameCode, isTeam1)
             .catch(err => {
@@ -237,10 +186,10 @@ const Lobby = () => {
     return (
         <>
             <OptionsButton showOptions={() => setShowOptions(true)} />
-            <div className="flex flex-col md:flex-row min-h-screen w-full bg-neutral-900 text-white p-2 xs:p-4 sm:p-6">
+            <div className={`flex flex-col ${isCompact ? "" : "md:flex-row"} min-h-screen w-full bg-neutral-900 text-white p-2 xs:p-4 sm:p-6`}>
                 <div className="flex flex-col flex-1 max-w-6xl mx-auto gap-4 md:gap-6">
-                    <div className="flex flex-col md:flex-row items-center justify-between mb-4 md:mb-6 gap-2 md:gap-0">
-                        <h1 className="text-3xl md:text-4xl font-bold w-full md:w-auto text-center md:text-left">Lobby</h1>
+                    <div className={`flex flex-col ${isCompact ? "" : "md:flex-row"} items-center justify-between mb-4 md:mb-6 gap-2 md:gap-0`}>
+                        <h1 className={`${isCompact ? "text-2xl" : "text-3xl md:text-4xl"} font-bold w-full md:w-auto text-center md:text-left`}>Lobby</h1>
                         <div className="flex flex-wrap items-center space-x-2 md:space-x-4 w-full md:w-auto justify-end">
                             <span className="text-md font-mono backdrop-blur-md bg-slate-800/40 border border-slate-600/30 px-3 py-1 rounded select-all w-28 md:w-32 text-center text-slate-200" title="Kod do gry">
                                 {showCode ? gameCode : '••••••'}
@@ -271,7 +220,7 @@ const Lobby = () => {
                             </button>
                         </div>
                     </div>
-                    <div className="flex flex-col md:flex-row gap-4 md:gap-6 flex-1">
+                    <div className={`flex flex-col ${isCompact ? "" : "md:flex-row"} gap-4 md:gap-6 flex-1`}>
                         <div className="flex flex-col flex-1 gap-4">
                             {!isStandardMode && (
                                 <div className="w-full bg-gradient-to-br from-gray-700 via-gray-800 to-gray-900 rounded-lg p-3 md:p-4 flex flex-col max-h-96 overflow-y-auto mb-4">
@@ -472,40 +421,8 @@ const Lobby = () => {
                             />
 
                         </div>
+                        {!isCompact && (
                         <div>
-                            <div className="w-full md:w-80 flex flex-col backdrop-blur-md bg-slate-800/40 border border-slate-600/30 p-3 rounded-lg min-h-80 max-h-80">
-                                <h2 className="text-2xl font-semibold mb-2 text-white">Chat</h2>
-                                <div className="flex-1 overflow-y-auto mb-2">
-                                    {chatMessages.map((msg, index) => (
-                                        <div key={index} className="mb-2 text-slate-200">
-                                            {index == 0 ?
-                                                <i><strong className="text-cyan-300">{msg.nickname}:</strong> {msg.message}</i> :
-                                                <><strong className="text-cyan-300">{msg.nickname}:</strong> {msg.message}</>
-                                            }
-                                        </div>
-                                    ))}
-                                    <div ref={chatMessagesEndRef} />
-                                </div>
-                                <form className="flex gap-2 mt-2" onSubmit={e => { e.preventDefault(); handleSendMessage(); }}>
-                                    <input
-                                        type="text"
-                                        placeholder="Wiadomość..."
-                                        className="w-full p-2 border border-slate-600/50 rounded backdrop-blur-sm bg-slate-700/40 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 text-base"
-                                        name="chatInput"
-                                        ref={chatInputRef}
-                                        disabled={chatCooldown}
-                                        autoComplete="off"
-                                    />
-                                    <button
-                                        type="submit"
-                                        className="btn-glass-primary btn-glass-sm px-3 flex items-center justify-center disabled:opacity-60 disabled:cursor-not-allowed"
-                                        title="Wyślij wiadomość"
-                                        disabled={chatCooldown}
-                                    >
-                                        <IoMdSend size={20} />
-                                    </button>
-                                </form>
-                            </div>
                             <div className="w-full md:w-80 mt-3 bg-gray-800 p-3 rounded-lg">
                                 <h2 className="text-2xl font-semibold mb-2">Podgląd kart</h2>
                                 <i className="text-sm text-gray-400 mb-2">Wygląd oraz rozmiar kart można zmienić w ustawieniach</i>
@@ -530,6 +447,7 @@ const Lobby = () => {
                                 </div>
                             </div>
                         </div>
+                        )}
                     </div>
                 </div>
             </div>

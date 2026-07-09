@@ -3,10 +3,6 @@ export interface Player {
     connectionId: string;
     nickname: string;
 }
-export interface ChatMessage {
-    nickname: string;
-    message: string;
-}
 
 export interface UpdateContext {
     gameCtx: GameContext;
@@ -88,10 +84,6 @@ export interface GameSettings {
     unlimitedWin: boolean;
     allowRaise: boolean;
     gameMode: number;
-}
-export interface ChatMessage {
-    nickname: string;
-    message: string;
 }
 export interface Card {
     rank: number;

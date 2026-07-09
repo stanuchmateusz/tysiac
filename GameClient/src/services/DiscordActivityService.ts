@@ -22,6 +22,8 @@ let sdk: DiscordSDK | null = null;
 let cachedUser: DiscordUser | null = null;
 let cachedToken: string | null = null;
 let initPromise: Promise<DiscordUser | null> | null = null;
+let embedded = false;
+let cachedChannelId: string | null = null;
 
 const exchangeCodeForToken = async (code: string): Promise<DiscordAuthResponse> => {
     if (!backendUrl) {
@@ -55,6 +57,10 @@ const getState = () => {
 };
 
 export const DiscordActivityService = {
+    isAvailable: (): boolean => !!clientId,
+
+    isEmbedded: (): boolean => embedded,
+
     initialize: async (): Promise<DiscordUser | null> => {
         if (initPromise) {
             return initPromise;
@@ -71,6 +77,9 @@ export const DiscordActivityService = {
             }
 
             await sdk.ready();
+            embedded = true;
+            cachedChannelId = sdk.channelId;
+            window.dispatchEvent(new Event("discord-layout-change"));
 
             const { code } = await sdk.commands.authorize({
                 client_id: clientId,
@@ -89,17 +98,39 @@ export const DiscordActivityService = {
 
             cachedUser = auth.user as DiscordUser;
             console.log("Discord user authenticated:", cachedUser);
+            window.dispatchEvent(new Event("discord-layout-change"));
             return cachedUser;
         })().catch(error => {
             console.error("Discord Activity init failed:", error);
+            embedded = false;
             return null;
         });
 
         return initPromise;
     },
+
     getUser: () => cachedUser,
     getUserId: () => cachedUser?.id ?? null,
     getToken: () => cachedToken,
+
+    getChannelId: async (): Promise<string | null> => {
+        if (!sdk || !embedded) {
+            return null;
+        }
+
+        if (cachedChannelId) {
+            return cachedChannelId;
+        }
+
+        if (sdk.channelId) {
+            cachedChannelId = sdk.channelId;
+            return cachedChannelId;
+        }
+
+        return null;
+    },
+
+    getInstanceId: (): string | null => sdk?.instanceId ?? null,
 };
 
 export default DiscordActivityService;
