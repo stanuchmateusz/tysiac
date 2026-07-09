@@ -19,46 +19,112 @@ type Props = {
     gameMode?: number; // 0 = Siadany, 1 = Standard
 };
 
+type PlayerScoreColumn = {
+    label: string;
+    scores: number[];
+    borderColor: string;
+    backgroundColor: string;
+    pointBackgroundColor: string;
+    pointBorderColor: string;
+    textColor: string;
+};
+
+const STANDARD_PLAYER_COLORS = [
+    { border: "#06b6d4", bg: "rgba(6,182,212,0.2)", point: "#06b6d4", pointBorder: "#0891b2", text: "text-cyan-200" },
+    { border: "#f97316", bg: "rgba(249,115,22,0.2)", point: "#f97316", pointBorder: "#c2410c", text: "text-orange-200" },
+    { border: "#a78bfa", bg: "rgba(167,139,250,0.2)", point: "#a78bfa", pointBorder: "#7c3aed", text: "text-violet-200" },
+];
+
 const ScoreTable: React.FC<Props> = ({ gameUserCtx, gameMode }) => {
-    const myScoreRaw = gameUserCtx?.myTeamScore || [];
-    const oppScoreRaw = gameUserCtx?.opponentScore || [];
-    const rounds = Math.min(myScoreRaw.length, oppScoreRaw.length);
-    const dataPoints = Math.max(0, rounds - 1);
-    const labels = Array.from({ length: dataPoints }).map((_, i) => i + 1);
-    const myScores = myScoreRaw.slice(0, rounds).reverse().slice(1);
-    const oppScores = oppScoreRaw.slice(0, rounds).reverse().slice(1);
-
     const isSiadanyMode = gameMode === 0;
-    const myLabel = isSiadanyMode ? "Nasza drużyna" : gameUserCtx?.me?.nickname || "Ja";
-    const oppLabel = isSiadanyMode ? "Przeciwnicy" : "Pozostali";
 
-    const data = {
-        labels,
-        datasets: [
+    const buildStandardColumns = (): PlayerScoreColumn[] => {
+        if (!gameUserCtx) return [];
+
+        const columns: PlayerScoreColumn[] = [
             {
-                label: myLabel,
-                data: myScores,
-                borderColor: isSiadanyMode ? "#38bdf8" : "#06b6d4",
-                backgroundColor: isSiadanyMode ? "rgba(56,189,248,0.2)" : "rgba(6,182,212,0.2)",
-                tension: 0.3,
-                pointBackgroundColor: isSiadanyMode ? "#38bdf8" : "#06b6d4",
-                pointBorderColor: isSiadanyMode ? "#0ea5e9" : "#0891b2",
-                fill: true,
+                label: gameUserCtx.me?.nickname || "Ja",
+                scores: gameUserCtx.myTeamScore || [],
+                borderColor: STANDARD_PLAYER_COLORS[0].border,
+                backgroundColor: STANDARD_PLAYER_COLORS[0].bg,
+                pointBackgroundColor: STANDARD_PLAYER_COLORS[0].point,
+                pointBorderColor: STANDARD_PLAYER_COLORS[0].pointBorder,
+                textColor: STANDARD_PLAYER_COLORS[0].text,
             },
-            {
-                label: oppLabel,
-                data: oppScores,
-                borderColor: isSiadanyMode ? "#f472b6" : "#f97316",
-                backgroundColor: isSiadanyMode ? "rgba(244,114,182,0.2)" : "rgba(249,115,22,0.2)",
-                tension: 0.3,
-                pointBackgroundColor: isSiadanyMode ? "#f472b6" : "#f97316",
-                pointBorderColor: isSiadanyMode ? "#be185d" : "#c2410c",
-                fill: true,
-            },
-        ],
+        ];
+
+        gameUserCtx.otherPlayers?.forEach((player, idx) => {
+            const colors = STANDARD_PLAYER_COLORS[(idx + 1) % STANDARD_PLAYER_COLORS.length];
+            columns.push({
+                label: player.nickname,
+                scores: gameUserCtx.otherPlayersScores?.[idx] || [],
+                borderColor: colors.border,
+                backgroundColor: colors.bg,
+                pointBackgroundColor: colors.point,
+                pointBorderColor: colors.pointBorder,
+                textColor: colors.text,
+            });
+        });
+
+        return columns;
     };
 
-    const options = {
+    const standardColumns = !isSiadanyMode ? buildStandardColumns() : [];
+    const myScoreRaw = gameUserCtx?.myTeamScore || [];
+    const oppScoreRaw = gameUserCtx?.opponentScore || [];
+
+    const allScoreArrays = isSiadanyMode
+        ? [myScoreRaw, oppScoreRaw]
+        : standardColumns.map((col) => col.scores);
+
+    const rounds = allScoreArrays.length > 0 ? Math.min(...allScoreArrays.map((s) => s.length)) : 0;
+    const dataPoints = Math.max(0, rounds - 1);
+    const labels = Array.from({ length: dataPoints }).map((_, i) => i + 1);
+
+    const getTrendColor = (current: number, previous: number | undefined, defaultColor: string) => {
+        if (previous === undefined) return defaultColor;
+        if (current > previous) return "text-emerald-400 font-semibold";
+        if (current < previous) return "text-red-400 font-semibold";
+        return defaultColor;
+    };
+
+    const chartDatasets = isSiadanyMode
+        ? [
+              {
+                  label: "Nasza drużyna",
+                  data: myScoreRaw.slice(0, rounds).reverse().slice(1),
+                  borderColor: "#38bdf8",
+                  backgroundColor: "rgba(56,189,248,0.2)",
+                  tension: 0.3,
+                  pointBackgroundColor: "#38bdf8",
+                  pointBorderColor: "#0ea5e9",
+                  fill: true,
+              },
+              {
+                  label: "Przeciwnicy",
+                  data: oppScoreRaw.slice(0, rounds).reverse().slice(1),
+                  borderColor: "#f472b6",
+                  backgroundColor: "rgba(244,114,182,0.2)",
+                  tension: 0.3,
+                  pointBackgroundColor: "#f472b6",
+                  pointBorderColor: "#be185d",
+                  fill: true,
+              },
+          ]
+        : standardColumns.map((col) => ({
+              label: col.label,
+              data: col.scores.slice(0, rounds).reverse().slice(1),
+              borderColor: col.borderColor,
+              backgroundColor: col.backgroundColor,
+              tension: 0.3,
+              pointBackgroundColor: col.pointBackgroundColor,
+              pointBorderColor: col.pointBorderColor,
+              fill: true,
+          }));
+
+    const chartData = { labels, datasets: chartDatasets };
+
+    const chartOptions = {
         responsive: true,
         plugins: {
             legend: {
@@ -95,69 +161,104 @@ const ScoreTable: React.FC<Props> = ({ gameUserCtx, gameMode }) => {
         },
     };
 
+    const renderSiadanyTable = () => {
+        const myLabel = "Nasza drużyna";
+        const oppLabel = "Przeciwnicy";
+
+        return (
+            <table className="w-full text-white text-sm">
+                <thead className="sticky top-0 z-10 bg-gradient-to-r from-slate-800/60 to-slate-700/60 border-b border-slate-600/30 backdrop-blur-sm">
+                    <tr>
+                        <th className="px-4 py-3 text-left font-semibold text-slate-200">Runda</th>
+                        <th className="px-4 py-3 text-center font-semibold text-cyan-300">{myLabel}</th>
+                        <th className="px-4 py-3 text-center font-semibold text-slate-300">Różnica</th>
+                        <th className="px-4 py-3 text-center font-semibold text-orange-300">{oppLabel}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {(gameUserCtx?.myTeamScore || [])
+                        .map((_, i, arr) => {
+                            const reversedIndex = arr.length - 1 - i;
+                            const prevMy = arr[reversedIndex + 1];
+                            const prevOpp = gameUserCtx?.opponentScore[reversedIndex + 1];
+
+                            const myVal = arr[reversedIndex];
+                            const oppVal = gameUserCtx?.opponentScore[reversedIndex] ?? 0;
+                            const diff = Math.abs(myVal - oppVal);
+
+                            const myColor = getTrendColor(myVal, prevMy, "text-cyan-200");
+                            const oppColor = getTrendColor(oppVal, prevOpp, "text-orange-200");
+
+                            return i !== 0 ? (
+                                <tr
+                                    key={reversedIndex}
+                                    className="border-t border-slate-600/20 hover:bg-slate-700/30 transition-colors"
+                                >
+                                    <td className="px-4 py-2 text-slate-300">{i}</td>
+                                    <td className={`px-4 py-2 text-center ${myColor}`}>{myVal}</td>
+                                    <td className="px-4 py-2 text-center text-slate-400">{diff}</td>
+                                    <td className={`px-4 py-2 text-center ${oppColor}`}>{oppVal}</td>
+                                </tr>
+                            ) : null;
+                        })}
+                </tbody>
+            </table>
+        );
+    };
+
+    const renderStandardTable = () => (
+        <table className="w-full text-white text-sm">
+            <thead className="sticky top-0 z-10 bg-gradient-to-r from-slate-800/60 to-slate-700/60 border-b border-slate-600/30 backdrop-blur-sm">
+                <tr>
+                    <th className="px-4 py-3 text-left font-semibold text-slate-200">Runda</th>
+                    {standardColumns.map((col) => (
+                        <th key={col.label} className={`px-4 py-3 text-center font-semibold ${col.textColor}`}>
+                            {col.label}
+                        </th>
+                    ))}
+                </tr>
+            </thead>
+            <tbody>
+                {rounds > 0 &&
+                    Array.from({ length: rounds - 1 }).map((_, i) => {
+                        const roundNum = i + 1;
+                        const reversedIndex = rounds - 1 - roundNum;
+
+                        return (
+                            <tr
+                                key={roundNum}
+                                className="border-t border-slate-600/20 hover:bg-slate-700/30 transition-colors"
+                            >
+                                <td className="px-4 py-2 text-slate-300">{roundNum}</td>
+                                {standardColumns.map((col) => {
+                                    const val = col.scores[reversedIndex] ?? 0;
+                                    const prev = col.scores[reversedIndex + 1];
+                                    const color = getTrendColor(val, prev, col.textColor);
+                                    return (
+                                        <td key={col.label} className={`px-4 py-2 text-center ${color}`}>
+                                            {val}
+                                        </td>
+                                    );
+                                })}
+                            </tr>
+                        );
+                    })}
+            </tbody>
+        </table>
+    );
+
+    const showChart = chartDatasets.every((ds) => ds.data.length > 1);
+
     return (
         <div className="w-full backdrop-blur-md">
             <div className="rounded-2xl bg-slate-900/40 border border-slate-600/30 overflow-hidden">
                 <div className="max-h-96 overflow-y-auto">
-                    <table className="w-full text-white text-sm">
-                        <thead className="sticky top-0 z-10 bg-gradient-to-r from-slate-800/60 to-slate-700/60 border-b border-slate-600/30 backdrop-blur-sm">
-                            <tr>
-                                <th className="px-4 py-3 text-left font-semibold text-slate-200">Runda</th>
-                                <th className="px-4 py-3 text-center font-semibold text-cyan-300">{myLabel}</th>
-                                <th className="px-4 py-3 text-center font-semibold text-slate-300">Różnica</th>
-                                <th className="px-4 py-3 text-center font-semibold text-orange-300">{oppLabel}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {(gameUserCtx?.myTeamScore || [])
-                                .map((_, i, arr) => {
-                                    const reversedIndex = arr.length - 1 - i;
-                                    const prevMy = arr[reversedIndex + 1];
-                                    const prevOpp = gameUserCtx?.opponentScore[reversedIndex + 1];
-
-                                    const myVal = arr[reversedIndex];
-                                    const oppVal = gameUserCtx?.opponentScore[reversedIndex] ?? 0;
-                                    const diff = Math.abs(myVal - oppVal);
-
-                                    const myColor =
-                                        prevMy === undefined
-                                            ? "text-cyan-200"
-                                            : myVal > prevMy
-                                                ? "text-emerald-400 font-semibold"
-                                                : myVal < prevMy
-                                                    ? "text-red-400 font-semibold"
-                                                    : "text-cyan-200";
-
-                                    const oppColor =
-                                        prevOpp === undefined
-                                            ? "text-orange-200"
-                                            : oppVal > prevOpp
-                                                ? "text-emerald-400 font-semibold"
-                                                : oppVal < prevOpp
-                                                    ? "text-red-400 font-semibold"
-                                                    : "text-orange-200";
-
-                                    return (
-                                        i !== 0 ? (
-                                            <tr
-                                                key={reversedIndex}
-                                                className="border-t border-slate-600/20 hover:bg-slate-700/30 transition-colors"
-                                            >
-                                                <td className="px-4 py-2 text-slate-300">{i}</td>
-                                                <td className={`px-4 py-2 text-center ${myColor}`}>{myVal}</td>
-                                                <td className="px-4 py-2 text-center text-slate-400">{diff}</td>
-                                                <td className={`px-4 py-2 text-center ${oppColor}`}>{oppVal}</td>
-                                            </tr>
-                                        ) : null
-                                    );
-                                })}
-                        </tbody>
-                    </table>
+                    {isSiadanyMode ? renderSiadanyTable() : renderStandardTable()}
                 </div>
 
-                {(myScores.length > 1 && oppScores.length > 1) && (
+                {showChart && (
                     <div className="border-t border-slate-600/30 p-4 bg-slate-800/20 backdrop-blur-sm">
-                        <Chart type="line" data={data} options={options} height={160} />
+                        <Chart type="line" data={chartData} options={chartOptions} height={160} />
                     </div>
                 )}
             </div>

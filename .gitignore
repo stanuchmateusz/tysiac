@@ -8,3 +8,9 @@
 *.njsproj
 *.sln
 *.sw?
+
+# Cursor
+.cursor
+
+# Local test build output
+.test-build

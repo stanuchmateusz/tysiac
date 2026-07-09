@@ -134,4 +134,7 @@ export interface RoundSummary {
     opponentMeldSuits: number[],
     myTeamFinalScore: number,
     opponentFinalScore: number,
+    otherPlayersScoreFromCards?: number[],
+    otherPlayersMeldSuits?: number[][],
+    otherPlayersFinalScores?: number[],
 }

@@ -274,6 +274,20 @@ public class GameService
         return BuildAggregateScoreStack(opponentTeams);
     }
 
+    private List<Team> GetOpponentTeamsInTurnOrder(Team team)
+    {
+        var player = _orderedPlayers.First(p => p.Team == team);
+        var startIndex = _orderedPlayers.IndexOf(player);
+        var opponentTeams = new List<Team>();
+        for (var i = 1; i < _orderedPlayers.Count; i++)
+        {
+            var otherPlayer = _orderedPlayers[(startIndex + i) % _orderedPlayers.Count];
+            if (otherPlayer.Team != null && otherPlayer.Team != team)
+                opponentTeams.Add(otherPlayer.Team.Value);
+        }
+        return opponentTeams;
+    }
+
     private int GetOpponentsRoundPoints(Team team)
     {
         var opponentTeams = _teams.Where(t => t != team).Distinct();
@@ -645,20 +659,7 @@ public class GameService
 
         // Check for meld announcement
         Log.Debug("[{Room}] {Player} is putting {Card} on {LastCard} ", RoomCode, player, card, lastCardOnTheTable);
-        var allowMeld = settings.GameMode == GameMode.Siadany ||
-                        (settings.GameMode == GameMode.Standard && firstCardOnTheTable == null);
-        if (allowMeld &&
-            (
-                card.Rank == CardRank.Queen &&
-                player.Hand.Any(c => c.Suit == card.Suit && c.Rank == CardRank.King) &&
-                firstCardOnTheTable == null
-                ) || (
-                lastCardOnTheTable != null &&
-                card.Rank == CardRank.King &&
-                card.Suit == lastCardOnTheTable.Suit &&
-                lastCardOnTheTable.Rank == CardRank.Queen
-                )
-            )
+        if (CardUtils.ShouldRegisterMeld(settings.GameMode, card, firstCardOnTheTable, lastCardOnTheTable, player.Hand))
         {
             if (Round.CurrentCardsOnTable.Count == 0) // announce trump right away
             {
@@ -849,6 +850,36 @@ public class GameService
         var teamScoreDelta = GetScoreDelta(_teamScores[team]);
         var opponentScoreDelta = opponentTeams.Sum(t => GetScoreDelta(_teamScores[t]));
 
+        int[] otherPlayersScoreFromCards;
+        CardSuit[][] otherPlayersMeldSuits;
+        int[] otherPlayersFinalScores;
+
+        if (settings.GameMode == GameMode.Standard)
+        {
+            var orderedOpponentTeams = GetOpponentTeamsInTurnOrder(team);
+            otherPlayersScoreFromCards = orderedOpponentTeams
+                .Select(t => Round.TeamPoints[t])
+                .ToArray();
+            otherPlayersMeldSuits = orderedOpponentTeams
+                .Select(t =>
+                {
+                    var oppWon = Round.TeamWonAnyTake.TryGetValue(t, out var wonTake) && wonTake;
+                    return oppWon
+                        ? Round.SuitToTeam.Where(x => x.Item2 == t).Select(tuple => tuple.Item1).ToArray()
+                        : Array.Empty<CardSuit>();
+                })
+                .ToArray();
+            otherPlayersFinalScores = orderedOpponentTeams
+                .Select(t => GetScoreDelta(_teamScores[t]))
+                .ToArray();
+        }
+        else
+        {
+            otherPlayersScoreFromCards = [];
+            otherPlayersMeldSuits = [];
+            otherPlayersFinalScores = [];
+        }
+
         return new RoundSummary(
             Round.CurrentBet,
             Round.CurrentBidWinner.Team == team,
@@ -857,7 +888,10 @@ public class GameService
             teamMelds.ToArray(),
             opponentMelds.ToArray(),
             teamScoreDelta,
-            opponentScoreDelta
+            opponentScoreDelta,
+            otherPlayersScoreFromCards,
+            otherPlayersMeldSuits,
+            otherPlayersFinalScores
         );
     }
 
