@@ -29,6 +29,15 @@ make logs   # follow logs
 Put a folder with 24 SVGs in `GameClient/customs/` (see `custom1`).  
 With Docker, the skin list refreshes on container start — no manual script.
 
+To require an unlock code before the skin appears in settings, add it to root `.env`:
+
+```bash
+SKIN_CODES=anime:KOT123,custom1:PIES456
+```
+
+Format: `skinId:code` pairs separated by commas (same `skinId` as the folder name).  
+Codes are shared (not per-user); the browser stores entered codes in `localStorage` and the backend validates them. Skins not listed in `SKIN_CODES` stay public.
+
 ## Discord Activity
 Set in root `.env`:
 * `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_REDIRECT_URI`

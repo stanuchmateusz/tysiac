@@ -43,6 +43,7 @@ Also:
 - `ADMIN_TOKEN`
 - `VITE_BACKEND_URL` (default `/api` for Docker/nginx)
 - `BACKEND_PORT` / `FRONTEND_PORT`
+- `SKIN_CODES` — optional `skinId:code,skinId:code`; listed custom decks stay hidden in settings until the shared code is entered (validated by backend, codes stored in browser localStorage)
 
 Frontend `VITE_DISCORD_CLIENT_ID` / `VITE_DISCORD_REDIRECT_URI` are filled from the Discord fields at image build time. If client id is empty, Discord Activity features are disabled in the browser.
 

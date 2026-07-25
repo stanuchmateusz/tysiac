@@ -2,7 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { FaVolumeUp, FaVolumeMute, FaChevronLeft, FaChevronRight } from 'react-icons/fa';
 import { cardSizeCookieName, cardSortCookieName, deckSkinCookieName, getCookie, musicMutedCookieName, musicVolumeCookieName, setCookie, soundMutedCookieName, soundVolumeCookieName, userIdCookieName } from '../utils/Cookies';
 import MusicService from '../services/MusicService';
-import getAvailableDeckSkins from '../services/CustomsService';
+import {
+    addStoredSkinCode,
+    getSelectableDeckSkins,
+    unlockSkinCode,
+} from '../services/CustomsService';
 import FloatingWindow from './FloatingWindow';
 import Avatar from './Avatar';
 import AvatarPicker from './AvatarPicker';
@@ -24,18 +28,36 @@ const Options: React.FC<OptionsProps> = ({ isOpen, onClose }) => {
         const savedSoundVolume = getCookie(soundVolumeCookieName);
         return savedSoundVolume ? parseInt(savedSoundVolume, 10) : 50; // Default 50%
     });
-    const [availableDeckSkins, setAvailableDeckSkins] = useState<string[]>([]);
+    const [availableDeckSkins, setAvailableDeckSkins] = useState<string[]>(['default']);
+    const [selectedDeckSkin, setSelectedDeckSkin] = useState<string>(() => getCookie(deckSkinCookieName) || 'default');
+    const [skinCodeInput, setSkinCodeInput] = useState('');
+    const [skinCodeMessage, setSkinCodeMessage] = useState<string | null>(null);
+    const [skinCodeError, setSkinCodeError] = useState(false);
+    const [unlockBusy, setUnlockBusy] = useState(false);
+
+    const refreshSelectableSkins = async () => {
+        try {
+            const skins = await getSelectableDeckSkins();
+            setAvailableDeckSkins(skins);
+            const current = getCookie(deckSkinCookieName) || 'default';
+            if (!skins.includes(current)) {
+                setCookie(deckSkinCookieName, 'default', 365);
+                setSelectedDeckSkin('default');
+            } else {
+                setSelectedDeckSkin(current);
+            }
+        } catch (error) {
+            console.error('Error fetching deck skins:', error);
+            setAvailableDeckSkins(['default']);
+            setSelectedDeckSkin('default');
+            setCookie(deckSkinCookieName, 'default', 365);
+        }
+    };
 
     useEffect(() => {
-        getAvailableDeckSkins()
-            .then(skins => {
-                (skins as string[]).push('default');
-                setAvailableDeckSkins(skins);
-            })
-            .catch(error => {
-                console.error('Error fetching deck skins:', error);
-            });
-    }, []);
+        if (!isOpen) return;
+        void refreshSelectableSkins();
+    }, [isOpen]);
 
     const [isMusicMuted, setIsMusicMuted] = useState<boolean>(() => {
         const savedMuteState = getCookie(musicMutedCookieName);
@@ -90,6 +112,28 @@ const Options: React.FC<OptionsProps> = ({ isOpen, onClose }) => {
         const localId = getCookie(userIdCookieName);
         if (localId) setPlayerId(localId);
     }, []);
+
+    const handleUnlockSkin = async () => {
+        const code = skinCodeInput.trim();
+        if (!code || unlockBusy) return;
+
+        setUnlockBusy(true);
+        setSkinCodeMessage(null);
+        setSkinCodeError(false);
+        try {
+            const skinId = await unlockSkinCode(code);
+            addStoredSkinCode(code);
+            setSkinCodeInput('');
+            setSkinCodeMessage(`Odblokowano skórkę: ${skinId}`);
+            setSkinCodeError(false);
+            await refreshSelectableSkins();
+        } catch {
+            setSkinCodeMessage('Nieprawidłowy kod');
+            setSkinCodeError(true);
+        } finally {
+            setUnlockBusy(false);
+        }
+    };
 
     const moveSuit = (index: number, direction: -1 | 1) => {
         const target = index + direction;
@@ -167,14 +211,51 @@ const Options: React.FC<OptionsProps> = ({ isOpen, onClose }) => {
                             <select
                                 id="deckSkin"
                                 className="field cursor-pointer py-2"
-                                onChange={(e) => setCookie(deckSkinCookieName, e.target.value, 365)}
-                                defaultValue={getCookie(deckSkinCookieName) || "default"}
+                                value={selectedDeckSkin}
+                                onChange={(e) => {
+                                    setSelectedDeckSkin(e.target.value);
+                                    setCookie(deckSkinCookieName, e.target.value, 365);
+                                }}
                             >
                                 {availableDeckSkins.map((skin) => (
                                     <option key={skin} value={skin}>{skin}</option>
                                 ))}
                             </select>
                         </div>
+                    </div>
+
+                    <div className="mt-3">
+                        <label htmlFor="skinCode" className="block text-sm font-semibold text-ink mb-1">Kod skórki</label>
+                        <div className="flex gap-2">
+                            <input
+                                id="skinCode"
+                                type="text"
+                                value={skinCodeInput}
+                                onChange={(e) => setSkinCodeInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        void handleUnlockSkin();
+                                    }
+                                }}
+                                placeholder="Wpisz kod"
+                                className="field py-2 flex-1"
+                                autoComplete="off"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => void handleUnlockSkin()}
+                                disabled={unlockBusy || !skinCodeInput.trim()}
+                                className="btn btn-secondary btn-sm"
+                            >
+                                Aktywuj
+                            </button>
+                        </div>
+                        {skinCodeMessage && (
+                            <p className={`mt-1 text-xs ${skinCodeError ? 'text-wine' : 'text-felt-600'}`}>
+                                {skinCodeMessage}
+                            </p>
+                        )}
                     </div>
 
                     <div className="mt-3">
