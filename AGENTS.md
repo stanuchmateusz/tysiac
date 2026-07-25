@@ -15,27 +15,22 @@ If you are new to the repo, read these files in order:
 
 ## Quick Run
 
-### Development
+Single config file: copy `.env.example` → `.env`, then:
 
 ```
-make dev
-```
-
-- Frontend: http://localhost:5173
-- Backend: http://localhost:5224
-
-### Production
-
-```
-make prod
+make prod   # detached
+make dev    # foreground
 ```
 
 - Frontend (Nginx): http://localhost:5173
 - Backend (Nginx proxied): http://localhost:5173/api/
+- Backend direct: http://localhost:5224
 
 ## Environment Variables
 
-Set these in Compose if you need Discord OAuth working:
+All deploy settings live in the **repository root `.env`** (gitignored). Compose and frontend build args read from it.
+
+Required for Discord OAuth:
 - `DISCORD_CLIENT_ID`
 - `DISCORD_CLIENT_SECRET`
 - `DISCORD_REDIRECT_URI`
@@ -44,7 +39,14 @@ Optional Discord bot (slash commands for channel lobbies):
 - `DISCORD_BOT_TOKEN` — if empty, the bot does not start
 - `DISCORD_GUILD_ID` — optional, speeds up slash command registration in dev
 
-Frontend uses `VITE_BACKEND_URL` plus `VITE_DISCORD_CLIENT_ID` and `VITE_DISCORD_REDIRECT_URI` from the `.env.*` file selected by the Docker build arg. If `VITE_DISCORD_CLIENT_ID` is empty, Discord Activity features are disabled in the browser.
+Also:
+- `ADMIN_TOKEN`
+- `VITE_BACKEND_URL` (default `/api` for Docker/nginx)
+- `BACKEND_PORT` / `FRONTEND_PORT`
+
+Frontend `VITE_DISCORD_CLIENT_ID` / `VITE_DISCORD_REDIRECT_URI` are filled from the Discord fields at image build time. If client id is empty, Discord Activity features are disabled in the browser.
+
+Custom decks: folders under `GameClient/customs/`; `skins.json` is regenerated on frontend container start.
 
 ## Realtime API Contract (SignalR)
 

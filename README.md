@@ -1,49 +1,52 @@
 # Tysiąc siadany
 **Zmodyfikowana wersja znanej gry w Tysiąca**
 
-## Build with:
-* React + Tailwindcss for the client
-* .NET 9 for the server
-* Connection via signalR
+## Stack
+* React + Tailwind for the client
+* .NET for the server
+* SignalR for realtime
 
-## How to run:
-I strongly recommend using docker. To run it just git clone the repo and use ```make prod ``` Default client adress is http://localhost:5173/
-However if you want to run it without docker then keep in mind that in order to use custom decks you will need to run generate_skins_json.bat/sh script to update skins.json file, and have them in public/asstes/CUSTOM_SKIN_NAME folder
+## Deploy (Docker) — one config file
 
-## Discord Activity integration
-This project supports Discord Embedded Activity auth for identity.
+```bash
+cp .env.example .env
+# edit .env (Discord, ports, admin token)
+make prod
+```
 
-### Frontend env vars (GameClient/.env)
-* VITE_DISCORD_CLIENT_ID
-* VITE_DISCORD_REDIRECT_URI
+- Frontend: http://localhost:5173
+- API (via nginx): http://localhost:5173/api/
 
-### Backend env vars (GameServer)
-* DISCORD_CLIENT_ID
-* DISCORD_CLIENT_SECRET
-* DISCORD_REDIRECT_URI (optional, but recommended)
-* DISCORD_BOT_TOKEN (optional — if empty, Discord bot is disabled)
-* DISCORD_GUILD_ID (optional — faster slash command registration in dev)
+That root `.env` is the **only** file you need to configure. Secrets must not go into compose YAML.
 
-### Discord developer portal settings
-* Add the embedded app URL: https://your.domain.com
-* Add the OAuth2 redirect URL (must match VITE_DISCORD_REDIRECT_URI)
-* Allow the frontend origin in CORS: https://your.domain.com
+```bash
+make dev    # same stack, foreground logs
+make down   # stop
+make logs   # follow logs
+```
 
-### API endpoint
-* POST /api/token - exchanges Discord OAuth2 code for an access token
 ## Custom decks
-If you want to create your own deck, create a new folder in GameClient/customs (can be changed in "docker-compose.yml") and fill it with 24 svgs (just like "custom1")
-## Todo:
-* Bug when reconnecting, position of cards on the table is wrong (track who started the take?)
-* Rebuild lobby backend:
-    - Lobby - team mixing
-* Better AI
-* If game starts with bot players, table doesn't load until it's human player's turn
-* Lobby leader sometimes doesnt change on page closed - check why
-* Bot binds are broken sometimes
-* Card playing queue system
-* change default skin and card size for mobile devices
+Put a folder with 24 SVGs in `GameClient/customs/` (see `custom1`).  
+With Docker, the skin list refreshes on container start — no manual script.
 
-## Default Assets:
-[Sounds](https://pixabay.com) \
-[Cards](https://www.me.uk/cards/) 
+## Discord Activity
+Set in root `.env`:
+* `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_REDIRECT_URI`
+* optional: `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`
+* `ADMIN_TOKEN` for the hidden admin panel
+
+Frontend Vite vars are derived from the same `.env` at image build time (`VITE_DISCORD_*` ← Discord fields).
+
+### Discord developer portal
+* Embedded app URL: `https://your.domain.com`
+* OAuth2 redirect URL must match `DISCORD_REDIRECT_URI`
+* Allow the frontend origin in CORS
+
+### API
+* `POST /api/token` — Discord OAuth2 code → access token
+
+## Non-Docker frontend
+Use `GameClient/.env.development` with `npm run dev`. Backend still needs the Discord env vars.
+
+## Default Assets
+[Sounds](https://pixabay.com) · [Cards](https://www.me.uk/cards/)

@@ -23,5 +23,11 @@ dist-ssr
 *.sln
 *.sw?
 
-# Custom files
-*/assets/custom/*
+# Generated at build / container start
+public/assets/skins.json
+
+# Local custom decks (keep example + readme tracked)
+customs/*
+!customs/README.md
+!customs/custom1/
+!customs/custom1/**
