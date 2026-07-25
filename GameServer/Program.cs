@@ -25,6 +25,7 @@ builder.Services.AddCors(options =>
 });
 builder.Services.AddControllers();
 // builder.Services.AddSingleton<IGameManager,GameManager>();
+builder.Services.AddSingleton<GameTrajectoryLogger>();
 builder.Services.AddSingleton<GameManager>();
 builder.Services.AddSingleton<LobbyManager>();
 builder.Services.AddSingleton<AdminAuthService>();

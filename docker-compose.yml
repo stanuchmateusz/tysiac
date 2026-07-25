@@ -10,6 +10,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://0.0.0.0:5000
+    volumes:
+      - ${GAME_LOG_HOST_DIR:-./game-logs}:/data/game-logs
     restart: unless-stopped
 
   frontend:

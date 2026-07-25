@@ -38,6 +38,17 @@ SKIN_CODES=anime:KOT123,custom1:PIES456
 Format: `skinId:code` pairs separated by commas (same `skinId` as the folder name).  
 Codes are shared (not per-user); the browser stores entered codes in `localStorage` and the backend validates them. Skins not listed in `SKIN_CODES` stay public.
 
+## Game trajectory logs (ML)
+Set in root `.env`:
+
+```bash
+GAME_LOG_ENABLED=true
+GAME_LOG_DIR=/data/game-logs
+GAME_LOG_HOST_DIR=./game-logs
+```
+
+Backend appends JSONL events (`decision`, `trick_end`, `round_end`, `game_end`, …) with full oracle state (all hands, table, bids, legal actions). Host path is `./game-logs` by default — useful later for imitation learning / RL.
+
 ## Discord Activity
 Set in root `.env`:
 * `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_REDIRECT_URI`

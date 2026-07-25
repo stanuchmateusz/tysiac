@@ -19,3 +19,6 @@
 .env
 .env.local
 .env.*.local
+
+# ML / trajectory dumps
+game-logs/

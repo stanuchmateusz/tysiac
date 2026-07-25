@@ -3,6 +3,7 @@ using GameServer.Models;
 using GameServer.Models.Context;
 using GameServer.Models.Enums;
 using GameServer.Models.impl;
+using GameServer.Models.Telemetry;
 using GameServer.Utils;
 using Serilog;
 
@@ -18,6 +19,7 @@ public class GameService
     private const int WinRequiredPoints = 1000;
     private const int MinPlayersStandard = 2;
     private const int MaxPlayersStandard = 3;
+    private const int MaxLoggedBid = 400;
 
     public readonly ImmutableHashSet<IPlayer> Players;
     private readonly List<IPlayer> _orderedPlayers = new();
@@ -35,13 +37,18 @@ public class GameService
     private readonly HashSet<string> _adminSpectators = new();
     private readonly int _humanPlayersCount;
     private readonly IGameSettings settings;
+    private readonly GameTrajectoryLogger? _trajectoryLogger;
+    private readonly string _gameId = Guid.NewGuid().ToString("N");
+    private int _roundIdx;
+    private int _stepIdx;
 
-    public GameService(LobbyContext lobbyCtx)
+    public GameService(LobbyContext lobbyCtx, GameTrajectoryLogger? trajectoryLogger = null)
     {
         RoomCode = lobbyCtx.Code;
         settings = lobbyCtx.GameSettings;
         Players = [.. lobbyCtx.Players];
         _humanPlayersCount = Players.Count(player => !player.IsBot);
+        _trajectoryLogger = trajectoryLogger;
         ShuffleDeck(
             InitCards()
             )
@@ -470,6 +477,8 @@ public class GameService
 
         DealCards();
         StartAuction();
+        LogLifecycle("game_start");
+        LogLifecycle("round_start");
     }
 
     private void StartAuction()
@@ -494,11 +503,14 @@ public class GameService
     {
         if (bid <= Round.CurrentBet) throw new ArgumentException("Bid must be higher");
         if (bid % 10 != 0) throw new ArgumentException("Bid must be divisible by 10");
+
+        LogDecision(player, new DecisionAction { Type = "Bid", Bid = bid }, BuildLegalBidActions());
+
         Round.CurrentBet = bid;
         Round.CurrentBidWinner = player;
         if (CurrentPhase == GamePhase.IncreaseBet)
         {
-            PassBid(player);
+            PassBid(player, logAction: false);
         }
         AdvanceTurn();
     }
@@ -513,12 +525,15 @@ public class GameService
     /// </summary>
     /// <param name="player">The player who is passing.</param>
     /// <exception cref="InvalidOperationException">Thrown if the current game phase is not <c>GamePhase.Auction</c> or <c>GamePhase.IncreaseBet</c>.</exception>
-    public void PassBid(IPlayer player)
+    public void PassBid(IPlayer player, bool logAction = true)
     {
         if (CurrentPhase is not (GamePhase.Auction or GamePhase.IncreaseBet))
         {
             throw new InvalidOperationException("Invalid State!");
         }
+
+        if (logAction)
+            LogDecision(player, new DecisionAction { Type = "Pass" }, BuildLegalBidActions());
 
         Round.Pass.Add(player);
         Log.Debug("[{Room}] Player {Player} passed", RoomCode, player);
@@ -540,6 +555,7 @@ public class GameService
     private void MoveMusikToBindWinner(IPlayer winner)
     {
         winner.Hand.AddRange(Round.Musik);
+        Round.Musik.Clear();
     }
 
     /// <summary>
@@ -580,6 +596,16 @@ public class GameService
 
         if (cardToGive == null)
             throw new InvalidOperationException($"{distributor} doesn't have a card {cardToGive}");
+
+        LogDecision(
+            distributor,
+            new DecisionAction
+            {
+                Type = "GiveCard",
+                Card = cardToGive.ShortName,
+                TargetSeat = SeatOf(target)
+            },
+            BuildLegalGiveActions(distributor));
 
         distributor.Hand.Remove(cardToGive);
         target.Hand.Add(cardToGive);
@@ -655,6 +681,11 @@ public class GameService
             throw new InvalidOperationException("Cannot play that card");
         }
 
+        LogDecision(
+            player,
+            new DecisionAction { Type = "PlayCard", Card = card.ShortName },
+            BuildLegalPlayActions(player));
+
         player.Hand.Remove(card);
 
         // Check for meld announcement
@@ -702,6 +733,10 @@ public class GameService
     public Dictionary<Team, RoundSummary>? CompleteTake()
     {
         var winner = DetermineTakeWinner();
+        var trickCards = Round.CurrentCardsOnTable.Select(c => c.ShortName).ToList();
+        var trickPoints = Round.CurrentCardsOnTable.Sum(card => card.Points);
+
+        LogTrickEnd(winner, trickPoints, trickCards);
 
         //dequeue trump suit (if required)
         if (settings.GameMode == GameMode.Siadany && Round.QueuedTrumpSuit != null)
@@ -710,7 +745,6 @@ public class GameService
             Round.QueuedTrumpSuit = null;
         }
 
-        var trickPoints = Round.CurrentCardsOnTable.Sum(card => card.Points);
         if (winner.Team == null)
             throw new ArgumentException("Winner team is not set");
 
@@ -819,10 +853,14 @@ public class GameService
         }
         Log.Debug("[{Room}] Points after round: {Points}", RoomCode, _teamScores.ToDictionary(k => k.Key, v => v.Value.Peek()));
 
-        if (IsGameOver())
+        var gameOver = IsGameOver();
+        LogRoundEnd(gameOver);
+
+        if (gameOver)
         {
             //Log.Information("[{Room}] Game over! Team 1 points: {PointsTeam1}, Team 2 points: {PointsTeam2}", RoomCode, _pointsTeam1, _pointsTeam2);
             FinishGame();
+            LogGameEnd();
             return null;
         }
         var summary = _teams.Distinct().ToDictionary(team => team, CreateRoundSummary);
@@ -831,6 +869,8 @@ public class GameService
         Log.Debug("[{Room}] Game reset to start phase", RoomCode);
         var lastRoomStartPlayer = Round.OrginalTurnQueue.First();
         CreateAndInitNewRound(lastRoomStartPlayer);
+        _roundIdx++;
+        LogLifecycle("round_start");
         Log.Debug("[{Room}] New round created, starting player: {Player}", RoomCode, Round.TurnQueue.FirstOrDefault());
         return summary;
     }
@@ -940,4 +980,175 @@ public class GameService
             .Cast<ICard>()];
     }
 
+    #region Trajectory logging (ML)
+
+    private int SeatOf(IPlayer player) => _orderedPlayers.IndexOf(player);
+
+    private ActorSnapshot BuildActor(IPlayer player) => new()
+    {
+        PlayerId = player.Id,
+        Seat = SeatOf(player),
+        Team = player.Team?.ToString(),
+        IsBot = player.IsBot
+    };
+
+    private OracleState BuildOracle()
+    {
+        var tableSeats = Round.OrginalTurnQueue
+            .Take(Round.CurrentCardsOnTable.Count)
+            .Select(SeatOf)
+            .ToList();
+
+        return new OracleState
+        {
+            Seats = _orderedPlayers.Select((p, i) => new SeatHand
+            {
+                Seat = i,
+                PlayerId = p.Id,
+                Team = p.Team?.ToString(),
+                IsBot = p.IsBot,
+                Hand = p.Hand.Select(c => c.ShortName).ToList()
+            }).ToList(),
+            CardsOnTable = Round.CurrentCardsOnTable.Select(c => c.ShortName).ToList(),
+            TableSeats = tableSeats,
+            Trump = Round.TrumpSuit?.ToString(),
+            QueuedTrump = Round.QueuedTrumpSuit?.ToString(),
+            CurrentBet = Round.CurrentBet,
+            BidWinnerSeat = Round.CurrentBidWinner is null ? null : SeatOf(Round.CurrentBidWinner),
+            PassedSeats = Round.Pass.Select(SeatOf).Where(s => s >= 0).ToList(),
+            TurnQueueSeats = Round.TurnQueue.Select(SeatOf).ToList(),
+            Musik = Round.Musik.Select(c => c.ShortName).ToList(),
+            TeamRoundPoints = Round.TeamPoints.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
+            TeamTotalScores = _teamScores.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Peek()),
+            Melds = Round.SuitToTeam.Select(t => new MeldSnapshot
+            {
+                Suit = t.Item1.ToString(),
+                Team = t.Item2.ToString()
+            }).ToList()
+        };
+    }
+
+    private GameLogEvent BaseEvent(string eventType) => new()
+    {
+        EventType = eventType,
+        GameId = _gameId,
+        RoomCode = RoomCode,
+        RoundIdx = _roundIdx,
+        StepIdx = _stepIdx,
+        GameMode = settings.GameMode.ToString(),
+        AllowRaise = settings.AllowRaise,
+        UnlimitedWin = settings.UnlimitedWin,
+        Phase = CurrentPhase.ToString(),
+        Oracle = BuildOracle()
+    };
+
+    private void LogDecision(IPlayer actor, DecisionAction action, List<string> legalActions)
+    {
+        if (_trajectoryLogger is not { Enabled: true }) return;
+        _stepIdx++;
+        _trajectoryLogger.Append(BaseEvent("decision") with
+        {
+            Actor = BuildActor(actor),
+            Action = action,
+            LegalActions = legalActions
+        });
+    }
+
+    private void LogLifecycle(string eventType)
+    {
+        if (_trajectoryLogger is not { Enabled: true }) return;
+        _trajectoryLogger.Append(BaseEvent(eventType));
+    }
+
+    private void LogTrickEnd(IPlayer winner, int points, List<string> cards)
+    {
+        if (_trajectoryLogger is not { Enabled: true }) return;
+        _trajectoryLogger.Append(BaseEvent("trick_end") with
+        {
+            Trick = new TrickOutcome
+            {
+                WinnerSeat = SeatOf(winner),
+                WinnerPlayerId = winner.Id,
+                Points = points,
+                Cards = cards
+            }
+        });
+    }
+
+    private void LogRoundEnd(bool gameOver)
+    {
+        if (_trajectoryLogger is not { Enabled: true }) return;
+        var scoresAfter = _teamScores.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Peek());
+        var deltas = _teamScores.ToDictionary(kv => kv.Key.ToString(), kv => GetScoreDelta(kv.Value));
+        _trajectoryLogger.Append(BaseEvent("round_end") with
+        {
+            Round = new RoundOutcome
+            {
+                TeamRoundPoints = Round.TeamPoints.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
+                TeamScoreAfter = scoresAfter,
+                TeamScoreDelta = deltas,
+                Bid = Round.CurrentBet,
+                BidWinnerSeat = Round.CurrentBidWinner is null ? null : SeatOf(Round.CurrentBidWinner),
+                GameOver = gameOver
+            }
+        });
+    }
+
+    private void LogGameEnd()
+    {
+        if (_trajectoryLogger is not { Enabled: true }) return;
+        var finals = _teamScores.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Peek());
+        var winners = finals
+            .Where(kv => kv.Value >= WinRequiredPoints)
+            .Select(kv => kv.Key)
+            .ToList();
+        if (winners.Count == 0)
+        {
+            var best = finals.Values.DefaultIfEmpty(int.MinValue).Max();
+            winners = finals.Where(kv => kv.Value == best).Select(kv => kv.Key).ToList();
+        }
+
+        _trajectoryLogger.Append(BaseEvent("game_end") with
+        {
+            Game = new GameOutcome
+            {
+                FinalScores = finals,
+                WinningTeams = winners
+            }
+        });
+    }
+
+    private List<string> BuildLegalBidActions()
+    {
+        var actions = new List<string> { "pass" };
+        for (var bid = Round.CurrentBet + 10; bid <= MaxLoggedBid; bid += 10)
+            actions.Add($"bid:{bid}");
+        return actions;
+    }
+
+    private List<string> BuildLegalGiveActions(IPlayer distributor)
+    {
+        var targets = _orderedPlayers
+            .Where(p => p != distributor && p.Hand.Count < _targetHandSize)
+            .Select(SeatOf)
+            .ToList();
+        var actions = new List<string>();
+        foreach (var card in distributor.Hand)
+        {
+            foreach (var seat in targets)
+                actions.Add($"give:{card.ShortName}:{seat}");
+        }
+        return actions;
+    }
+
+    private List<string> BuildLegalPlayActions(IPlayer player)
+    {
+        var first = Round.CurrentCardsOnTable.FirstOrDefault();
+        return player.Hand
+            .Where(c => first == null || CardUtils.CanPlay(c, first, player.Hand, Round.CurrentCardsOnTable, Round.TrumpSuit))
+            .Select(c => $"play:{c.ShortName}")
+            .ToList();
+    }
+
+    #endregion
 }
