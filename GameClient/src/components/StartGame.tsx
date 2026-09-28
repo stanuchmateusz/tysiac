@@ -7,6 +7,7 @@ import { getCookie, setCookie, userIdCookieName, userNicknameCookieName } from "
 import { useNotification } from "../utils/NotificationContext";
 import MusicService from "../services/MusicService";
 import DiscordActivityService from "../services/DiscordActivityService";
+import { useDiscordLayout } from "../hooks/useDiscordLayout";
 
 const StartGame = ({
     code,
@@ -25,6 +26,7 @@ const StartGame = ({
     const [isReady, setIsReady] = useState(false);
     const [connectionError, setConnectionError] = useState<string | null>(null);
     const { notify } = useNotification()
+    const { isEmbedded } = useDiscordLayout();
 
     const navigate = useNavigate();
 
@@ -46,8 +48,22 @@ const StartGame = ({
 
     useEffect(() => {
         const initializeConnection = async () => {
+            let discordUser: Awaited<ReturnType<typeof DiscordActivityService.initialize>> = null;
+
             try {
-                const discordUser = await DiscordActivityService.initialize();
+                if (DiscordActivityService.isAvailable()) {
+                    discordUser = await DiscordActivityService.initialize();
+                }
+            } catch (error) {
+                console.error("Discord Activity init failed:", error);
+                if (DiscordActivityService.isEmbedded()) {
+                    setConnectionError("Nie udało się zainicjalizować Discord Activity. Spróbuj ponownie.");
+                    updateReady(false);
+                    return;
+                }
+            }
+
+            try {
                 const preferredUserId = discordUser?.id ?? DiscordActivityService.getUserId() ?? undefined;
 
                 if (preferredUserId) {
@@ -83,6 +99,19 @@ const StartGame = ({
                             await GameService.startConnection();
                         }
                         updateReady(true);
+
+                        if (DiscordActivityService.isEmbedded()) {
+                            const channelId = await DiscordActivityService.getChannelId();
+                            const resolvedNickname = nickname.trim() || discordUser?.username || getCookie(userNicknameCookieName) || "";
+                            if (channelId && validateNickname(resolvedNickname)) {
+                                await GameService.joinDiscordChannelLobby(channelId, resolvedNickname);
+                            } else if (channelId && !validateNickname(resolvedNickname)) {
+                                notify({
+                                    message: "Ustaw pseudonim (3–25 znaków), aby dołączyć do lobby Discord.",
+                                    type: "error"
+                                });
+                            }
+                        }
                     } catch (error) {
                         console.error("Błąd podczas nawiązywania połączenia z serwerem:", error);
                         setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
@@ -91,30 +120,26 @@ const StartGame = ({
                 };
 
                 if (window.signalR && window.signalR.HubConnectionState) {
-                    ensureConnection();
+                    await ensureConnection();
                 } else {
                     if (GameService.getConnectionState() !== 'Connected') {
-                        GameService.startConnection()
-                            .then(() => updateReady(true))
-                            .catch(() => {
-                                setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
-                                updateReady(false);
-                                GameService.constructor(preferredUserId);
-                                GameService.startConnection()
-                                    .then(() => updateReady(true))
-                                    .catch(() => {
-                                        setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
-                                        updateReady(false);
-                                    });
-                            }
-                            );
+                        try {
+                            await GameService.startConnection();
+                            updateReady(true);
+                        } catch {
+                            setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
+                            updateReady(false);
+                            GameService.constructor(preferredUserId);
+                            await GameService.startConnection();
+                            updateReady(true);
+                        }
                     } else {
                         updateReady(true);
                     }
                 }
             } catch (error) {
-                console.error("Discord Activity init failed:", error);
-                setConnectionError("Nie udało się zainicjalizować Discord Activity. Spróbuj ponownie.");
+                console.error("Connection init failed:", error);
+                setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
                 updateReady(false);
             }
         };
@@ -240,6 +265,8 @@ const StartGame = ({
                 onChange={e => updateNickname(e.target.value)}
             />
 
+            {!isEmbedded && (
+            <>
             <div className="w-full rounded-xl border border-gray-700 bg-neutral-800/60 p-4 flex flex-col gap-3">
                 <button
                     className="w-full px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800 text-white rounded-lg font-semibold shadow-md transition-all duration-150 cursor-pointer text-lg"
@@ -280,6 +307,8 @@ const StartGame = ({
                     </button>
                 </div>
             </div>
+            </>
+            )}
 
             <div className={`text-center text-xs font-semibold select-none transition-all duration-200 ${isReady && !connectionError ? 'text-gray-300' : 'text-red-200 animate-pulse'}`}>
                 {isReady && !connectionError ? 'Połączono z serwerem' : 'Brak połączenia z serwerem'}

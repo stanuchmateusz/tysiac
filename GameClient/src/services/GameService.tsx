@@ -62,6 +62,13 @@ export const GameService = {
             console.error(" Connection is not established or is disconnected.");
         }
     },
+    joinDiscordChannelLobby: async function (channelId: string, nickname: string) {
+        if (this.connection && this.connection.state === signalR.HubConnectionState.Connected) {
+            await this.connection.invoke("JoinDiscordChannelLobby", channelId, nickname);
+        } else {
+            console.error(" Connection is not established or is disconnected.");
+        }
+    },
     createRoom: async function (nickname: string, isPublic: boolean = true) {
         if (this.connection && this.connection.state === signalR.HubConnectionState.Connected) {
             await this.connection.invoke("CreateRoom", nickname, isPublic)
