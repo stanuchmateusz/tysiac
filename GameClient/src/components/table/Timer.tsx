@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { FiClock } from "react-icons/fi";
 
 function formatTime(seconds: number) {
     const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
@@ -22,8 +23,8 @@ const Timer = () => {
     }, []);
 
     return (
-        <span className="flex items-center gap-1 backdrop-blur-md bg-slate-800/45 border border-slate-500/40 text-cyan-100 px-3 py-1.5 rounded-xl font-semibold shadow text-base">
-            ⏱ <span>{formatTime(timer)}</span>
+        <span className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-black/25 text-paper/80 text-sm font-semibold tabular-nums" title="Czas gry">
+            <FiClock /> {formatTime(timer)}
         </span>
     );
 };

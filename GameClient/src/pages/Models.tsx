@@ -2,6 +2,7 @@ export interface Player {
     id: string;
     connectionId: string;
     nickname: string;
+    avatar?: string | null;
 }
 
 export interface UpdateContext {

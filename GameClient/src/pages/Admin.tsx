@@ -9,6 +9,7 @@ import {
     setCookie,
 } from "../utils/Cookies";
 import { FaEye, FaSignOutAlt, FaSync } from "react-icons/fa";
+import FloatingWindow from "../components/FloatingWindow";
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -128,7 +129,7 @@ const Admin = () => {
 
     if (!authChecked) {
         return (
-            <div className="w-full max-w-md mx-auto p-6 text-center text-gray-400">
+            <div className="w-full max-w-md mx-auto p-6 text-center text-paper/70">
                 Verifying...
             </div>
         );
@@ -137,23 +138,23 @@ const Admin = () => {
     if (!authenticated) {
         return (
             <div className="w-full max-w-md mx-auto p-6">
-                <div className="bg-gray-800/90 rounded-2xl shadow-2xl px-8 py-10 border border-gray-700">
-                    <h1 className="text-2xl font-bold text-blue-300 mb-6 text-center">Admin Panel</h1>
+                <div className="panel panel-framed px-8 py-10">
+                    <h1 className="title text-3xl text-ink mb-6 text-center">Admin Panel</h1>
                     <form onSubmit={handleLogin} className="flex flex-col gap-4">
                         <input
                             type="password"
                             value={tokenInput}
                             onChange={(e) => setTokenInput(e.target.value)}
                             placeholder="Admin token"
-                            className="w-full px-4 py-3 rounded-lg bg-neutral-900 border border-gray-600 text-white focus:outline-none focus:border-blue-500"
+                            className="field"
                             autoComplete="off"
                         />
                         {authError && (
-                            <p className="text-red-400 text-sm text-center">{authError}</p>
+                            <p className="text-wine text-sm text-center">{authError}</p>
                         )}
                         <button
                             type="submit"
-                            className="w-full py-3 bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800 text-white rounded-lg font-semibold cursor-pointer transition-all"
+                            className="btn btn-primary w-full"
                         >
                             Enter
                         </button>
@@ -164,39 +165,39 @@ const Admin = () => {
     }
 
     return (
-        <div className="w-full max-w-5xl mx-auto p-4 sm:p-6">
-            <div className="flex items-center justify-between mb-6">
-                <h1 className="text-2xl font-bold text-blue-300">Admin Panel</h1>
+        <div className="w-full max-w-5xl mx-auto p-4 sm:p-6 flex flex-col gap-4">
+            <header className="panel px-5 py-3 flex items-center justify-between">
+                <h1 className="title text-2xl text-ink">Admin Panel</h1>
                 <div className="flex gap-2">
                     <button
                         onClick={fetchData}
                         disabled={loading}
-                        className="p-2 text-gray-400 hover:text-blue-300 transition-colors cursor-pointer disabled:opacity-50"
+                        className="btn btn-secondary btn-icon"
                         title="Refresh"
                     >
                         <FaSync className={loading ? "animate-spin" : ""} />
                     </button>
                     <button
                         onClick={handleLogout}
-                        className="flex items-center gap-2 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-200 rounded-lg text-sm cursor-pointer transition-colors"
+                        className="btn btn-secondary btn-sm"
                     >
                         <FaSignOutAlt /> Logout
                     </button>
                 </div>
-            </div>
+            </header>
 
-            {error && <p className="text-red-400 text-sm mb-4">{error}</p>}
+            {error && <p className="text-wine-light text-sm">{error}</p>}
 
-            <section className="mb-8">
-                <h2 className="text-lg font-semibold text-white mb-3">
+            <section className="panel p-5">
+                <h2 className="title text-xl text-ink mb-3">
                     Waiting Lobbies ({lobbies.length})
                 </h2>
                 {lobbies.length === 0 ? (
-                    <p className="text-gray-400 text-sm">No waiting lobbies</p>
+                    <p className="text-ink-muted text-sm italic">No waiting lobbies</p>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm text-left text-gray-300">
-                            <thead className="text-xs uppercase bg-gray-800 text-gray-400">
+                    <div className="overflow-x-auto rounded border border-paper-edge">
+                        <table className="data-table text-left text-ink">
+                            <thead>
                                 <tr>
                                     <th className="px-3 py-2">Code</th>
                                     <th className="px-3 py-2">Host</th>
@@ -208,12 +209,12 @@ const Admin = () => {
                             </thead>
                             <tbody>
                                 {lobbies.map((lobby) => (
-                                    <tr key={lobby.code} className="border-b border-gray-700 hover:bg-gray-800/50">
-                                        <td className="px-3 py-2 font-mono text-blue-300">{lobby.code}</td>
+                                    <tr key={lobby.code}>
+                                        <td className="px-3 py-2 font-mono text-felt-600">{lobby.code}</td>
                                         <td className="px-3 py-2">{lobby.hostNickname}</td>
                                         <td className="px-3 py-2">
                                             {lobby.playerCount}/{lobby.maxPlayers}
-                                            <span className="text-gray-500 ml-1">
+                                            <span className="text-ink-muted ml-1">
                                                 ({lobby.players.map((p) => p.nickname).join(", ")})
                                             </span>
                                         </td>
@@ -222,7 +223,7 @@ const Admin = () => {
                                         <td className="px-3 py-2">
                                             <button
                                                 onClick={() => handleViewLobby(lobby.code)}
-                                                className="text-blue-400 hover:text-blue-300 cursor-pointer"
+                                                className="link cursor-pointer"
                                             >
                                                 View
                                             </button>
@@ -235,16 +236,16 @@ const Admin = () => {
                 )}
             </section>
 
-            <section>
-                <h2 className="text-lg font-semibold text-white mb-3">
+            <section className="panel p-5">
+                <h2 className="title text-xl text-ink mb-3">
                     Active Games ({games.length})
                 </h2>
                 {games.length === 0 ? (
-                    <p className="text-gray-400 text-sm">No active games</p>
+                    <p className="text-ink-muted text-sm italic">No active games</p>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm text-left text-gray-300">
-                            <thead className="text-xs uppercase bg-gray-800 text-gray-400">
+                    <div className="overflow-x-auto rounded border border-paper-edge">
+                        <table className="data-table text-left text-ink">
+                            <thead>
                                 <tr>
                                     <th className="px-3 py-2">Code</th>
                                     <th className="px-3 py-2">Phase</th>
@@ -256,12 +257,12 @@ const Admin = () => {
                             </thead>
                             <tbody>
                                 {games.map((game) => (
-                                    <tr key={game.code} className="border-b border-gray-700 hover:bg-gray-800/50">
-                                        <td className="px-3 py-2 font-mono text-blue-300">{game.code}</td>
+                                    <tr key={game.code}>
+                                        <td className="px-3 py-2 font-mono text-felt-600">{game.code}</td>
                                         <td className="px-3 py-2">{GAME_PHASES[game.gamePhase] ?? game.gamePhase}</td>
                                         <td className="px-3 py-2">
                                             {game.playerCount}
-                                            <span className="text-gray-500 ml-1">
+                                            <span className="text-ink-muted ml-1">
                                                 ({game.players.map((p) => p.nickname).join(", ")})
                                             </span>
                                         </td>
@@ -270,7 +271,7 @@ const Admin = () => {
                                         <td className="px-3 py-2">
                                             <Link
                                                 to={`/sys/panel/spectate/${game.code}`}
-                                                className="inline-flex items-center gap-1 text-green-400 hover:text-green-300"
+                                                className="link inline-flex items-center gap-1"
                                             >
                                                 <FaEye /> Spectate
                                             </Link>
@@ -284,12 +285,9 @@ const Admin = () => {
             </section>
 
             {selectedLobby && (
-                <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-                    <div className="bg-gray-800 rounded-xl border border-gray-600 p-6 max-w-lg w-full max-h-[80vh] overflow-y-auto">
-                        <h3 className="text-lg font-bold text-white mb-4">
-                            Lobby {selectedLobby.code}
-                        </h3>
-                        <div className="text-sm text-gray-300 space-y-2 mb-4">
+                <FloatingWindow title={`Lobby ${selectedLobby.code}`} onClose={() => setSelectedLobby(null)} storageKey="admin-lobby" width={440}>
+                    <div>
+                        <div className="text-sm text-ink-soft space-y-2 mb-4">
                             <p>Host: {selectedLobby.host.nickname}</p>
                             <p>Public: {selectedLobby.isPublic ? "Yes" : "No"}</p>
                             <p>Mode: {selectedLobby.gameSettings.gameMode === 0 ? "Siadany" : "Standard"}</p>
@@ -303,12 +301,12 @@ const Admin = () => {
                         </div>
                         <button
                             onClick={() => setSelectedLobby(null)}
-                            className="w-full py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg cursor-pointer"
+                            className="btn btn-secondary w-full"
                         >
                             Close
                         </button>
                     </div>
-                </div>
+                </FloatingWindow>
             )}
         </div>
     );

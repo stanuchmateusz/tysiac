@@ -7,6 +7,7 @@ export const userNicknameCookieName = "tysiac_nickname"
 export const adminTokenCookieName = "tysiac_admin_token"
 export const deckSkinCookieName = "deckSkin"
 export const cardSizeCookieName = "cardSize"
+export const userAvatarCookieName = "tysiac_avatar"
 
 export const getCookie = (name: string): string | null => {
     const nameEQ = name + "=";

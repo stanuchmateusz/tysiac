@@ -55,7 +55,6 @@ export default function CardHand({
         className="
           flex justify-center items-end
           px-2 sm:px-0
-          scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-transparent
         "
       >
         {cards.map((card, idx) => {
@@ -80,7 +79,7 @@ export default function CardHand({
                   transition-all duration-200 transform origin-bottom
                   hover:-translate-y-4 hover:scale-110 active:scale-110
                   ${disabled || !isPlayable ? "opacity-50 cursor-not-allowed" : "cursor-grab"}
-                  ${cardInQueue?.shortName === shortName ? "-translate-y-4 border-4  bg-yellow-400 rounded-xl border-yellow-400 " : ""}
+                  ${cardInQueue?.shortName === shortName ? "-translate-y-4 rounded-md ring-4 ring-brass shadow-[0_0_18px_rgba(201,164,92,0.6)]" : ""}
                 `}
                 onDoubleClick={() => {
                   if (cardInQueue?.shortName === shortName)

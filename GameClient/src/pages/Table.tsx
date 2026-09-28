@@ -315,7 +315,7 @@ const Table = () => {
                 onLeave={handleLeaveRoom}
             />
             <ScoreModal
-                open={showScoreModal}
+                open={showScoreModal && !showEndGameModal}
                 gameUserCtx={gameUserCtx}
                 gameMode={gameCtx?.gameMode}
                 onClose={() => setShowScoreModal(false)}
@@ -351,30 +351,18 @@ const Table = () => {
                 roundSummary={roundSummary}
                 gameMode={gameCtx?.gameMode}
                 otherPlayers={gameUserCtx?.otherPlayers}
+                onClose={() => setRoundSummary(null)}
             />
-            <div className={`${isCompact ? "h-full min-h-0" : "h-screen"} w-full flex flex-col items-center justify-center bg-gradient-to-br from-neutral-900 via-gray-900 to-blue-950 pt-3 pb-3`}>
-                <div className={`w-full rounded-3xl shadow-2xl bg-gray-800/90 flex flex-col relative overflow-hidden border border-blue-900 ${showDisconnectedModal || showOptions ? 'pointer-events-none select-none opacity-60' : ''} flex-1`}>
+            <div className={`${isCompact ? "h-full min-h-0 p-1.5 gap-1.5" : "h-screen p-2 sm:p-3 gap-2 sm:gap-3"} w-full flex flex-col`}>
+                <div className={`flex-1 min-h-0 flex flex-col gap-2 sm:gap-3 ${showDisconnectedModal ? 'pointer-events-none select-none opacity-60' : ''}`}>
                     <TableHeader
                         gameCtx={gameCtx}
                         gameUserCtx={gameUserCtx}
+                        isMyTurn={isCurrentPlayer}
+                        showScores={() => setShowScoreModal(s => !s)}
                         handleLeaveRoom={handleLeaveRoom}
                     />
-                    <div className="sm:hidden w-full flex gap-4 px-4 py-2">
-                        <button
-                            className="btn-glass-primary px-4 py-2"
-                            onClick={() => setShowScoreModal(true)}
-                        >
-                            Wyniki
-                        </button>
-                    </div>
-                    <div className="hidden sm:flex fixed left-8 bottom-8 z-30 flex-col gap-4">
-                        <button
-                            className="btn-glass-primary px-5 py-3"
-                            onClick={() => setShowScoreModal(true)}
-                        >
-                            Wyniki
-                        </button>
-                    </div>
+                    <div className={`table-rail felt-bg w-full flex-1 min-h-0 flex relative overflow-hidden ${isCompact ? "rounded-2xl" : "rounded-[2rem]"}`}>
                     <div className={`w-full flex-1 flex ${isCompact ? "scale-[0.88] origin-top" : ""}`}>
                         <div className="flex-1 flex flex-col items-center justify-center relative p-4 sm:p-6 md:p-8">
                             <DndContext sensors={sensors} onDragEnd={handleCardDrop}>
@@ -441,6 +429,7 @@ const Table = () => {
                                 </div>
                             </DndContext>
                         </div>
+                    </div>
                     </div>
                 </div>
                 <Options isOpen={showOptions} onClose={() => setShowOptions(false)} />

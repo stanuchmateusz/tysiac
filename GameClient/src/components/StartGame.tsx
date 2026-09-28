@@ -8,6 +8,9 @@ import { useNotification } from "../utils/NotificationContext";
 import MusicService from "../services/MusicService";
 import DiscordActivityService from "../services/DiscordActivityService";
 import { useDiscordLayout } from "../hooks/useDiscordLayout";
+import { useSelectedAvatar } from "../utils/Avatars";
+import Avatar from "./Avatar";
+import AvatarPicker from "./AvatarPicker";
 
 const StartGame = ({
     code,
@@ -27,6 +30,8 @@ const StartGame = ({
     const [connectionError, setConnectionError] = useState<string | null>(null);
     const { notify } = useNotification()
     const { isEmbedded } = useDiscordLayout();
+    const [avatar, setAvatar] = useSelectedAvatar();
+    const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
     const navigate = useNavigate();
 
@@ -234,50 +239,67 @@ const StartGame = ({
     return (
         <div className="flex flex-col w-full gap-4">
             {connectionError && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-                    <div className="bg-white rounded-2xl shadow-2xl px-8 py-10 flex flex-col items-center max-w-sm w-full border border-red-300 animate-fade-in">
-                        <div className="mb-4 text-red-500">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z" />
-                            </svg>
-                        </div>
-                        <h2 className="text-xl font-bold text-gray-800 mb-2">Błąd połączenia</h2>
-                        <p className="text-gray-600 mb-6 text-center">{connectionError}</p>
-                        <button
-                            className="px-6 cursor-pointer py-2 bg-gradient-to-r from-red-500 to-red-700 hover:from-red-600 hover:to-red-800 text-white rounded-lg font-semibold shadow-md transition-all duration-150"
-                            onClick={() => window.location.reload()}
-                        >
+                <div className="dialog-backdrop z-[200]">
+                    <div className="panel panel-framed px-8 py-9 flex flex-col items-center max-w-sm w-full animate-fade-in">
+                        <div className="eyebrow text-wine mb-1">Brak połączenia</div>
+                        <h2 className="title text-2xl text-ink mb-3">Błąd połączenia</h2>
+                        <p className="text-ink-soft mb-6 text-center">{connectionError}</p>
+                        <button className="btn btn-primary" onClick={() => window.location.reload()}>
                             Spróbuj ponownie
                         </button>
                     </div>
                 </div>
             )}
 
-            <input
-                type="text"
-                name="nickname"
-                maxLength={20}
-                pattern="[a-zA-Z0-9_]{3,20}"
-                required
-                placeholder="Twój pseudonim..."
-                className="p-3 border border-gray-700 rounded-lg bg-neutral-800 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-lg w-full"
-                value={nickname}
-                onChange={e => updateNickname(e.target.value)}
-            />
+            <div>
+                <label htmlFor="nickname" className="eyebrow block mb-1.5">Gracz</label>
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={() => setShowAvatarPicker(v => !v)}
+                        className={`rounded-full cursor-pointer transition-shadow ${showAvatarPicker ? "ring-2 ring-felt-600 ring-offset-2 ring-offset-paper" : "hover:ring-2 hover:ring-paper-edge hover:ring-offset-2 hover:ring-offset-paper"}`}
+                        title="Zmień awatar"
+                        aria-label="Zmień awatar"
+                        aria-expanded={showAvatarPicker}
+                    >
+                        <Avatar avatar={avatar} seed={avatar} size="lg" />
+                    </button>
+                    <input
+                        id="nickname"
+                        type="text"
+                        name="nickname"
+                        maxLength={20}
+                        pattern="[a-zA-Z0-9_]{3,20}"
+                        required
+                        placeholder="Twój pseudonim"
+                        className="field text-lg"
+                        value={nickname}
+                        onChange={e => updateNickname(e.target.value)}
+                    />
+                </div>
+                {showAvatarPicker && (
+                    <div className="panel-section p-3 mt-3 animate-fade-in">
+                        <div className="flex items-center justify-between mb-2">
+                            <span className="text-sm font-semibold text-ink">Wybierz awatar</span>
+                            <button type="button" className="text-xs link cursor-pointer" onClick={() => setShowAvatarPicker(false)}>
+                                Gotowe
+                            </button>
+                        </div>
+                        <AvatarPicker value={avatar} onChange={setAvatar} />
+                    </div>
+                )}
+            </div>
 
             {!isEmbedded && (
             <>
-            <div className="w-full rounded-xl border border-gray-700 bg-neutral-800/60 p-4 flex flex-col gap-3">
-                <button
-                    className="w-full px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800 text-white rounded-lg font-semibold shadow-md transition-all duration-150 cursor-pointer text-lg"
-                    onClick={handleHostGame}
-                >
-                    Zostań gospodarzem
+            <div className="flex flex-col gap-2.5">
+                <button className="btn btn-primary btn-lg w-full" onClick={handleHostGame}>
+                    Załóż pokój
                 </button>
-                <label className="flex w-full items-center gap-3 rounded-lg border border-gray-700/80 bg-neutral-900/50 px-4 py-3 text-sm text-gray-300 cursor-pointer select-none">
+                <label className="flex items-center gap-2.5 text-sm text-ink-soft cursor-pointer select-none self-start">
                     <input
                         type="checkbox"
-                        className="h-4 w-4 shrink-0 accent-blue-500"
+                        className="check"
                         checked={isPublic}
                         onChange={e => setIsPublic(e.target.checked)}
                     />
@@ -285,32 +307,32 @@ const StartGame = ({
                 </label>
             </div>
 
-            <div className="flex flex-col gap-2">
-                <p className="text-xs font-medium uppercase tracking-wide text-gray-500 text-center">
-                    lub dołącz kodem
-                </p>
-                <div className="flex flex-col sm:flex-row gap-3 w-full">
-                    <input
-                        type="password"
-                        maxLength={8}
-                        pattern="[A-Z0-9]{8}"
-                        placeholder="Kod pokoju..."
-                        className="flex-1 p-3 border border-gray-700 rounded-lg bg-neutral-800 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-lg min-w-0"
-                        value={roomCode}
-                        onChange={e => setRoomCode(e.target.value)}
-                    />
-                    <button
-                        className="px-6 py-3 bg-gradient-to-r from-green-500 to-green-700 hover:from-green-600 hover:to-green-800 text-white rounded-lg font-semibold shadow-md transition-all duration-150 cursor-pointer text-lg w-full sm:w-auto sm:min-w-[9.5rem]"
-                        onClick={handleJoinGame}
-                    >
-                        Dołącz
-                    </button>
-                </div>
+            <div className="flex items-center gap-3" aria-hidden>
+                <hr className="rule flex-1" />
+                <span className="eyebrow">lub dołącz kodem</span>
+                <hr className="rule flex-1" />
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 w-full">
+                <input
+                    type="password"
+                    maxLength={8}
+                    pattern="[A-Z0-9]{8}"
+                    placeholder="Kod pokoju"
+                    aria-label="Kod pokoju"
+                    className="field flex-1 min-w-0 font-mono tracking-widest"
+                    value={roomCode}
+                    onChange={e => setRoomCode(e.target.value)}
+                />
+                <button className="btn btn-secondary w-full sm:w-auto sm:min-w-[8rem]" onClick={handleJoinGame}>
+                    Dołącz
+                </button>
             </div>
             </>
             )}
 
-            <div className={`text-center text-xs font-semibold select-none transition-all duration-200 ${isReady && !connectionError ? 'text-gray-300' : 'text-red-200 animate-pulse'}`}>
+            <div className={`flex items-center justify-center gap-2 text-xs font-semibold select-none ${isReady && !connectionError ? 'text-ink-muted' : 'text-wine animate-pulse'}`}>
+                <span className={`inline-block w-2 h-2 rounded-full ${isReady && !connectionError ? 'bg-felt-500' : 'bg-wine'}`} />
                 {isReady && !connectionError ? 'Połączono z serwerem' : 'Brak połączenia z serwerem'}
             </div>
         </div>

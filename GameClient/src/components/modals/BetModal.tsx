@@ -1,4 +1,5 @@
-import { FaArrowUp, FaArrowDown, FaCheck, FaTimes, FaHandPaper } from "react-icons/fa";
+import { FaMinus, FaPlus } from "react-icons/fa";
+import FloatingWindow from "../FloatingWindow";
 
 export default function BetModal({
     open,
@@ -10,7 +11,7 @@ export default function BetModal({
     disabled,
     minBet,
     maxBet,
-    onClose, // optional: add if you want a close button
+    onClose,
 }: {
     open: boolean,
     currentBet: number,
@@ -25,70 +26,44 @@ export default function BetModal({
 }) {
     if (!open) return null;
     return (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-transparent">
-            <div className="glass-modal p-8 min-w-[360px] flex flex-col items-center animate-fade-in relative">
-                {onClose && (
+        <FloatingWindow title="Licytacja — Twoja kolej" onClose={onClose} anchor="bottom-center" storageKey="bet" width={340}>
+            <div className="flex flex-col items-center">
+                <div className="flex items-center justify-center gap-4 w-full">
                     <button
-                        className="absolute top-4 right-4 text-slate-400 hover:text-cyan-400 text-xl transition-colors"
-                        onClick={onClose}
-                        aria-label="Zamknij"
-                    >
-                        <FaTimes />
-                    </button>
-                )}
-                <h2 className="text-3xl font-bold mb-6 text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-blue-300 drop-shadow">Licytacja</h2>
-                <div className="mb-6 text-lg text-cyan-200 flex flex-col items-center">
-                    <span>Wybrany zakład:</span>
-                    <span className="font-extrabold text-amber-300 text-4xl drop-shadow-lg mt-2">{currentBet}</span>
-                </div>
-                <div className="flex gap-3 mb-4">
-                    <button
-                        className={`btn-glass-primary flex items-center gap-2 ${disabled || currentBet >= maxBet
-                            ? 'opacity-50 cursor-not-allowed'
-                            : ''
-                            }`}
-                        onClick={onRaise}
-                        disabled={disabled || currentBet >= maxBet}
-                        title="Podbij zakład"
-                    >
-                        <FaArrowUp /> +10
-                    </button>
-                    <button
-                        className={`btn-glass-primary flex items-center gap-2 ${disabled || currentBet <= minBet
-                            ? 'opacity-50 cursor-not-allowed'
-                            : ''
-                            }`}
+                        className="btn btn-secondary btn-icon w-11 h-11 rounded-full"
                         onClick={onLower}
                         disabled={disabled || currentBet <= minBet}
-                        title="Obniż zakład"
+                        title="Obniż o 10"
+                        aria-label="Obniż o 10"
                     >
-                        <FaArrowDown /> -10
+                        <FaMinus />
+                    </button>
+                    <div className="text-center min-w-[6rem]">
+                        <div className="eyebrow">Twoja stawka</div>
+                        <div className="title text-5xl text-ink tabular-nums">{currentBet}</div>
+                    </div>
+                    <button
+                        className="btn btn-secondary btn-icon w-11 h-11 rounded-full"
+                        onClick={onRaise}
+                        disabled={disabled || currentBet >= maxBet}
+                        title="Podbij o 10"
+                        aria-label="Podbij o 10"
+                    >
+                        <FaPlus />
                     </button>
                 </div>
-                <div className="flex gap-3 mt-4 w-full">
-                    <button
-                        className={`btn-glass-danger flex-1 flex items-center justify-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : ''
-                            }`}
-                        onClick={onPass}
-                        disabled={disabled}
-                        title="Pasuj"
-                    >
-                        <FaHandPaper /> Pass
-                    </button>
-                    <button
-                        className={`btn-glass-success flex-1 flex items-center justify-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : ''
-                            }`}
-                        onClick={onAccept}
-                        disabled={disabled}
-                        title="Akceptuj zakład"
-                    >
-                        <FaCheck /> Akceptuj
-                    </button>
+                <div className="text-xs text-ink-muted mt-1 tabular-nums">
+                    od {minBet} do {maxBet}
                 </div>
-                <div className="mt-6 text-xs text-slate-400 text-center">
-                    Minimalny zakład: <span className="font-bold text-slate-300">{minBet}</span> | Maksymalny: <span className="font-bold text-slate-300">{maxBet}</span>
+                <div className="grid grid-cols-2 gap-2 mt-4 w-full">
+                    <button className="btn btn-secondary" onClick={onPass} disabled={disabled} title="Pasuj">
+                        Pas
+                    </button>
+                    <button className="btn btn-primary" onClick={onAccept} disabled={disabled} title="Licytuj">
+                        Licytuj {currentBet}
+                    </button>
                 </div>
             </div>
-        </div>
+        </FloatingWindow>
     );
 }

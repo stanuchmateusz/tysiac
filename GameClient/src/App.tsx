@@ -18,7 +18,7 @@ function AppShell() {
   const { isEmbedded } = useDiscordLayout();
 
   return (
-    <div className={`flex flex-col items-center justify-center bg-gradient-to-br from-neutral-900 via-gray-900 to-blue-950 ${isEmbedded ? "min-h-0 h-full overflow-auto" : "min-h-screen"}`}>
+    <div className={`felt-bg flex flex-col items-center justify-center ${isEmbedded ? "min-h-0 h-full overflow-auto" : "min-h-screen"}`}>
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Home />} />

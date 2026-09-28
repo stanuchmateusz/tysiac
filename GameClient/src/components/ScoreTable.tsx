@@ -29,10 +29,14 @@ type PlayerScoreColumn = {
     textColor: string;
 };
 
+const INK = "#2b241b";
+const INK_MUTED = "#85765f";
+const GRID = "rgba(205,187,148,0.6)";
+
 const STANDARD_PLAYER_COLORS = [
-    { border: "#06b6d4", bg: "rgba(6,182,212,0.2)", point: "#06b6d4", pointBorder: "#0891b2", text: "text-cyan-200" },
-    { border: "#f97316", bg: "rgba(249,115,22,0.2)", point: "#f97316", pointBorder: "#c2410c", text: "text-orange-200" },
-    { border: "#a78bfa", bg: "rgba(167,139,250,0.2)", point: "#a78bfa", pointBorder: "#7c3aed", text: "text-violet-200" },
+    { border: "#2e5378", bg: "rgba(46,83,120,0.12)", point: "#2e5378", pointBorder: "#2e5378", text: "text-navy" },
+    { border: "#8e2a33", bg: "rgba(142,42,51,0.12)", point: "#8e2a33", pointBorder: "#8e2a33", text: "text-wine" },
+    { border: "#9a6b1f", bg: "rgba(154,107,31,0.12)", point: "#9a6b1f", pointBorder: "#9a6b1f", text: "text-ochre" },
 ];
 
 const ScoreTable: React.FC<Props> = ({ gameUserCtx, gameMode }) => {
@@ -83,8 +87,8 @@ const ScoreTable: React.FC<Props> = ({ gameUserCtx, gameMode }) => {
 
     const getTrendColor = (current: number, previous: number | undefined, defaultColor: string) => {
         if (previous === undefined) return defaultColor;
-        if (current > previous) return "text-emerald-400 font-semibold";
-        if (current < previous) return "text-red-400 font-semibold";
+        if (current > previous) return "text-felt-500 font-semibold";
+        if (current < previous) return "text-wine-light font-semibold";
         return defaultColor;
     };
 
@@ -93,21 +97,21 @@ const ScoreTable: React.FC<Props> = ({ gameUserCtx, gameMode }) => {
               {
                   label: "Nasza drużyna",
                   data: myScoreRaw.slice(0, rounds).reverse().slice(1),
-                  borderColor: "#38bdf8",
-                  backgroundColor: "rgba(56,189,248,0.2)",
+                  borderColor: STANDARD_PLAYER_COLORS[0].border,
+                  backgroundColor: STANDARD_PLAYER_COLORS[0].bg,
                   tension: 0.3,
-                  pointBackgroundColor: "#38bdf8",
-                  pointBorderColor: "#0ea5e9",
+                  pointBackgroundColor: STANDARD_PLAYER_COLORS[0].point,
+                  pointBorderColor: STANDARD_PLAYER_COLORS[0].pointBorder,
                   fill: true,
               },
               {
                   label: "Przeciwnicy",
                   data: oppScoreRaw.slice(0, rounds).reverse().slice(1),
-                  borderColor: "#f472b6",
-                  backgroundColor: "rgba(244,114,182,0.2)",
+                  borderColor: STANDARD_PLAYER_COLORS[1].border,
+                  backgroundColor: STANDARD_PLAYER_COLORS[1].bg,
                   tension: 0.3,
-                  pointBackgroundColor: "#f472b6",
-                  pointBorderColor: "#be185d",
+                  pointBackgroundColor: STANDARD_PLAYER_COLORS[1].point,
+                  pointBorderColor: STANDARD_PLAYER_COLORS[1].pointBorder,
                   fill: true,
               },
           ]
@@ -129,33 +133,34 @@ const ScoreTable: React.FC<Props> = ({ gameUserCtx, gameMode }) => {
         plugins: {
             legend: {
                 labels: {
-                    color: "#fff",
-                    font: { size: 14, weight: "bold" as const },
-                    padding: 15,
+                    color: INK,
+                    font: { size: 13, weight: "bold" as const },
+                    padding: 12,
+                    boxWidth: 14,
                 },
                 position: "top" as const,
             },
             tooltip: {
                 enabled: true,
-                backgroundColor: "rgba(15, 23, 42, 0.9)",
-                titleColor: "#fff",
-                bodyColor: "#fff",
-                borderColor: "#475569",
+                backgroundColor: "rgba(16, 41, 31, 0.95)",
+                titleColor: "#f4ecdb",
+                bodyColor: "#f4ecdb",
+                borderColor: "#8f6f33",
                 borderWidth: 1,
-                padding: 12,
+                padding: 10,
                 displayColors: true,
             },
         },
         scales: {
             x: {
-                title: { display: true, text: "Runda", color: "#fff", font: { weight: "bold" as const } },
-                ticks: { color: "#cbd5e1" },
-                grid: { color: "#475569" },
+                title: { display: true, text: "Runda", color: INK_MUTED, font: { weight: "bold" as const } },
+                ticks: { color: INK_MUTED },
+                grid: { color: GRID },
             },
             y: {
-                title: { display: true, text: "Punkty", color: "#fff", font: { weight: "bold" as const } },
-                ticks: { color: "#cbd5e1" },
-                grid: { color: "#475569" },
+                title: { display: true, text: "Punkty", color: INK_MUTED, font: { weight: "bold" as const } },
+                ticks: { color: INK_MUTED },
+                grid: { color: GRID },
                 beginAtZero: true,
             },
         },
@@ -166,13 +171,13 @@ const ScoreTable: React.FC<Props> = ({ gameUserCtx, gameMode }) => {
         const oppLabel = "Przeciwnicy";
 
         return (
-            <table className="w-full text-white text-sm">
-                <thead className="sticky top-0 z-10 bg-gradient-to-r from-slate-800/60 to-slate-700/60 border-b border-slate-600/30 backdrop-blur-sm">
+            <table className="data-table text-ink">
+                <thead>
                     <tr>
-                        <th className="px-4 py-3 text-left font-semibold text-slate-200">Runda</th>
-                        <th className="px-4 py-3 text-center font-semibold text-cyan-300">{myLabel}</th>
-                        <th className="px-4 py-3 text-center font-semibold text-slate-300">Różnica</th>
-                        <th className="px-4 py-3 text-center font-semibold text-orange-300">{oppLabel}</th>
+                        <th className="text-left">Runda</th>
+                        <th className="text-center text-navy">{myLabel}</th>
+                        <th className="text-center">Różnica</th>
+                        <th className="text-center text-wine">{oppLabel}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -186,18 +191,15 @@ const ScoreTable: React.FC<Props> = ({ gameUserCtx, gameMode }) => {
                             const oppVal = gameUserCtx?.opponentScore[reversedIndex] ?? 0;
                             const diff = Math.abs(myVal - oppVal);
 
-                            const myColor = getTrendColor(myVal, prevMy, "text-cyan-200");
-                            const oppColor = getTrendColor(oppVal, prevOpp, "text-orange-200");
+                            const myColor = getTrendColor(myVal, prevMy, "text-ink");
+                            const oppColor = getTrendColor(oppVal, prevOpp, "text-ink");
 
                             return i !== 0 ? (
-                                <tr
-                                    key={reversedIndex}
-                                    className="border-t border-slate-600/20 hover:bg-slate-700/30 transition-colors"
-                                >
-                                    <td className="px-4 py-2 text-slate-300">{i}</td>
-                                    <td className={`px-4 py-2 text-center ${myColor}`}>{myVal}</td>
-                                    <td className="px-4 py-2 text-center text-slate-400">{diff}</td>
-                                    <td className={`px-4 py-2 text-center ${oppColor}`}>{oppVal}</td>
+                                <tr key={reversedIndex}>
+                                    <td className="text-ink-muted">{i}</td>
+                                    <td className={`text-center ${myColor}`}>{myVal}</td>
+                                    <td className="text-center text-ink-muted">{diff}</td>
+                                    <td className={`text-center ${oppColor}`}>{oppVal}</td>
                                 </tr>
                             ) : null;
                         })}
@@ -207,12 +209,12 @@ const ScoreTable: React.FC<Props> = ({ gameUserCtx, gameMode }) => {
     };
 
     const renderStandardTable = () => (
-        <table className="w-full text-white text-sm">
-            <thead className="sticky top-0 z-10 bg-gradient-to-r from-slate-800/60 to-slate-700/60 border-b border-slate-600/30 backdrop-blur-sm">
+        <table className="data-table text-ink">
+            <thead>
                 <tr>
-                    <th className="px-4 py-3 text-left font-semibold text-slate-200">Runda</th>
+                    <th className="text-left">Runda</th>
                     {standardColumns.map((col) => (
-                        <th key={col.label} className={`px-4 py-3 text-center font-semibold ${col.textColor}`}>
+                        <th key={col.label} className={`text-center ${col.textColor}`}>
                             {col.label}
                         </th>
                     ))}
@@ -225,17 +227,14 @@ const ScoreTable: React.FC<Props> = ({ gameUserCtx, gameMode }) => {
                         const reversedIndex = rounds - 1 - roundNum;
 
                         return (
-                            <tr
-                                key={roundNum}
-                                className="border-t border-slate-600/20 hover:bg-slate-700/30 transition-colors"
-                            >
-                                <td className="px-4 py-2 text-slate-300">{roundNum}</td>
+                            <tr key={roundNum}>
+                                <td className="text-ink-muted">{roundNum}</td>
                                 {standardColumns.map((col) => {
                                     const val = col.scores[reversedIndex] ?? 0;
                                     const prev = col.scores[reversedIndex + 1];
-                                    const color = getTrendColor(val, prev, col.textColor);
+                                    const color = getTrendColor(val, prev, "text-ink");
                                     return (
-                                        <td key={col.label} className={`px-4 py-2 text-center ${color}`}>
+                                        <td key={col.label} className={`text-center ${color}`}>
                                             {val}
                                         </td>
                                     );
@@ -250,14 +249,17 @@ const ScoreTable: React.FC<Props> = ({ gameUserCtx, gameMode }) => {
     const showChart = chartDatasets.every((ds) => ds.data.length > 1);
 
     return (
-        <div className="w-full backdrop-blur-md">
-            <div className="rounded-2xl bg-slate-900/40 border border-slate-600/30 overflow-hidden">
-                <div className="max-h-96 overflow-y-auto">
+        <div className="w-full">
+            <div className="rounded border border-paper-edge bg-[#fffaf0] overflow-hidden">
+                <div className="max-h-72 overflow-y-auto">
                     {isSiadanyMode ? renderSiadanyTable() : renderStandardTable()}
+                    {rounds <= 1 && (
+                        <p className="text-center text-sm text-ink-muted italic py-4">Jeszcze nie rozegrano żadnej rundy.</p>
+                    )}
                 </div>
 
                 {showChart && (
-                    <div className="border-t border-slate-600/30 p-4 bg-slate-800/20 backdrop-blur-sm">
+                    <div className="border-t border-paper-edge p-3">
                         <Chart type="line" data={chartData} options={chartOptions} height={160} />
                     </div>
                 )}

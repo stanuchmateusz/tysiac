@@ -40,22 +40,27 @@ export default function Home() {
         <>
             <OptionsButton showOptions={() => setShowOptions(true)} />
 
-            <div className={`bg-gray-800/90 rounded-2xl shadow-2xl ${isCompact ? "px-4 py-6" : "px-6 sm:px-10 py-10"} flex flex-col items-center w-full max-w-xl relative`}>
-                <h1 className={`${isCompact ? "text-3xl" : "text-4xl sm:text-5xl"} font-extrabold mb-3 text-blue-300 drop-shadow-lg tracking-wide text-center`}>
+            <div className={`panel panel-framed ${isCompact ? "px-5 py-6 my-2" : "px-6 sm:px-10 py-10 my-6"} flex flex-col items-center w-full max-w-xl`}>
+                <div className="eyebrow mb-1">Gra karciana</div>
+                <h1 className={`title ${isCompact ? "text-4xl" : "text-5xl sm:text-6xl"} text-ink text-center`}>
                     Tysiąc
                 </h1>
+                <div className="flex items-center gap-3 text-lg mt-2 mb-5" aria-hidden>
+                    <span className="text-ink">♠</span>
+                    <span className="text-wine">♥</span>
+                    <span className="text-ink">♣</span>
+                    <span className="text-wine">♦</span>
+                </div>
                 {!isEmbedded && (
-                    <p className="text-base sm:text-lg text-gray-200 mb-8 text-center leading-relaxed">
-                        Polska gra karciana online — wybierz tryb{" "}
-                        <span className="font-semibold text-blue-300">klasyczny</span> (2–3 graczy)
-                        lub <span className="font-semibold text-blue-300">siadany</span> (4 graczy w drużynach).
-                        <br />
-                        Celem jest zdobycie <span className="font-bold text-blue-400">1000 punktów</span>.
+                    <p className="text-base text-ink-soft mb-7 text-center leading-relaxed max-w-md">
+                        Tryb <span className="font-semibold text-ink">klasyczny</span> dla 2–3 graczy
+                        lub <span className="font-semibold text-ink">siadany</span> — czterech graczy w dwóch drużynach.
+                        Wygrywa ten, kto pierwszy zdobędzie <span className="font-semibold text-ink">1000 punktów</span>.
                     </p>
                 )}
                 {isEmbedded && (
-                    <p className="text-sm text-gray-300 mb-6 text-center">
-                        Użyj <span className="font-semibold text-blue-300">/lobby create</span> na kanale Discord, a następnie otwórz Activity, aby dołączyć.
+                    <p className="text-sm text-ink-soft mb-6 text-center">
+                        Użyj <span className="font-semibold text-ink font-mono">/lobby create</span> na kanale Discord, a następnie otwórz Activity, aby dołączyć.
                     </p>
                 )}
 
@@ -69,23 +74,17 @@ export default function Home() {
 
                     {!isEmbedded && (
                         <>
-                            <div className="w-full border-t border-gray-700/80" />
+                            <hr className="rule" />
                             <PublicLobbyList nickname={nickname} isReady={isReady} />
                         </>
                     )}
                 </div>
 
                 {!isEmbedded && (
-                    <p className="text-sm text-gray-400 mt-8 flex flex-wrap justify-center gap-x-4 gap-y-1">
-                        <a href="/rules" className="text-blue-400 hover:underline transition-colors duration-150">
-                            Zasady gry
-                        </a>
-                        <a href="/terms" className="text-blue-400 hover:underline transition-colors duration-150">
-                            Regulamin
-                        </a>
-                        <a href="/privacy" className="text-blue-400 hover:underline transition-colors duration-150">
-                            Polityka prywatnosci
-                        </a>
+                    <p className="text-sm mt-8 flex flex-wrap justify-center gap-x-5 gap-y-1">
+                        <a href="/rules" className="link">Zasady gry</a>
+                        <a href="/terms" className="link">Regulamin</a>
+                        <a href="/privacy" className="link">Polityka prywatności</a>
                     </p>
                 )}
             </div>

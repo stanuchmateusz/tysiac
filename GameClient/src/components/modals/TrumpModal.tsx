@@ -5,13 +5,16 @@ interface TrumpModalProps {
     trumpSuit?: number | null;
 }
 
+const RED_SUITS = [3, 4];
+
 const TrumpModal: React.FC<TrumpModalProps> = ({ open, trumpSuit }) => {
     if (!open) return null;
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 animate-fade-in-fast">
-            <div className="bg-yellow-900 bg-opacity-90 rounded-2xl p-8 shadow-2xl flex flex-col items-center border-4 border-yellow-400 animate-trump-pop">
-                <span className="text-5xl font-bold text-yellow-300 mb-4 drop-shadow-lg animate-trump-shine">
-                    Nowy meldunek: {trumpSuit ? SUIT_ICONS[trumpSuit] : '-'}
+        <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none animate-fade-in-fast">
+            <div className="panel panel-framed px-10 py-6 flex flex-col items-center animate-trump-pop">
+                <span className="eyebrow mb-1">Nowy meldunek</span>
+                <span className={`text-7xl leading-none animate-trump-shine ${trumpSuit && RED_SUITS.includes(trumpSuit) ? "text-wine" : "text-ink"}`}>
+                    {trumpSuit ? SUIT_ICONS[trumpSuit] : '–'}
                 </span>
             </div>
         </div>

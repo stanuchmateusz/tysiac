@@ -1,4 +1,5 @@
-import { FaArrowUp, FaArrowDown, FaCheck, FaHandPaper } from "react-icons/fa";
+import { FaMinus, FaPlus } from "react-icons/fa";
+import FloatingWindow from "../FloatingWindow";
 
 interface IncreaseBetModalProps {
     open: boolean;
@@ -17,64 +18,49 @@ const IncreaseBetModal: React.FC<IncreaseBetModalProps> = (
 ) => {
     if (!open) return null;
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-transparent">
-            <div className="glass-modal p-8 min-w-[360px] flex flex-col items-center animate-fade-in">
-                <h2 className="text-3xl font-bold mb-6 text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 to-cyan-300 drop-shadow text-center">Wygrałeś licytację!</h2>
-
-                <div className="grid grid-cols-2 gap-4 mb-6 w-full">
-                    <div className="backdrop-blur-md bg-emerald-500/20 border border-emerald-400/30 rounded-xl p-4 text-center">
-                        <p className="text-emerald-200 text-xs font-semibold mb-1">Obecny zakład:</p>
-                        <p className="text-emerald-100 font-extrabold text-2xl">{minBet - 10}</p>
+        <FloatingWindow title="Wygrałeś licytację" anchor="bottom-center" storageKey="bet" width={360}>
+            <div className="flex flex-col items-center">
+                <p className="text-sm text-ink-soft mb-3 text-center">Możesz zostać przy obecnym zakładzie albo go podbić.</p>
+                <div className="grid grid-cols-2 w-full panel-section divide-x divide-paper-edge mb-3">
+                    <div className="text-center py-2">
+                        <div className="eyebrow">Obecny zakład</div>
+                        <div className="title text-2xl text-ink-soft tabular-nums">{minBet - 10}</div>
                     </div>
-                    <div className="backdrop-blur-md bg-amber-500/20 border border-amber-400/30 rounded-xl p-4 text-center">
-                        <p className="text-amber-200 text-xs font-semibold mb-1">Podbij do:</p>
-                        <p className="text-amber-100 font-extrabold text-2xl">{currentBet}</p>
+                    <div className="text-center py-2">
+                        <div className="eyebrow">Podbij do</div>
+                        <div className="title text-2xl text-ink tabular-nums">{currentBet}</div>
                     </div>
                 </div>
 
-                <div className="flex gap-3 mb-4 w-full">
+                <div className="flex gap-2 w-full">
                     <button
-                        className={`btn-glass-primary flex-1 flex items-center justify-center gap-2 ${disabled || currentBet >= maxBet ? 'opacity-50 cursor-not-allowed' : ''
-                            }`}
-                        onClick={onRaise}
-                        disabled={disabled || currentBet >= maxBet}
-                        title="Podbij zakład"
-                    >
-                        <FaArrowUp /> +10
-                    </button>
-                    <button
-                        className={`btn-glass-primary flex-1 flex items-center justify-center gap-2 ${disabled || currentBet <= minBet ? 'opacity-50 cursor-not-allowed' : ''
-                            }`}
+                        className="btn btn-secondary flex-1"
                         onClick={onLower}
                         disabled={disabled || currentBet <= minBet}
-                        title="Obniż zakład"
+                        title="Obniż o 10"
                     >
-                        <FaArrowDown /> -10
+                        <FaMinus /> 10
+                    </button>
+                    <button
+                        className="btn btn-secondary flex-1"
+                        onClick={onRaise}
+                        disabled={disabled || currentBet >= maxBet}
+                        title="Podbij o 10"
+                    >
+                        <FaPlus /> 10
                     </button>
                 </div>
 
-                <div className="flex gap-3 w-full">
-                    <button
-                        className={`btn-glass-secondary flex-1 flex items-center justify-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : ''
-                            }`}
-                        onClick={onPass}
-                        disabled={disabled}
-                        title="Zostań"
-                    >
-                        <FaHandPaper /> Zostań
+                <div className="grid grid-cols-2 gap-2 mt-2 w-full">
+                    <button className="btn btn-secondary" onClick={onPass} disabled={disabled} title="Zostań">
+                        Zostań
                     </button>
-                    <button
-                        className={`btn-glass-success flex-1 flex items-center justify-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : ''
-                            }`}
-                        onClick={onAccept}
-                        disabled={disabled}
-                        title="Podbij"
-                    >
-                        <FaCheck /> Podbij
+                    <button className="btn btn-primary" onClick={onAccept} disabled={disabled} title="Podbij">
+                        Podbij
                     </button>
                 </div>
             </div>
-        </div>
+        </FloatingWindow>
     );
 }
 export default IncreaseBetModal;

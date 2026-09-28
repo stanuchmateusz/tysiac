@@ -120,12 +120,12 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         await Clients.Caller.SendAsync(LobbyUpdateMethodName, roomCtx);
     }
 
-    public async Task JoinRoom(string roomCode, string nickname)
+    public async Task JoinRoom(string roomCode, string nickname, string? avatar)
     {
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
-        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext());
+        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext(), SanitizeAvatar(avatar));
         lobbyManager.JoinRoom(roomCode, player);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
@@ -157,12 +157,12 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyManager.GetRoom(roomCode).GetContext());
     }
 
-    public async Task CreateRoom(string nickname, bool isPublic = true)
+    public async Task CreateRoom(string nickname, bool isPublic, string? avatar)
     {
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
-        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext());
+        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext(), SanitizeAvatar(avatar));
         var roomCode = lobbyManager.CreateRoom(player, isPublic);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
@@ -170,7 +170,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         Log.Information("Created room {RoomCode} (public: {IsPublic})", roomCode, isPublic);
     }
 
-    public async Task JoinDiscordChannelLobby(string channelId, string nickname)
+    public async Task JoinDiscordChannelLobby(string channelId, string nickname, string? avatar)
     {
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
@@ -188,7 +188,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
 
         var roomCode = session.RoomCode;
         var isHost = session.HostDiscordUserId == discordUserId;
-        var player = new HumanPlayer(Context.ConnectionId, nickname, discordUserId);
+        var player = new HumanPlayer(Context.ConnectionId, nickname, discordUserId, SanitizeAvatar(avatar));
 
         LobbyService? existingLobby = null;
         try
@@ -559,6 +559,14 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
             return false;
 
         return Regex.IsMatch(nickname, @"^[a-zA-Z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻ _]+$");
+    }
+
+    private static string? SanitizeAvatar(string? avatar)
+    {
+        if (string.IsNullOrWhiteSpace(avatar))
+            return null;
+
+        return Regex.IsMatch(avatar, "^[a-z0-9-]{1,32}$") ? avatar : null;
     }
 
     private async Task NotifyUpdatedGameState(string roomCode)
