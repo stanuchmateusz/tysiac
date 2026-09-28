@@ -24,6 +24,70 @@ export const CARD_RANKS: Record<number, string> = {
 
 export const CARD_SVG_PATH = import.meta.env.VITE_ASSETS_PATH || "/assets/default/";
 
+/** Hearts, Diamonds, Clubs, Spades — matches server SortCards. */
+export const DEFAULT_SUIT_ORDER = [3, 4, 2, 1];
+const ALL_SUITS = new Set(DEFAULT_SUIT_ORDER);
+
+export interface CardSortPreference {
+    suitOrder: number[];
+    trumpFirst: boolean;
+    rankAsc: boolean;
+}
+
+export const DEFAULT_CARD_SORT: CardSortPreference = {
+    suitOrder: [...DEFAULT_SUIT_ORDER],
+    trumpFirst: false,
+    rankAsc: false,
+};
+
+const isValidSuitOrder = (suits: number[]): boolean =>
+    suits.length === ALL_SUITS.size &&
+    suits.every((suit) => ALL_SUITS.has(suit)) &&
+    new Set(suits).size === ALL_SUITS.size;
+
+export const parseCardSort = (raw: string | null): CardSortPreference => {
+    if (!raw) return { ...DEFAULT_CARD_SORT, suitOrder: [...DEFAULT_SUIT_ORDER] };
+
+    const [suitsPart, trumpPart, rankPart] = raw.split("|");
+    const suitOrder = (suitsPart ?? "")
+        .split(",")
+        .map((value) => parseInt(value, 10))
+        .filter((value) => !Number.isNaN(value));
+
+    if (!isValidSuitOrder(suitOrder)) {
+        return { ...DEFAULT_CARD_SORT, suitOrder: [...DEFAULT_SUIT_ORDER] };
+    }
+
+    return {
+        suitOrder,
+        trumpFirst: trumpPart === "1" || trumpPart === "true",
+        rankAsc: rankPart === "1" || rankPart === "true",
+    };
+};
+
+export const serializeCardSort = (pref: CardSortPreference): string =>
+    `${pref.suitOrder.join(",")}|${pref.trumpFirst ? "1" : "0"}|${pref.rankAsc ? "1" : "0"}`;
+
+export const sortHand = (
+    cards: Card[],
+    pref: CardSortPreference,
+    trumpSuit?: number | null,
+): Card[] => {
+    const order = isValidSuitOrder(pref.suitOrder) ? pref.suitOrder : DEFAULT_SUIT_ORDER;
+    const orderIndex = (suit: number) => {
+        if (pref.trumpFirst && trumpSuit && suit === trumpSuit) return -1;
+        const idx = order.indexOf(suit);
+        return idx === -1 ? 99 : idx;
+    };
+    const rankDir = pref.rankAsc ? 1 : -1;
+
+    return [...cards].sort((a, b) => {
+        const suitDiff = orderIndex(a.suit) - orderIndex(b.suit);
+        if (suitDiff !== 0) return suitDiff;
+        return (a.points - b.points) * rankDir;
+    });
+};
+
 export const cardValue = (rank: number): number => {
     if (rank === 1) return 11; // Ace
     if (rank === 5) return 10; // 10

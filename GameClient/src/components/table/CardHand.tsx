@@ -1,6 +1,8 @@
 import { useDraggable } from "@dnd-kit/core";
 import type { Card } from "../../pages/Models";
 import CardComponent from "../CardComponent";
+import { cardSortCookieName, getCookie } from "../../utils/Cookies";
+import { parseCardSort, sortHand } from "../../utils/CardUtils";
 
 const CARD_SIZE: Record<string, string> = {
   xs: "w-16 h-24",
@@ -18,13 +20,17 @@ export default function CardHand({
   cardInQueue,
   disabled = false,
   playableCards,
+  trumpSuit,
 }: {
   cards: Card[];
   onCardClick: (card: Card | null) => void;
   cardInQueue?: Card | null;
   disabled?: boolean;
   playableCards?: Map<string, boolean>;
+  trumpSuit?: number | null;
 }) {
+  const cardSort = parseCardSort(getCookie(cardSortCookieName));
+  const sortedCards = sortHand(cards, cardSort, trumpSuit);
   const DraggableCard = (props: any) => {
     const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
       id: props.id,
@@ -57,12 +63,12 @@ export default function CardHand({
           px-2 sm:px-0
         "
       >
-        {cards.map((card, idx) => {
+        {sortedCards.map((card, idx) => {
           const shortName = card.shortName;
           const isPlayable = playableCards?.get(shortName);
 
-          const middle = (cards.length - 1) / 2;
-          const angleStep = 15 / (cards.length || 1);
+          const middle = (sortedCards.length - 1) / 2;
+          const angleStep = 15 / (sortedCards.length || 1);
           const rotation = (idx - middle) * angleStep;
           const yOffset = Math.pow(idx - middle, 2) * 2;
 

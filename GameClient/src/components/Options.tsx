@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { FaVolumeUp, FaVolumeMute } from 'react-icons/fa';
-import { cardSizeCookieName, deckSkinCookieName, getCookie, musicMutedCookieName, musicVolumeCookieName, setCookie, soundMutedCookieName, soundVolumeCookieName, userIdCookieName } from '../utils/Cookies';
+import { FaVolumeUp, FaVolumeMute, FaChevronLeft, FaChevronRight } from 'react-icons/fa';
+import { cardSizeCookieName, cardSortCookieName, deckSkinCookieName, getCookie, musicMutedCookieName, musicVolumeCookieName, setCookie, soundMutedCookieName, soundVolumeCookieName, userIdCookieName } from '../utils/Cookies';
 import MusicService from '../services/MusicService';
 import getAvailableDeckSkins from '../services/CustomsService';
 import FloatingWindow from './FloatingWindow';
 import Avatar from './Avatar';
 import AvatarPicker from './AvatarPicker';
 import { useSelectedAvatar } from '../utils/Avatars';
+import { parseCardSort, serializeCardSort, SUIT_ICONS } from '../utils/CardUtils';
 
 interface OptionsProps {
     isOpen: boolean;
@@ -48,10 +49,15 @@ const Options: React.FC<OptionsProps> = ({ isOpen, onClose }) => {
     const [playerId, setPlayerId] = useState<string | null>(null);
     const [avatar, setAvatar] = useSelectedAvatar();
     const [cardSize, setCardSize] = useState<string>(getCookie(cardSizeCookieName) ?? "m"); // Default card size
+    const [cardSort, setCardSort] = useState(() => parseCardSort(getCookie(cardSortCookieName)));
 
     useEffect(() => {
         setCookie(cardSizeCookieName, cardSize.toString(), 365);
     }, [cardSize]);
+
+    useEffect(() => {
+        setCookie(cardSortCookieName, serializeCardSort(cardSort), 365);
+    }, [cardSort]);
 
     useEffect(() => {
         setCookie(musicVolumeCookieName, musicVolume.toString(), 365);
@@ -84,6 +90,17 @@ const Options: React.FC<OptionsProps> = ({ isOpen, onClose }) => {
         const localId = getCookie(userIdCookieName);
         if (localId) setPlayerId(localId);
     }, []);
+
+    const moveSuit = (index: number, direction: -1 | 1) => {
+        const target = index + direction;
+        if (target < 0 || target >= cardSort.suitOrder.length) return;
+        setCardSort((prev) => {
+            const suitOrder = [...prev.suitOrder];
+            const [moved] = suitOrder.splice(index, 1);
+            suitOrder.splice(target, 0, moved);
+            return { ...prev, suitOrder };
+        });
+    };
 
     if (!isOpen) return null;
 
@@ -159,6 +176,64 @@ const Options: React.FC<OptionsProps> = ({ isOpen, onClose }) => {
                             </select>
                         </div>
                     </div>
+
+                    <div className="mt-3">
+                        <span className="block text-sm font-semibold text-ink mb-1">
+                            Kolejność kolorów <span className="font-normal text-ink-muted">— od lewej</span>
+                        </span>
+                        <div className="flex items-center justify-between gap-1">
+                            {cardSort.suitOrder.map((suit, index) => {
+                                const isRed = suit === 3 || suit === 4;
+                                return (
+                                    <div key={suit} className="flex flex-1 items-center justify-center gap-0.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => moveSuit(index, -1)}
+                                            disabled={index === 0}
+                                            className="cursor-pointer p-1 text-ink-muted hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed"
+                                            aria-label="Przesuń w lewo"
+                                        >
+                                            <FaChevronLeft size={12} />
+                                        </button>
+                                        <span className={`text-2xl leading-none select-none ${isRed ? 'text-wine' : 'text-ink'}`}>
+                                            {SUIT_ICONS[suit]}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => moveSuit(index, 1)}
+                                            disabled={index === cardSort.suitOrder.length - 1}
+                                            className="cursor-pointer p-1 text-ink-muted hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed"
+                                            aria-label="Przesuń w prawo"
+                                        >
+                                            <FaChevronRight size={12} />
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-3">
+                        <span className="text-sm font-semibold text-ink">W kolorze</span>
+                        <div className="seg" role="group" aria-label="Kolejność w kolorze">
+                            <button type="button" className="seg-item" aria-pressed={!cardSort.rankAsc} onClick={() => setCardSort((prev) => ({ ...prev, rankAsc: false }))}>
+                                As → 9
+                            </button>
+                            <button type="button" className="seg-item" aria-pressed={cardSort.rankAsc} onClick={() => setCardSort((prev) => ({ ...prev, rankAsc: true }))}>
+                                9 → As
+                            </button>
+                        </div>
+                    </div>
+
+                    <label className="mt-3 flex items-center gap-2 text-sm font-semibold text-ink cursor-pointer">
+                        <input
+                            type="checkbox"
+                            className="check"
+                            checked={cardSort.trumpFirst}
+                            onChange={(e) => setCardSort((prev) => ({ ...prev, trumpFirst: e.target.checked }))}
+                        />
+                        Atut na początku
+                    </label>
                 </section>
 
                 <hr className="rule" />

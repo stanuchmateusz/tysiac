@@ -416,6 +416,7 @@ const Table = () => {
                                         cards={gameUserCtx?.hand || []}
                                         disabled={!isCurrentPlayer || ![1, 2, 3, 5].includes(gameCtx?.gamePhase ?? -1) || gameCtx?.gamePhase === 5}
                                         playableCards={canPlayCardMap}
+                                        trumpSuit={gameCtx?.trumpSuit}
                                         onCardClick={(card: Card | null) => {
                                             if (card && gameCtx?.gamePhase === 3) {
                                                 setCardInQueue(card);
