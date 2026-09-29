@@ -4,6 +4,7 @@ using GameServer.Models.Context;
 using GameServer.Models.Enums;
 using GameServer.Models.impl;
 using GameServer.Models.Telemetry;
+using GameServer.Services.Bot;
 using GameServer.Utils;
 using Serilog;
 
@@ -609,6 +610,7 @@ public class GameService
 
         distributor.Hand.Remove(cardToGive);
         target.Hand.Add(cardToGive);
+        Round.GivenCards.Add((distributor, target, cardToGive));
 
         // check if all cards are distributed
         if (_orderedPlayers.All(p => p.Hand.Count == _targetHandSize))
@@ -707,6 +709,7 @@ public class GameService
                 player.Team ?? throw new ArgumentException("Team must be set at this point")));
         }
         Round.CurrentCardsOnTable.Add(card);
+        Round.PlayedCards.Add((player, card));
         Round.CardsPlayedInRound++;
         Log.Debug("[{Room}] Player {Player} played card {Card}, and there are {X} cards on the table", RoomCode, player.Nickname, card.ShortName, Round.CurrentCardsOnTable.Count);
         if (Round.CurrentCardsOnTable.Count == _orderedPlayers.Count)
@@ -1116,6 +1119,59 @@ public class GameService
                 WinningTeams = winners
             }
         });
+    }
+
+    public IPlayer GetPlayerAtSeat(int seat) => _orderedPlayers[seat];
+
+    /// <summary>
+    /// The acting player's view (own hand + public info) in the same shape as observations rebuilt from game-logs.
+    /// </summary>
+    public BotObservation BuildBotObservation(IPlayer player)
+    {
+        var seat = SeatOf(player);
+        if (seat < 0)
+            throw new ArgumentException("Player not in turn order");
+
+        var legalActions = CurrentPhase switch
+        {
+            GamePhase.Auction or GamePhase.IncreaseBet => BuildLegalBidActions(),
+            GamePhase.CardDistribution => BuildLegalGiveActions(player),
+            GamePhase.Playing => BuildLegalPlayActions(player),
+            _ => []
+        };
+
+        return new BotObservation
+        {
+            Phase = CurrentPhase.ToString(),
+            GameMode = settings.GameMode.ToString(),
+            NumSeats = _orderedPlayers.Count,
+            Seat = seat,
+            SeatTeams = _orderedPlayers.Select(p => p.Team?.ToString()).ToList(),
+            Hand = player.Hand.Select(c => c.ShortName).ToList(),
+            CardsOnTable = Round.CurrentCardsOnTable.Select(c => c.ShortName).ToList(),
+            TableSeats = Round.OrginalTurnQueue.Take(Round.CurrentCardsOnTable.Count).Select(SeatOf).ToList(),
+            PlayedCards = Round.PlayedCards
+                .Where(p => !Round.CurrentCardsOnTable.Contains(p.Card))
+                .Select(p => new PlayedCardObservation { Seat = SeatOf(p.Player), Card = p.Card.ShortName })
+                .ToList(),
+            GivenCards = Round.GivenCards
+                .Where(g => g.From == player)
+                .Select(g => new GivenCardObservation { Card = g.Card.ShortName, TargetSeat = SeatOf(g.To) })
+                .ToList(),
+            Trump = Round.TrumpSuit?.ToString(),
+            QueuedTrump = Round.QueuedTrumpSuit?.ToString(),
+            CurrentBet = Round.CurrentBet,
+            BidWinnerSeat = Round.CurrentBidWinner is null ? null : SeatOf(Round.CurrentBidWinner),
+            PassedSeats = Round.Pass.Select(SeatOf).Where(s => s >= 0).ToList(),
+            TeamRoundPoints = Round.TeamPoints.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
+            TeamTotalScores = _teamScores.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Peek()),
+            Melds = Round.SuitToTeam.Select(t => new MeldSnapshot
+            {
+                Suit = t.Item1.ToString(),
+                Team = t.Item2.ToString()
+            }).ToList(),
+            LegalActions = legalActions
+        };
     }
 
     private List<string> BuildLegalBidActions()

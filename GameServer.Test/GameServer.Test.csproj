@@ -22,4 +22,8 @@
     <ProjectReference Include="..\GameServer\GameServer.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\ml\fixtures\bot_parity.json" Link="Fixtures\bot_parity.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -12,6 +12,7 @@ services:
       ASPNETCORE_URLS: http://0.0.0.0:5000
     volumes:
       - ${GAME_LOG_HOST_DIR:-./game-logs}:/data/game-logs
+      - ${AI_MODEL_HOST_DIR:-./ml/models}:/data/ai-models:ro
     restart: unless-stopped
 
   frontend:

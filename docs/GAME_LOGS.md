@@ -33,3 +33,4 @@ Each event includes `gameId`, `roundIdx`, `stepIdx`, settings, and **`oracle`** 
 - Oracle view is for supervised cloning / offline RL; at inference the agent should only see its own hand + public info.
 - Filter `actor.isBot == false` if you want human demonstrations only.
 - Schema version: `schemaVersion: 1` (`GameServer/Models/Telemetry/GameLogEvents.cs`).
+- Training pipeline and serving the resulting bot: `ml/README.md`.

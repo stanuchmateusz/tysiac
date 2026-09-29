@@ -45,6 +45,7 @@ Also:
 - `BACKEND_PORT` / `FRONTEND_PORT`
 - `SKIN_CODES` — optional `skinId:code,skinId:code`; listed custom decks stay hidden in settings until the shared code is entered (validated by backend, codes stored in browser localStorage)
 - `GAME_LOG_ENABLED` / `GAME_LOG_DIR` / `GAME_LOG_HOST_DIR` — optional JSONL trajectory dumps (oracle state + decisions) for future ML training; volume mounted on backend
+- `AI_MODEL_ENABLED` / `AI_MODEL_PATH` / `AI_MODEL_HOST_DIR` / `AI_MODEL_PHASES` — optional neural bot trained from game logs (`ml/README.md`); falls back to the heuristic bot
 
 Frontend `VITE_DISCORD_CLIENT_ID` / `VITE_DISCORD_REDIRECT_URI` are filled from the Discord fields at image build time. If client id is empty, Discord Activity features are disabled in the browser.
 
@@ -100,14 +101,15 @@ AI agents should treat these as authoritative. UI logic should follow `GameConte
 
 ## Tests
 
-Backend tests are limited to card rule validation:
-- `GameServer.Test/CardUtilsTests.cs`
+Backend tests:
+- `GameServer.Test/CardUtilsTests.cs` — card rule validation
+- `GameServer.Test/NeuralBotTests.cs` — Python/C# parity of bot features and forward pass (`ml/fixtures/bot_parity.json`), plus full simulated games with model bots
 
 ## Safe Areas for Extension
 
 - UI: new pages or UI components can be added without touching backend logic.
 - Backend: new hub methods should coordinate with `GameService` and return only minimal DTOs.
-- Bots: improve `AiService` heuristics without changing protocol.
+- Bots: improve `AiService` heuristics without changing protocol, or retrain the neural bot (`ml/`, `GameServer/Services/Bot/`). Keep `ml/tysiac_ml/encoding.py` and `BotEncoding.cs` in sync.
 
 ## Known Risks
 

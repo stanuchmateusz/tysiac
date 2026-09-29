@@ -5,13 +5,14 @@ using GameServer.Models.Context;
 using GameServer.Models.Enums;
 using GameServer.Models.impl;
 using GameServer.Services;
+using GameServer.Services.Bot;
 using Serilog;
 
 namespace GameServer;
 
 using Microsoft.AspNetCore.SignalR;
 
-public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAuthService adminAuthService, DiscordLobbyBridge discordLobbyBridge)
+public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAuthService adminAuthService, DiscordLobbyBridge discordLobbyBridge, NeuralBotPolicy botPolicy)
     : Hub
 {
     private const string LeaveGameMethodName = "LeaveGame";
@@ -612,8 +613,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
                 Log.Debug("[{RoomCode}] Processing turn for bot: {BotNickname} in phase {GamePhase}",
                     gameService.RoomCode, bot.Nickname, gameService.CurrentPhase);
 
-                AiService.ProcessTurn(gameService,
-                    bot);
+                AiService.ProcessTurn(gameService, bot, botPolicy);
 
                 await Task.Delay(BotTurnDelay);
 
