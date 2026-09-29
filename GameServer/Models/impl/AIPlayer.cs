@@ -10,6 +10,7 @@ public class AIPlayer : IPlayer
     public string Nickname { get; set; }
     public string Id { get; set; }
     public bool IsBot { get; set; } = true;
+    public string? Avatar { get; set; }
     public List<ICard> Hand { get; set; } = new();
     public Team? Team { get; set; }
     

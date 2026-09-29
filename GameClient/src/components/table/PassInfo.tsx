@@ -5,11 +5,9 @@ interface PassInfoProps {
 const PassInfo: React.FC<PassInfoProps> = ({ open }) => {
     if (!open) return null;
     return (
-        <div className="absolute left-1/2 top-3/4 -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center animate-fade-in-fast">
-            <div className="bg-red-700/90 rounded-2xl px-10 py-6 shadow-2xl flex items-center justify-center">
-                <span className="text-5xl font-extrabold text-white drop-shadow-lg animate-pulse tracking-widest">
-                    PASS
-                </span>
+        <div className="fixed left-1/2 top-3/4 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none animate-fade-in-fast">
+            <div className="rounded border-2 border-paper/80 bg-wine/90 px-8 py-3 shadow-2xl">
+                <span className="title text-4xl text-paper tracking-[0.2em]">PAS</span>
             </div>
         </div>
     );

@@ -1,156 +1,108 @@
 import type React from "react";
 import type { Player, RoundSummary } from "../../pages/Models";
 import { SUIT_ICONS, SUIT_VALUES } from "../../utils/CardUtils";
+import FloatingWindow from "../FloatingWindow";
 
 type RoundSummaryProps = {
     roundSummary: RoundSummary | null,
     gameMode?: number,
     otherPlayers?: Player[],
+    onClose?: () => void,
 }
 
-const renderMelds = (suits: number[], colorClass: string) => (
-    <span className={`${colorClass} text-xs`}>
-        {suits.length > 0
-            ? suits.map((suit) => `${SUIT_ICONS[suit]} ${SUIT_VALUES[suit]}`).join("  ")
-            : "Brak"}
-    </span>
+const RED_SUITS = [3, 4];
+
+const renderMelds = (suits: number[]) =>
+    suits.length > 0 ? (
+        <span className="flex flex-wrap justify-end gap-x-2">
+            {suits.map((suit, idx) => (
+                <span key={idx} className="tabular-nums">
+                    <span className={RED_SUITS.includes(suit) ? "text-wine" : "text-ink"}>{SUIT_ICONS[suit]}</span> {SUIT_VALUES[suit]}
+                </span>
+            ))}
+        </span>
+    ) : (
+        <span className="text-ink-muted">brak</span>
+    );
+
+const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
+    <div className="flex justify-between gap-3 py-1.5 border-b border-paper-edge/60 last:border-b-0">
+        <span className="text-ink-soft">{label}</span>
+        <span className="font-semibold text-ink text-right tabular-nums">{children}</span>
+    </div>
 );
 
-const RoundSummaryModal: React.FC<RoundSummaryProps> = ({ roundSummary, gameMode, otherPlayers }) => {
+const signed = (value: number) => (value > 0 ? `+${value}` : `${value}`);
+
+const FinalRow = ({ label, value, accent }: { label: string; value: number; accent: string }) => (
+    <div className={`flex justify-between items-baseline px-3 py-2 rounded border-l-4 ${accent} bg-paper-2 mt-2`}>
+        <span className="font-semibold text-ink">{label}</span>
+        <span className={`title text-xl tabular-nums ${value < 0 ? "text-wine" : "text-felt-600"}`}>{signed(value)}</span>
+    </div>
+);
+
+const RoundSummaryModal: React.FC<RoundSummaryProps> = ({ roundSummary, gameMode, otherPlayers, onClose }) => {
     if (!roundSummary) return null;
 
     const isSiadanyMode = gameMode === 0;
+    const accents = ["border-navy", "border-wine", "border-ochre"];
 
     const renderPlayerSection = (
         title: string,
         scoreFromCards: number,
         meldSuits: number[],
         finalScore: number,
-        accent: "emerald" | "orange" | "violet",
-    ) => {
-        const colors = {
-            emerald: {
-                cards: "text-emerald-300",
-                melds: "text-emerald-300",
-                finalLabel: "text-emerald-200",
-                finalBg: "from-emerald-500/20 to-emerald-500/10 border-emerald-400/30",
-                finalValue: finalScore > 0 ? "text-emerald-300" : "text-red-300",
-            },
-            orange: {
-                cards: "text-orange-300",
-                melds: "text-orange-300",
-                finalLabel: "text-orange-200",
-                finalBg: "from-orange-500/20 to-orange-500/10 border-orange-400/30",
-                finalValue: finalScore > 0 ? "text-orange-300" : "text-slate-300",
-            },
-            violet: {
-                cards: "text-violet-300",
-                melds: "text-violet-300",
-                finalLabel: "text-violet-200",
-                finalBg: "from-violet-500/20 to-violet-500/10 border-violet-400/30",
-                finalValue: finalScore > 0 ? "text-violet-300" : "text-slate-300",
-            },
-        }[accent];
-
-        return (
-            <div className="space-y-2 border-t border-slate-700/50 pt-3 mt-3 first:border-t-0 first:pt-0 first:mt-0">
-                <p className="font-semibold text-slate-200 text-sm">{title}</p>
-                <div className="flex justify-between bg-slate-800/40 rounded-lg px-3 py-2 border border-slate-700/50">
-                    <span className="font-semibold text-slate-300">Wynik z kart:</span>
-                    <span className={colors.cards}>{scoreFromCards}</span>
-                </div>
-                <div className="bg-slate-800/40 rounded-lg px-3 py-2 border border-slate-700/50">
-                    <span className="font-semibold text-slate-300">Meldunki:</span>{" "}
-                    {renderMelds(meldSuits, colors.melds)}
-                </div>
-                <div className={`flex justify-between bg-gradient-to-r ${colors.finalBg} rounded-lg px-3 py-2 border mt-1`}>
-                    <span className={`font-semibold ${colors.finalLabel}`}>Zmiana punktów:</span>
-                    <span className={`font-bold ${colors.finalValue}`}>{finalScore}</span>
-                </div>
-            </div>
-        );
-    };
+        accent: string,
+    ) => (
+        <div key={title} className="mt-3 first:mt-0">
+            <div className="eyebrow mb-0.5">{title}</div>
+            <Row label="Punkty z kart">{scoreFromCards}</Row>
+            <Row label="Meldunki">{renderMelds(meldSuits)}</Row>
+            <FinalRow label="Zmiana punktów" value={finalScore} accent={accent} />
+        </div>
+    );
 
     return (
-        <div className="absolute top-24 left-4 z-40 animate-fade-in">
-            <div className="backdrop-blur-md bg-gradient-to-br from-slate-900/90 via-slate-800/90 to-slate-900/90 rounded-2xl p-6 shadow-2xl border border-slate-600/50 min-w-[320px] max-w-sm max-h-[80vh] overflow-y-auto">
-                <h2 className="text-xl font-bold mb-4 text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 to-cyan-300 drop-shadow text-center">
-                    Podsumowanie rundy
-                </h2>
+        <FloatingWindow title="Podsumowanie rundy" onClose={onClose} anchor="top-left" storageKey="round-summary" width={340}>
+            <div className="text-sm">
+                <Row label="Zakład rundy">{roundSummary.roundBet}</Row>
+                <Row label="Czy my graliśmy?">
+                    <span className={roundSummary.didWeWonBet ? "text-felt-600" : "text-wine"}>
+                        {roundSummary.didWeWonBet ? "Tak" : "Nie"}
+                    </span>
+                </Row>
 
-                <div className="space-y-3 text-sm">
-                    <div className="flex justify-between bg-slate-800/40 rounded-lg px-3 py-2 border border-slate-700/50">
-                        <span className="font-semibold text-slate-300">Zakład rundy:</span>
-                        <span className="text-slate-200">{roundSummary.roundBet}</span>
+                {isSiadanyMode ? (
+                    <div className="mt-3">
+                        <Row label="Nasze punkty z kart">{roundSummary.myTeamScoreFromCards}</Row>
+                        <Row label="Punkty przeciwnika z kart">{roundSummary.opponentScoreFromCards}</Row>
+                        <Row label="Nasze meldunki">{renderMelds(roundSummary.myTeamMeldSuits)}</Row>
+                        <Row label="Meldunki przeciwnika">{renderMelds(roundSummary.opponentMeldSuits)}</Row>
+                        <FinalRow label="Nasz wynik" value={roundSummary.myTeamFinalScore} accent="border-navy" />
+                        <FinalRow label="Wynik przeciwnika" value={roundSummary.opponentFinalScore} accent="border-wine" />
                     </div>
-
-                    <div className="flex justify-between bg-slate-800/40 rounded-lg px-3 py-2 border border-slate-700/50">
-                        <span className="font-semibold text-slate-300">Czy my graliśmy?</span>
-                        <span className={roundSummary.didWeWonBet ? "text-emerald-300 font-semibold" : "text-red-300"}>
-                            {roundSummary.didWeWonBet ? "Tak" : "Nie"}
-                        </span>
+                ) : (
+                    <div className="mt-3">
+                        {renderPlayerSection(
+                            "Twój wynik",
+                            roundSummary.myTeamScoreFromCards,
+                            roundSummary.myTeamMeldSuits,
+                            roundSummary.myTeamFinalScore,
+                            accents[0],
+                        )}
+                        {(otherPlayers || []).map((player, idx) =>
+                            renderPlayerSection(
+                                player.nickname,
+                                roundSummary.otherPlayersScoreFromCards?.[idx] ?? 0,
+                                roundSummary.otherPlayersMeldSuits?.[idx] ?? [],
+                                roundSummary.otherPlayersFinalScores?.[idx] ?? 0,
+                                accents[(idx + 1) % accents.length],
+                            )
+                        )}
                     </div>
-
-                    {isSiadanyMode ? (
-                        <>
-                            <div className="flex justify-between bg-slate-800/40 rounded-lg px-3 py-2 border border-slate-700/50">
-                                <span className="font-semibold text-slate-300">Nasz wynik z kart:</span>
-                                <span className="text-emerald-300">{roundSummary.myTeamScoreFromCards}</span>
-                            </div>
-
-                            <div className="flex justify-between bg-slate-800/40 rounded-lg px-3 py-2 border border-slate-700/50">
-                                <span className="font-semibold text-slate-300">Karty przeciwnika:</span>
-                                <span className="text-orange-300">{roundSummary.opponentScoreFromCards}</span>
-                            </div>
-
-                            <div className="bg-slate-800/40 rounded-lg px-3 py-2 border border-slate-700/50">
-                                <span className="font-semibold text-slate-300">Nasze meldunki:</span>{" "}
-                                {renderMelds(roundSummary.myTeamMeldSuits, "text-emerald-300")}
-                            </div>
-
-                            <div className="bg-slate-800/40 rounded-lg px-3 py-2 border border-slate-700/50">
-                                <span className="font-semibold text-slate-300">Meldunki przeciwnika:</span>{" "}
-                                {renderMelds(roundSummary.opponentMeldSuits, "text-orange-300")}
-                            </div>
-
-                            <div className="flex justify-between bg-gradient-to-r from-emerald-500/20 to-emerald-500/10 rounded-lg px-3 py-2 border border-emerald-400/30 mt-2">
-                                <span className="font-semibold text-emerald-200">Finalny wynik:</span>
-                                <span className={`font-bold ${roundSummary.myTeamFinalScore > 0 ? "text-emerald-300" : "text-red-300"}`}>
-                                    {roundSummary.myTeamFinalScore}
-                                </span>
-                            </div>
-
-                            <div className="flex justify-between bg-gradient-to-r from-orange-500/20 to-orange-500/10 rounded-lg px-3 py-2 border border-orange-400/30">
-                                <span className="font-semibold text-orange-200">Wynik przeciwnika:</span>
-                                <span className={`font-bold ${roundSummary.opponentFinalScore > 0 ? "text-orange-300" : "text-slate-300"}`}>
-                                    {roundSummary.opponentFinalScore}
-                                </span>
-                            </div>
-                        </>
-                    ) : (
-                        <>
-                            {renderPlayerSection(
-                                "Twój wynik",
-                                roundSummary.myTeamScoreFromCards,
-                                roundSummary.myTeamMeldSuits,
-                                roundSummary.myTeamFinalScore,
-                                "emerald",
-                            )}
-                            {(otherPlayers || []).map((player, idx) => {
-                                const accents: Array<"orange" | "violet"> = ["orange", "violet"];
-                                return renderPlayerSection(
-                                    player.nickname,
-                                    roundSummary.otherPlayersScoreFromCards?.[idx] ?? 0,
-                                    roundSummary.otherPlayersMeldSuits?.[idx] ?? [],
-                                    roundSummary.otherPlayersFinalScores?.[idx] ?? 0,
-                                    accents[idx % accents.length],
-                                );
-                            })}
-                        </>
-                    )}
-                </div>
+                )}
             </div>
-        </div>
+        </FloatingWindow>
     );
 };
 

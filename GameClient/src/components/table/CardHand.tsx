@@ -1,6 +1,8 @@
 import { useDraggable } from "@dnd-kit/core";
 import type { Card } from "../../pages/Models";
 import CardComponent from "../CardComponent";
+import { cardSortCookieName, getCookie } from "../../utils/Cookies";
+import { parseCardSort, sortHand } from "../../utils/CardUtils";
 
 const CARD_SIZE: Record<string, string> = {
   xs: "w-16 h-24",
@@ -18,13 +20,17 @@ export default function CardHand({
   cardInQueue,
   disabled = false,
   playableCards,
+  trumpSuit,
 }: {
   cards: Card[];
   onCardClick: (card: Card | null) => void;
   cardInQueue?: Card | null;
   disabled?: boolean;
   playableCards?: Map<string, boolean>;
+  trumpSuit?: number | null;
 }) {
+  const cardSort = parseCardSort(getCookie(cardSortCookieName));
+  const sortedCards = sortHand(cards, cardSort, trumpSuit);
   const DraggableCard = (props: any) => {
     const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
       id: props.id,
@@ -55,15 +61,14 @@ export default function CardHand({
         className="
           flex justify-center items-end
           px-2 sm:px-0
-          scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-transparent
         "
       >
-        {cards.map((card, idx) => {
+        {sortedCards.map((card, idx) => {
           const shortName = card.shortName;
           const isPlayable = playableCards?.get(shortName);
 
-          const middle = (cards.length - 1) / 2;
-          const angleStep = 15 / (cards.length || 1);
+          const middle = (sortedCards.length - 1) / 2;
+          const angleStep = 15 / (sortedCards.length || 1);
           const rotation = (idx - middle) * angleStep;
           const yOffset = Math.pow(idx - middle, 2) * 2;
 
@@ -80,7 +85,7 @@ export default function CardHand({
                   transition-all duration-200 transform origin-bottom
                   hover:-translate-y-4 hover:scale-110 active:scale-110
                   ${disabled || !isPlayable ? "opacity-50 cursor-not-allowed" : "cursor-grab"}
-                  ${cardInQueue?.shortName === shortName ? "-translate-y-4 border-4  bg-yellow-400 rounded-xl border-yellow-400 " : ""}
+                  ${cardInQueue?.shortName === shortName ? "-translate-y-4 rounded-md ring-4 ring-brass shadow-[0_0_18px_rgba(201,164,92,0.6)]" : ""}
                 `}
                 onDoubleClick={() => {
                   if (cardInQueue?.shortName === shortName)

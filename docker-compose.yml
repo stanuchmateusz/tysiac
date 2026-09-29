@@ -3,21 +3,32 @@ services:
     build:
       context: ./GameServer
       dockerfile: Dockerfile
+    ports:
+      - "${BACKEND_PORT:-5224}:5000"
+    env_file:
+      - .env
     environment:
-      - ASPNETCORE_ENVIRONMENT=Production
-      - ASPNETCORE_URLS=http://0.0.0.0:5000
-      - DISCORD_CLIENT_ID=your_client_id
-      - DISCORD_CLIENT_SECRET=your_client_secret
-      - DISCORD_REDIRECT_URI=https://discord.com/oauth2/authorized
-      - ADMIN_TOKEN=changeme
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://0.0.0.0:5000
+    volumes:
+      - ${GAME_LOG_HOST_DIR:-./game-logs}:/data/game-logs
+      - ${AI_MODEL_HOST_DIR:-./ml/models}:/data/ai-models:ro
     restart: unless-stopped
 
   frontend:
     build:
       context: ./GameClient
       dockerfile: Dockerfile
+      args:
+        VITE_BASE_PATH: ${VITE_BASE_PATH:-/}
+        VITE_BACKEND_URL: ${VITE_BACKEND_URL:-/api}
+        VITE_ASSETS_PATH: ${VITE_ASSETS_PATH:-/assets/}
+        VITE_DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+        VITE_DISCORD_REDIRECT_URI: ${DISCORD_REDIRECT_URI:-}
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
     volumes:
-      - ./GameClient/customs:/usr/share/nginx/html/assets/custom
+      - ./GameClient/customs:/usr/share/nginx/html/assets/custom:ro
     depends_on:
       - backend
     restart: unless-stopped

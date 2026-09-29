@@ -29,7 +29,7 @@ public class DiscordAuthController : ControllerBase
         var clientSecret = _configuration["DISCORD_CLIENT_SECRET"];
         if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
         {
-            return StatusCode(StatusCodes.Status500InternalServerError, new { error = "discord_client_not_configured" });
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "discord_not_configured" });
         }
 
         var redirectUri = _configuration["DISCORD_REDIRECT_URI"] ?? request.RedirectUri;

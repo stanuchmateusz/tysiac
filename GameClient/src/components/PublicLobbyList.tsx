@@ -5,7 +5,7 @@ import { ParseHubExcepion, MapErrorMessage } from "../utils/ErrorParser";
 import { useNotification } from "../utils/NotificationContext";
 import { setCookie, userNicknameCookieName } from "../utils/Cookies";
 import MusicService from "../services/MusicService";
-import { FaGlobe, FaSync } from "react-icons/fa";
+import { FaSync } from "react-icons/fa";
 
 type PublicLobbyListProps = {
     nickname: string;
@@ -81,79 +81,64 @@ const PublicLobbyList = ({ nickname, isReady }: PublicLobbyListProps) => {
 
     return (
         <div className="w-full">
-            <div className="flex items-center justify-between mb-3">
-                <h2 className="text-lg font-bold text-blue-300 flex items-center gap-2">
-                    <FaGlobe /> Publiczne pokoje
-                </h2>
-                <button
-                    onClick={() => { MusicService.playClick(); fetchLobbies(); }}
-                    disabled={loading}
-                    className="p-2 text-gray-400 hover:text-blue-300 transition-colors cursor-pointer disabled:opacity-50"
-                    title="Odśwież"
-                >
-                    <FaSync className={loading ? "animate-spin" : ""} />
-                </button>
-            </div>
-
-            <div className="flex gap-2 mb-3">
-                <button
-                    onClick={() => setGameModeFilter(null)}
-                    className={`px-3 py-1 rounded text-xs font-semibold cursor-pointer transition-colors ${gameModeFilter === null ? "bg-blue-600 text-white" : "bg-gray-700 text-gray-300 hover:bg-gray-600"}`}
-                >
-                    Wszystkie
-                </button>
-                <button
-                    onClick={() => setGameModeFilter(0)}
-                    className={`px-3 py-1 rounded text-xs font-semibold cursor-pointer transition-colors ${gameModeFilter === 0 ? "bg-blue-600 text-white" : "bg-gray-700 text-gray-300 hover:bg-gray-600"}`}
-                >
-                    Siadany
-                </button>
-                <button
-                    onClick={() => setGameModeFilter(1)}
-                    className={`px-3 py-1 rounded text-xs font-semibold cursor-pointer transition-colors ${gameModeFilter === 1 ? "bg-blue-600 text-white" : "bg-gray-700 text-gray-300 hover:bg-gray-600"}`}
-                >
-                    Klasyczny
-                </button>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                <h2 className="title text-xl text-ink">Publiczne pokoje</h2>
+                <div className="flex items-center gap-2">
+                    <div className="seg" role="group" aria-label="Filtr trybu gry">
+                        <button className="seg-item" aria-pressed={gameModeFilter === null} onClick={() => setGameModeFilter(null)}>
+                            Wszystkie
+                        </button>
+                        <button className="seg-item" aria-pressed={gameModeFilter === 0} onClick={() => setGameModeFilter(0)}>
+                            Siadany
+                        </button>
+                        <button className="seg-item" aria-pressed={gameModeFilter === 1} onClick={() => setGameModeFilter(1)}>
+                            Klasyczny
+                        </button>
+                    </div>
+                    <button
+                        onClick={() => { MusicService.playClick(); fetchLobbies(); }}
+                        disabled={loading}
+                        className="btn btn-secondary btn-icon"
+                        title="Odśwież"
+                        aria-label="Odśwież"
+                    >
+                        <FaSync className={loading ? "animate-spin" : ""} size={12} />
+                    </button>
+                </div>
             </div>
 
             {error && (
-                <p className="text-red-400 text-sm text-center mb-2">{error}</p>
+                <p className="text-wine text-sm text-center mb-2">{error}</p>
             )}
 
             {loading && lobbies.length === 0 ? (
-                <p className="text-gray-400 text-sm text-center py-4">Ładowanie...</p>
+                <p className="text-ink-muted text-sm text-center py-5">Ładowanie…</p>
             ) : filteredLobbies.length === 0 ? (
-                <p className="text-gray-400 text-sm text-center py-4">Brak publicznych pokoi</p>
+                <p className="text-ink-muted text-sm text-center py-5 italic">Nikt jeszcze nie rozłożył kart. Załóż własny pokój.</p>
             ) : (
-                <div className="flex flex-col gap-2 max-h-64 overflow-y-auto">
+                <ul className="panel-section divide-y divide-paper-edge/60 max-h-64 overflow-y-auto">
                     {filteredLobbies.map((lobby) => (
-                        <div
-                            key={lobby.code}
-                            className="flex items-center justify-between bg-neutral-800 border border-gray-700 rounded-lg px-4 py-3"
-                        >
+                        <li key={lobby.code} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                             <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-white truncate">
+                                <div className="font-semibold text-ink truncate">
                                     {lobby.hostNickname}
                                 </div>
-                                <div className="text-xs text-gray-400 mt-1 flex flex-wrap gap-x-2">
-                                    <span>{lobby.gameMode === 0 ? "Siadany" : "Klasyczny"}</span>
-                                    <span>{lobby.playerCount}/{lobby.maxPlayers} graczy</span>
+                                <div className="mt-1 flex flex-wrap gap-1.5">
+                                    <span className="chip">{lobby.gameMode === 0 ? "Siadany" : "Klasyczny"}</span>
+                                    <span className="chip tabular-nums">{lobby.playerCount}/{lobby.maxPlayers} graczy</span>
                                     {lobby.gameMode === 0 && (
-                                        <span>Drużyny: {lobby.team1Count}/{lobby.team2Count}</span>
+                                        <span className="chip tabular-nums">Drużyny {lobby.team1Count}/{lobby.team2Count}</span>
                                     )}
-                                    {lobby.allowRaise && <span>Podbijanie</span>}
-                                    {lobby.unlimitedWin && <span>Ile ugrasz</span>}
+                                    {lobby.allowRaise && <span className="chip">Podbijanie</span>}
+                                    {lobby.unlimitedWin && <span className="chip">Ile ugrasz</span>}
                                 </div>
                             </div>
-                            <button
-                                onClick={() => handleJoin(lobby.code)}
-                                className="ml-3 px-4 py-2 bg-gradient-to-r from-green-500 to-green-700 hover:from-green-600 hover:to-green-800 text-white rounded-lg font-semibold text-sm cursor-pointer transition-all shrink-0"
-                            >
+                            <button onClick={() => handleJoin(lobby.code)} className="btn btn-primary btn-sm shrink-0">
                                 Dołącz
                             </button>
-                        </div>
+                        </li>
                     ))}
-                </div>
+                </ul>
             )}
         </div>
     );

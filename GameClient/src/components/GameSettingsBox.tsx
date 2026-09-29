@@ -34,18 +34,19 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({
     };
 
     return (
-        <div className="w-full bg-gradient-to-br from-gray-700 via-gray-800 to-gray-900 rounded-xl p-6 flex flex-col shadow-2xl">
-            <h2 className="text-2xl font-bold mb-5 text-center text-blue-300 tracking-wide drop-shadow">Ustawienia gry</h2>
+        <section className="panel p-4 sm:p-5 w-full flex flex-col">
+            <div className="flex items-baseline justify-between mb-3">
+                <h2 className="title text-xl text-ink">Zasady stołu</h2>
+                {!isHost && <span className="text-xs text-ink-muted italic">ustala gospodarz</span>}
+            </div>
             <div className="flex flex-col gap-4">
                 {/* Game Mode Option */}
-                <div className="bg-gray-800 rounded-lg p-4 shadow">
-                    <div className="mb-3">
-                        <div className="font-semibold text-blue-200">Tryb gry</div>
-                        <div className="text-xs text-gray-400">Siadany (4 graczy, 2 drużyny) lub Standard (2-3 graczy, solo)</div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                    <div className="eyebrow mb-1.5">Tryb gry</div>
+                    <div className="grid grid-cols-2 gap-2">
                         <label
-                            className={`glass-radio-option ${gameMode === 0 ? "glass-radio-option-active" : ""} ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                            data-active={gameMode === 0}
+                            className={`option-card ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
                         >
                             <input
                                 type="radio"
@@ -65,11 +66,15 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({
                                 disabled={!isHost}
                                 className="sr-only"
                             />
-                            <span className="glass-radio-dot" />
-                            <span className="font-semibold text-slate-100">Siadany</span>
+                            <span className="option-dot" />
+                            <span className="leading-tight">
+                                <span className="block font-semibold text-ink">Siadany</span>
+                                <span className="block text-xs text-ink-muted">4 graczy, drużyny</span>
+                            </span>
                         </label>
                         <label
-                            className={`glass-radio-option ${gameMode === 1 ? "glass-radio-option-active" : ""} ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                            data-active={gameMode === 1}
+                            className={`option-card ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
                         >
                             <input
                                 type="radio"
@@ -89,21 +94,26 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({
                                 disabled={!isHost}
                                 className="sr-only"
                             />
-                            <span className="glass-radio-dot" />
-                            <span className="font-semibold text-slate-100">Standard</span>
+                            <span className="option-dot" />
+                            <span className="leading-tight">
+                                <span className="block font-semibold text-ink">Klasyczny</span>
+                                <span className="block text-xs text-ink-muted">2–3 graczy, solo</span>
+                            </span>
                         </label>
                     </div>
                 </div>
+
+                <div className="eyebrow -mb-2">Opcje</div>
                 {/* Unlimited Win Option */}
-                <div className="flex items-center gap-4 bg-gray-800 rounded-lg p-4 shadow">
-                    <FaInfinity className="text-blue-400 text-2xl" />
+                <label className={`flex items-start gap-3 ${!isHost ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                    <FaInfinity className="text-ink-muted mt-1 shrink-0" />
                     <div className="flex-1">
-                        <div className="font-semibold text-blue-200">Granie "ile ugrasz"</div>
-                        <div className="text-xs text-gray-400">Licytacja nie limituje punktów pod wgranej</div>
+                        <div className="font-semibold text-ink">Granie „ile ugrasz”</div>
+                        <div className="text-xs text-ink-muted">Licytacja nie limituje punktów po wygranej</div>
                     </div>
                     <input
                         type="checkbox"
-                        className="accent-blue-500 scale-125"
+                        className="check mt-1"
                         checked={unlimitedWin}
                         onChange={(e) => {
                             const nextUnlimitedWin = e.target.checked;
@@ -120,17 +130,17 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({
                         }}
                         disabled={!isHost}
                     />
-                </div>
+                </label>
                 {/* Allow Raise Option */}
-                <div className="flex items-center gap-4 bg-gray-800 rounded-lg p-4 shadow">
-                    <FaArrowUp className="text-green-400 text-2xl" />
+                <label className={`flex items-start gap-3 ${!isHost ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                    <FaArrowUp className="text-ink-muted mt-1 shrink-0" />
                     <div className="flex-1">
-                        <div className="font-semibold text-green-200">Podbijanie zakładu</div>
-                        <div className="text-xs text-gray-400">Możliwość podbijania zakładu przez graczy</div>
+                        <div className="font-semibold text-ink">Podbijanie zakładu</div>
+                        <div className="text-xs text-ink-muted">Zwycięzca licytacji może jeszcze podbić zakład</div>
                     </div>
                     <input
                         type="checkbox"
-                        className="accent-green-500 scale-125"
+                        className="check mt-1"
                         checked={allowRaise}
                         onChange={(e) => {
                             const nextAllowRaise = e.target.checked;
@@ -147,17 +157,17 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({
                         }}
                         disabled={!isHost}
                     />
-                </div>
+                </label>
                 {/* Public lobby toggle */}
-                <div className="flex items-center gap-4 bg-gray-800 rounded-lg p-4 shadow">
-                    <FaGlobe className="text-cyan-400 text-2xl" />
+                <label className={`flex items-start gap-3 ${!isHost ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                    <FaGlobe className="text-ink-muted mt-1 shrink-0" />
                     <div className="flex-1">
-                        <div className="font-semibold text-cyan-200">Publiczny pokój</div>
-                        <div className="text-xs text-gray-400">Pokój widoczny na liście publicznych lobby</div>
+                        <div className="font-semibold text-ink">Publiczny pokój</div>
+                        <div className="text-xs text-ink-muted">Widoczny na liście publicznych pokoi</div>
                     </div>
                     <input
                         type="checkbox"
-                        className="accent-cyan-500 scale-125"
+                        className="check mt-1"
                         checked={isPublic}
                         onChange={(e) => {
                             onPublicChange?.(e.target.checked);
@@ -165,9 +175,9 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({
                         }}
                         disabled={!isHost}
                     />
-                </div>
+                </label>
             </div>
-        </div>
+        </section>
     );
 };
 

@@ -12,31 +12,38 @@ import Admin from './pages/Admin';
 import AdminSpectate from './pages/AdminSpectate';
 import { NotificationProvider } from './utils/NotificationContext';
 import Notifications from './components/modals/Notifications';
+import { useDiscordLayout } from './hooks/useDiscordLayout';
+
+function AppShell() {
+  const { isEmbedded } = useDiscordLayout();
+
+  return (
+    <div className={`felt-bg flex flex-col items-center justify-center ${isEmbedded ? "min-h-0 h-full overflow-auto" : "min-h-screen"}`}>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/join/:joinCode?" element={<Home />} />
+          <Route path="/lobby/:gameCode" element={<Lobby />} />
+          <Route path="/game/:gameCode" element={<Table />} />
+          <Route path="/sys/panel" element={<Admin />} />
+          <Route path="/sys/panel/spectate/:gameCode" element={<AdminSpectate />} />
+          <Route path='/rules' element={<Rules />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/403" element={<Forbidden />} />
+          <Route path="/404" element={<NotFound />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </BrowserRouter>
+    </div>
+  );
+}
 
 function App() {
   return (
     <NotificationProvider>
       <Notifications />
-      <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-neutral-900 via-gray-900 to-blue-950">
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/join/:joinCode?" element={<Home />} />
-            <Route path="/lobby/:gameCode" element={<Lobby />} />
-            <Route path="/game/:gameCode" element={<Table />} />
-            <Route path="/sys/panel" element={<Admin />} />
-            <Route path="/sys/panel/spectate/:gameCode" element={<AdminSpectate />} />
-            <Route path='/rules' element={<Rules />} />
-            <Route path="/terms" element={<Terms />} />
-            <Route path="/privacy" element={<Privacy />} />
-            {/* Error pages */}
-            <Route path="/403" element={<Forbidden />} />
-            <Route path="/404" element={<NotFound />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-
-        </BrowserRouter>
-      </div>
+      <AppShell />
     </NotificationProvider>
   )
 }

@@ -20,5 +20,7 @@ public class Round
     public int CardsPlayedInRound { get; set; }
     public List<ICard> Musik = [];
     public HashSet<IPlayer> Pass = [];
+    public List<(IPlayer Player, ICard Card)> PlayedCards { get; } = [];
+    public List<(IPlayer From, IPlayer To, ICard Card)> GivenCards { get; } = [];
 
 }

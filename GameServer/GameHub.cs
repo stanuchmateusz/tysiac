@@ -5,20 +5,20 @@ using GameServer.Models.Context;
 using GameServer.Models.Enums;
 using GameServer.Models.impl;
 using GameServer.Services;
+using GameServer.Services.Bot;
 using Serilog;
 
 namespace GameServer;
 
 using Microsoft.AspNetCore.SignalR;
 
-public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAuthService adminAuthService)
+public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAuthService adminAuthService, DiscordLobbyBridge discordLobbyBridge, NeuralBotPolicy botPolicy)
     : Hub
 {
     private const string LeaveGameMethodName = "LeaveGame";
     private const string GameCreatedMethodName = "GameCreated";
     private const string UpdateMethodName = "UpdateContext";
     private const string RoundSummaryMethodName = "RoundSummary";
-    private const string MessageReceiveMethodName = "MessageRecieve";
     private const string AdminSpectatorUpdateMethodName = "AdminSpectatorUpdate";
 
     private const string KickedMethodName = "Kicked";
@@ -121,12 +121,12 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         await Clients.Caller.SendAsync(LobbyUpdateMethodName, roomCtx);
     }
 
-    public async Task JoinRoom(string roomCode, string nickname)
+    public async Task JoinRoom(string roomCode, string nickname, string? avatar)
     {
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
-        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext());
+        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext(), SanitizeAvatar(avatar));
         lobbyManager.JoinRoom(roomCode, player);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
@@ -158,17 +158,66 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyManager.GetRoom(roomCode).GetContext());
     }
 
-    public async Task CreateRoom(string nickname, bool isPublic = true)
+    public async Task CreateRoom(string nickname, bool isPublic, string? avatar)
     {
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
-        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext());
+        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext(), SanitizeAvatar(avatar));
         var roomCode = lobbyManager.CreateRoom(player, isPublic);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
         await Clients.Caller.SendAsync(LobbyCreatedMethodName, roomCode);
         Log.Information("Created room {RoomCode} (public: {IsPublic})", roomCode, isPublic);
+    }
+
+    public async Task JoinDiscordChannelLobby(string channelId, string nickname, string? avatar)
+    {
+        if (!ValidateNickname(nickname))
+            throw new HubException("Invalid nickname");
+
+        var discordUserId = GetUserIdFromContext();
+        if (string.IsNullOrWhiteSpace(discordUserId))
+            throw new HubException("Discord user id required");
+
+        if (!discordLobbyBridge.CanJoin(channelId, discordUserId))
+            throw new HubException("Not authorized to join this Discord lobby");
+
+        var session = discordLobbyBridge.GetChannelLobby(channelId);
+        if (session == null)
+            throw new HubException("No Discord lobby for this channel");
+
+        var roomCode = session.RoomCode;
+        var isHost = session.HostDiscordUserId == discordUserId;
+        var player = new HumanPlayer(Context.ConnectionId, nickname, discordUserId, SanitizeAvatar(avatar));
+
+        LobbyService? existingLobby = null;
+        try
+        {
+            existingLobby = lobbyManager.GetRoom(roomCode);
+        }
+        catch (HubException)
+        {
+            // lobby not created yet in game server
+        }
+
+        if (existingLobby == null)
+        {
+            if (!isHost)
+                throw new HubException("Host must join first to create the lobby");
+
+            lobbyManager.CreateRoom(player, isPublic: false, preferredRoomCode: roomCode);
+            await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
+            await Clients.Caller.SendAsync(LobbyCreatedMethodName, roomCode);
+            Log.Information("Discord channel {ChannelId} created room {RoomCode}", channelId, roomCode);
+            return;
+        }
+
+        lobbyManager.JoinRoom(roomCode, player);
+        await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
+        await Clients.Caller.SendAsync(LobbyJoinedMethodName, roomCode);
+        await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyManager.GetRoom(roomCode).GetContext());
+        Log.Information("Discord user {DiscordUserId} joined room {RoomCode} via channel {ChannelId}", discordUserId, roomCode, channelId);
     }
 
     public Task<IReadOnlyList<PublicLobbySummary>> GetPublicLobbies()
@@ -286,35 +335,13 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
 
         //cleanup lobby
         lobbyManager.RemoveRoom(roomCode);
+        discordLobbyBridge.CloseByRoomCode(roomCode);
 
         await StartGame(roomCode);
         await Clients.Groups(roomCode).SendAsync(GameCreatedMethodName);
     }
 
     #endregion
-
-    public async Task SendMessage(string roomCode, string message)
-    {
-        var game = gameManager.GetRoom(roomCode);
-        IPlayer? player = null;
-        if (game == null) //game doesn't exist - send in lobby
-        {
-            player = lobbyManager.GetPlayerFromRoom(roomCode, Context.ConnectionId);
-        }
-        else
-        {
-            player = game.GetPlayerFromRoom(Context.ConnectionId);
-            if (player == null)
-                throw new HubException(PlayerNotFoundExceptionMessage + roomCode);
-        }
-
-        if (message.Length > 512)
-        {
-            throw new HubException("Message too long, max length is 512 characters");
-        }
-
-        await Clients.Groups(roomCode).SendAsync(MessageReceiveMethodName, new { nickname = player.Nickname, message });
-    }
 
     #region Admin
 
@@ -535,6 +562,14 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         return Regex.IsMatch(nickname, @"^[a-zA-Z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻ _]+$");
     }
 
+    private static string? SanitizeAvatar(string? avatar)
+    {
+        if (string.IsNullOrWhiteSpace(avatar))
+            return null;
+
+        return Regex.IsMatch(avatar, "^[a-z0-9-]{1,32}$") ? avatar : null;
+    }
+
     private async Task NotifyUpdatedGameState(string roomCode)
     {
         var roomService = gameManager.GetRoom(roomCode);
@@ -578,8 +613,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
                 Log.Debug("[{RoomCode}] Processing turn for bot: {BotNickname} in phase {GamePhase}",
                     gameService.RoomCode, bot.Nickname, gameService.CurrentPhase);
 
-                AiService.ProcessTurn(gameService,
-                    bot);
+                AiService.ProcessTurn(gameService, bot, botPolicy);
 
                 await Task.Delay(BotTurnDelay);
 

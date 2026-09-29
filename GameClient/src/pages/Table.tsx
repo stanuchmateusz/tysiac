@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from "react-router-dom";
 import GameService from "../services/GameService";
 import { useState, useRef, useEffect } from "react";
-import type { Card, ChatMessage, Player, RoundSummary, UpdateContext } from "./Models";
+import type { Card, Player, RoundSummary, UpdateContext } from "./Models";
 import BetModal from "../components/modals/BetModal";
 import IncreaseBetModal from "../components/modals/IncreaseBetModal";
 import PlayerPosition from "../components/table/PlayerPosition";
@@ -14,7 +14,6 @@ import TrumpModal from "../components/modals/TrumpModal";
 import EndGameModal from "../components/modals/EndGameModal";
 import ScoreModal from "../components/modals/ScoreModal";
 import PassInfo from "../components/table/PassInfo";
-import ChatBox from "../components/modals/ChatBox";
 import DisconnectedModal from "../components/modals/DisconnectedModal";
 import OptionsButton from "../components/OptionButton";
 import { useNotification } from "../utils/NotificationContext";
@@ -25,6 +24,7 @@ import { DnDTypes } from "../utils/DndTypes";
 import TableCardsDropZone from "../components/table/TableCardsDropZone";
 import TableHeader from "../components/table/TableHeader";
 import RoundSummaryModal from "../components/modals/RoundSummaryModal";
+import { useDiscordLayout } from "../hooks/useDiscordLayout";
 
 
 const GAME_STAGES: Record<number, string> = {
@@ -41,14 +41,11 @@ const GAME_STAGES: Record<number, string> = {
 const Table = () => {
     const navigate = useNavigate();
     const { notify } = useNotification();
-    const [message, setMessage] = useState("");
-    const [showChat, setShowChat] = useState(false);
-    const [hasNewMessage, setHasNewMessage] = useState(false);
+    const { isCompact } = useDiscordLayout();
     const [showEndGameModal, setShowEndGameModal] = useState(false);
     const [showScoreModal, setShowScoreModal] = useState(false);
     const [showOptions, setShowOptions] = useState(false);
     const [updateCtx, setUpdateContext] = useState<UpdateContext | null>(null);
-    const [chatMessages, setChatMessages] = useState<ChatMessage[]>([{ nickname: "System", message: "Witaj w grze! Użyj czatu, aby komunikować się z innymi graczami." }]);
     const { gameCode } = useParams<{ gameCode: string }>();
     const [canPlayCardMap, setCanPlayCardMap] = useState<Map<string, boolean>>(new Map());
     const [roundSummary, setRoundSummary] = useState<RoundSummary | null>(null);
@@ -70,17 +67,9 @@ const Table = () => {
             console.debug("Update context received:", update);
         }
 
-        // Handle incoming chat messages
-        const handleMessageReceive = (message: ChatMessage) => {
-            setChatMessages(prevMessages => [...prevMessages, message]);
-            if (!showChat) setHasNewMessage(true);
-        };
-
-        //Handle summary after round ends
-        const handleRoundSummary = (roundSummary: RoundSummary) => {
-            console.debug("Round summary received:", roundSummary);
-            setRoundSummary(roundSummary);
-            // Remove after 8 sec
+        const handleRoundSummary = (summary: RoundSummary) => {
+            console.debug("Round summary received:", summary);
+            setRoundSummary(summary);
             setTimeout(() => {
                 console.debug("Removing round summary");
                 setRoundSummary(null);
@@ -88,7 +77,6 @@ const Table = () => {
         }
 
         connection.on("UpdateContext", handleUpdate);
-        connection.on("MessageRecieve", handleMessageReceive);
         connection.on("RoundSummary", handleRoundSummary);
 
         //Get game ctx -> backend returns UpdateContext
@@ -105,7 +93,6 @@ const Table = () => {
 
         return () => {
             connection.off("UpdateContext", handleUpdate);
-            connection.off("MessageRecieve", handleMessageReceive);
             connection.off("RoundSummary", handleRoundSummary);
         };
 
@@ -170,32 +157,6 @@ const Table = () => {
         if (gameCtx) prevTrumpSuit.current = gameCtx.trumpSuit;
     }, [gameCtx?.trumpSuit]);
     // END: Modal for showing trump suit
-
-    // Function to send a chat message
-    const sendMessage = () => {
-        if (message.trim() && message.length > 0 && message.length <= 512) {
-            GameService.connection?.invoke("SendMessage", gameCode, message)
-                .catch(err => {
-                    console.error("Error sending message:", err)
-                    notify({
-                        message: "Nie udało się wysłać wiadomości. Spróbuj ponownie.",
-                        type: "error"
-                    });
-                });
-            setMessage("");
-        } else {
-            notify({
-                message: "Wiadomość musi mieć od 1 do 512 znaków.",
-                type: "error"
-            });
-        }
-    };
-    // Handle Enter key press to send message
-    const handleKeyPress = (e: React.KeyboardEvent) => {
-        if (e.key === 'Enter') {
-            sendMessage();
-        }
-    };
 
     // Functions to raise or lower the bet
     const handleRaise = () => setBet(bet + 10);
@@ -354,21 +315,10 @@ const Table = () => {
                 onLeave={handleLeaveRoom}
             />
             <ScoreModal
-                open={showScoreModal}
+                open={showScoreModal && !showEndGameModal}
                 gameUserCtx={gameUserCtx}
                 gameMode={gameCtx?.gameMode}
                 onClose={() => setShowScoreModal(false)}
-            />
-            {/* Chat on the left, fixed position */}
-            <ChatBox
-                showChat={showChat}
-                chatMessages={chatMessages}
-                message={message}
-                setMessage={setMessage}
-                handleKeyPress={handleKeyPress}
-                sendMessage={sendMessage}
-                setShowChat={setShowChat}
-                setHasNewMessage={setHasNewMessage}
             />
             <PassInfo
                 open={gameCtx?.gamePhase === 1 && !!gameCtx?.passedPlayers?.find(p => p.connectionId === gameUserCtx?.me?.connectionId)}
@@ -401,57 +351,21 @@ const Table = () => {
                 roundSummary={roundSummary}
                 gameMode={gameCtx?.gameMode}
                 otherPlayers={gameUserCtx?.otherPlayers}
+                onClose={() => setRoundSummary(null)}
             />
-            {/* Main surface */}
-            <div className="h-screen w-full flex flex-col items-center justify-center bg-gradient-to-br from-neutral-900 via-gray-900 to-blue-950 pt-3 pb-3">
-                <div className={`w-full rounded-3xl shadow-2xl bg-gray-800/90 flex flex-col relative overflow-hidden border border-blue-900 ${showDisconnectedModal || showOptions ? 'pointer-events-none select-none opacity-60' : ''} flex-1`}>
+            <div className={`${isCompact ? "h-full min-h-0 p-1.5 gap-1.5" : "h-screen p-2 sm:p-3 gap-2 sm:gap-3"} w-full flex flex-col`}>
+                <div className={`flex-1 min-h-0 flex flex-col gap-2 sm:gap-3 ${showDisconnectedModal ? 'pointer-events-none select-none opacity-60' : ''}`}>
                     <TableHeader
                         gameCtx={gameCtx}
                         gameUserCtx={gameUserCtx}
+                        isMyTurn={isCurrentPlayer}
+                        showScores={() => setShowScoreModal(s => !s)}
                         handleLeaveRoom={handleLeaveRoom}
                     />
-                    {/* Mobile buttons under header */}
-                    <div className="sm:hidden w-full flex  gap-4 px-4 py-2">
-                        {!showChat && (<button
-                            className={`btn-glass-secondary px-4 py-2 ${hasNewMessage ? 'glass-glow border-yellow-300/80' : ''}`}
-                            onClick={() => setShowChat(true)}
-                        >
-                            Pokaż chat
-                        </button>)}
-                        <button
-                            className="btn-glass-primary px-4 py-2"
-                            onClick={() => setShowScoreModal(true)}
-                        >
-                            Wyniki
-                        </button>
-                    </div>
-
-
-
-                    {/* Desktop buttons bottom-left */}
-                    {!showChat && (
-                        <div className="hidden sm:flex fixed left-8 bottom-8 z-30 flex-col gap-4">
-                            <button
-                                className={`btn-glass-secondary px-5 py-3 ${hasNewMessage ? 'glass-glow border-yellow-300/80' : ''}`}
-                                onClick={() => setShowChat(true)}
-                            >
-                                Pokaż chat
-                            </button>
-
-                            <button
-                                className="btn-glass-primary px-5 py-3"
-                                onClick={() => setShowScoreModal(true)}
-                            >
-                                Wyniki
-                            </button>
-                        </div>
-                    )}
-                    {/* Main Table Area */}
-                    <div className="w-full flex-1 flex">
-                        {/* Table Area */}
+                    <div className={`table-rail felt-bg w-full flex-1 min-h-0 flex relative overflow-hidden ${isCompact ? "rounded-2xl" : "rounded-[2rem]"}`}>
+                    <div className={`w-full flex-1 flex ${isCompact ? "scale-[0.88] origin-top" : ""}`}>
                         <div className="flex-1 flex flex-col items-center justify-center relative p-4 sm:p-6 md:p-8">
                             <DndContext sensors={sensors} onDragEnd={handleCardDrop}>
-                                {/* Players around the table (without current user's hand) */}
                                 {(() => {
                                     const layouts: Record<number, Array<{ position: string; cardDirection: "normal" | "left" | "right" }>> = {
                                         1: [
@@ -487,9 +401,7 @@ const Table = () => {
                                         );
                                     });
                                 })()}
-                                {/* Cards on table (center) */}
                                 <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full pointer-events-none">
-                                    {/* Drop Zone for playing cards */}
                                     <TableCardsDropZone
                                         allowDroping={gameCtx?.gamePhase === 3 && isCurrentPlayer}
                                     />
@@ -499,14 +411,13 @@ const Table = () => {
                                         firstPlayerInCurrentTake={firstPlayerInCurrentTake}
                                     />
                                 </div>
-                                {/* Card Hand */}
                                 <div className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 w-full flex justify-center">
                                     <CardHand
                                         cards={gameUserCtx?.hand || []}
-                                        disabled={!isCurrentPlayer || ![1, 2, 3, 5].includes(gameCtx?.gamePhase ?? -1) || gameCtx?.gamePhase === 5} // Cards are draggable if phase 2 or 3 and current player
+                                        disabled={!isCurrentPlayer || ![1, 2, 3, 5].includes(gameCtx?.gamePhase ?? -1) || gameCtx?.gamePhase === 5}
                                         playableCards={canPlayCardMap}
+                                        trumpSuit={gameCtx?.trumpSuit}
                                         onCardClick={(card: Card | null) => {
-
                                             if (card && gameCtx?.gamePhase === 3) {
                                                 setCardInQueue(card);
                                                 handleDropOnTable(card);
@@ -519,6 +430,7 @@ const Table = () => {
                                 </div>
                             </DndContext>
                         </div>
+                    </div>
                     </div>
                 </div>
                 <Options isOpen={showOptions} onClose={() => setShowOptions(false)} />

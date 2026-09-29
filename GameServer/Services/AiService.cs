@@ -2,6 +2,7 @@ using GameServer.Models;
 using GameServer.Models.Context;
 using GameServer.Models.Enums;
 using GameServer.Models.impl;
+using GameServer.Services.Bot;
 using GameServer.Utils;
 using Serilog;
 
@@ -10,8 +11,11 @@ namespace GameServer.Services;
 public static class AiService
 {
 
-    public static void ProcessTurn(GameService gameService, AIPlayer player)
+    public static void ProcessTurn(GameService gameService, AIPlayer player, NeuralBotPolicy? policy = null)
     {
+        if (policy != null && policy.Handles(gameService.CurrentPhase) && TryModelTurn(gameService, player, policy))
+            return;
+
         var gameCtx = gameService.GetGameState();
         var userCtx = gameService.GetUserState(player);
         Log.Debug("Game Stage {Stage}", gameCtx.GamePhase);
@@ -48,6 +52,44 @@ public static class AiService
                     Log.Debug("Game Phase {Phase}", gameCtx.GamePhase);
                     break;
                 }
+        }
+    }
+
+    public static bool TryModelTurn(GameService gameService, AIPlayer player, NeuralBotPolicy policy)
+    {
+        string? action = null;
+        try
+        {
+            var obs = gameService.BuildBotObservation(player);
+            action = policy.ChooseAction(obs);
+            if (action == null)
+                return false;
+
+            var parts = action.Split(':');
+            switch (parts[0])
+            {
+                case "pass":
+                    gameService.PassBid(player);
+                    break;
+                case "bid":
+                    gameService.PlaceBid(player, int.Parse(parts[1]));
+                    break;
+                case "give":
+                    gameService.DistributeCard(player, parts[1], gameService.GetPlayerAtSeat(int.Parse(parts[2])));
+                    break;
+                case "play":
+                    gameService.PlayCard(player, player.Hand.First(c => c.ShortName == parts[1]));
+                    break;
+                default:
+                    return false;
+            }
+            Log.Debug("Neural bot {Bot} chose {Action}", player.Nickname, action);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Neural bot action {Action} failed for {Bot}; falling back to heuristic", action, player.Nickname);
+            return false;
         }
     }
 

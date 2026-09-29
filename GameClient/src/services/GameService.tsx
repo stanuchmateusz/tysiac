@@ -1,6 +1,7 @@
 import * as signalR from "@microsoft/signalr"
 import { getCookie, userIdCookieName } from "../utils/Cookies";
 import type { PublicLobbySummary } from "../pages/Models";
+import { getSelectedAvatar } from "../utils/Avatars";
 
 const url = import.meta.env.VITE_BACKEND_URL
 if (!url) {
@@ -57,14 +58,21 @@ export const GameService = {
     },
     joinRoom: async function (roomCode: string, nickname: string) {
         if (this.connection && this.connection.state === signalR.HubConnectionState.Connected) {
-            await this.connection.invoke("JoinRoom", roomCode, nickname)
+            await this.connection.invoke("JoinRoom", roomCode, nickname, getSelectedAvatar())
+        } else {
+            console.error(" Connection is not established or is disconnected.");
+        }
+    },
+    joinDiscordChannelLobby: async function (channelId: string, nickname: string) {
+        if (this.connection && this.connection.state === signalR.HubConnectionState.Connected) {
+            await this.connection.invoke("JoinDiscordChannelLobby", channelId, nickname, getSelectedAvatar());
         } else {
             console.error(" Connection is not established or is disconnected.");
         }
     },
     createRoom: async function (nickname: string, isPublic: boolean = true) {
         if (this.connection && this.connection.state === signalR.HubConnectionState.Connected) {
-            await this.connection.invoke("CreateRoom", nickname, isPublic)
+            await this.connection.invoke("CreateRoom", nickname, isPublic, getSelectedAvatar())
                 .catch(err => {
                     console.error("Error creating room:", err);
                 }

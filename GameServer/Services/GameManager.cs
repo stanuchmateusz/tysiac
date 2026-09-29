@@ -9,7 +9,7 @@ using Serilog;
 
 namespace GameServer.Services;
 
-public class GameManager
+public class GameManager(GameTrajectoryLogger trajectoryLogger)
 {
     private readonly Dictionary<string,GameService> _tables = new();
 
@@ -20,7 +20,7 @@ public class GameManager
     /// This typically includes player information and the unique room code.</param>
     public void CreateNewGame(LobbyContext lobbyContext)
     {
-        var newGameService = new GameService(lobbyContext);
+        var newGameService = new GameService(lobbyContext, trajectoryLogger);
         _tables.Add(lobbyContext.Code,newGameService);
     }
     

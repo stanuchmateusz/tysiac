@@ -15,43 +15,51 @@ If you are new to the repo, read these files in order:
 
 ## Quick Run
 
-### Development
+Single config file: copy `.env.example` → `.env`, then:
 
 ```
-make dev
-```
-
-- Frontend: http://localhost:5173
-- Backend: http://localhost:5224
-
-### Production
-
-```
-make prod
+make prod   # detached
+make dev    # foreground
 ```
 
 - Frontend (Nginx): http://localhost:5173
 - Backend (Nginx proxied): http://localhost:5173/api/
+- Backend direct: http://localhost:5224
 
 ## Environment Variables
 
-Set these in Compose if you need Discord OAuth working:
+All deploy settings live in the **repository root `.env`** (gitignored). Compose and frontend build args read from it.
+
+Required for Discord OAuth:
 - `DISCORD_CLIENT_ID`
 - `DISCORD_CLIENT_SECRET`
 - `DISCORD_REDIRECT_URI`
 
-Frontend uses `VITE_BACKEND_URL` plus `VITE_DISCORD_CLIENT_ID` and `VITE_DISCORD_REDIRECT_URI` from the `.env.*` file selected by the Docker build arg.
+Optional Discord bot (slash commands for channel lobbies):
+- `DISCORD_BOT_TOKEN` — if empty, the bot does not start
+- `DISCORD_GUILD_ID` — optional, speeds up slash command registration in dev
+
+Also:
+- `ADMIN_TOKEN`
+- `VITE_BACKEND_URL` (default `/api` for Docker/nginx)
+- `BACKEND_PORT` / `FRONTEND_PORT`
+- `SKIN_CODES` — optional `skinId:code,skinId:code`; listed custom decks stay hidden in settings until the shared code is entered (validated by backend, codes stored in browser localStorage)
+- `GAME_LOG_ENABLED` / `GAME_LOG_DIR` / `GAME_LOG_HOST_DIR` — optional JSONL trajectory dumps (oracle state + decisions) for future ML training; volume mounted on backend
+- `AI_MODEL_ENABLED` / `AI_MODEL_PATH` / `AI_MODEL_HOST_DIR` / `AI_MODEL_PHASES` — optional neural bot trained from game logs (`ml/README.md`); falls back to the heuristic bot
+
+Frontend `VITE_DISCORD_CLIENT_ID` / `VITE_DISCORD_REDIRECT_URI` are filled from the Discord fields at image build time. If client id is empty, Discord Activity features are disabled in the browser.
+
+Custom decks: folders under `GameClient/customs/`; `skins.json` is regenerated on frontend container start.
 
 ## Realtime API Contract (SignalR)
 
 ### Client -> Server
-- Lobby: `CreateRoom`, `JoinRoom`, `JoinTeam`, `LeaveTeam`, `AddBots`, `KickPlayer`, `UpdateRoomSettings`, `StartRoom`, `GetLobbyContext`, `SendMessage`
+- Lobby: `CreateRoom`, `JoinRoom`, `JoinTeam`, `LeaveTeam`, `AddBots`, `KickPlayer`, `UpdateRoomSettings`, `StartRoom`, `GetLobbyContext`, `JoinDiscordChannelLobby`
 - Game: `StartGame`, `GetGameContext`, `PlaceBid`, `PassBid`, `GiveCard`, `PlayCard`, `LeaveGame`
 
 ### Server -> Client
 - Lobby: `RoomCreated`, `RoomJoined`, `LobbyUpdate`, `Kicked`
 - Game: `GameCreated`, `GameStarted`, `UpdateContext`, `RoundSummary`, `ReconnectState`, `LeaveGame`
-- Chat: `MessageRecieve`
 
 ## HTTP API (REST)
 
@@ -93,14 +101,15 @@ AI agents should treat these as authoritative. UI logic should follow `GameConte
 
 ## Tests
 
-Backend tests are limited to card rule validation:
-- `GameServer.Test/CardUtilsTests.cs`
+Backend tests:
+- `GameServer.Test/CardUtilsTests.cs` — card rule validation
+- `GameServer.Test/NeuralBotTests.cs` — Python/C# parity of bot features and forward pass (`ml/fixtures/bot_parity.json`), plus full simulated games with model bots
 
 ## Safe Areas for Extension
 
 - UI: new pages or UI components can be added without touching backend logic.
 - Backend: new hub methods should coordinate with `GameService` and return only minimal DTOs.
-- Bots: improve `AiService` heuristics without changing protocol.
+- Bots: improve `AiService` heuristics without changing protocol, or retrain the neural bot (`ml/`, `GameServer/Services/Bot/`). Keep `ml/tysiac_ml/encoding.py` and `BotEncoding.cs` in sync.
 
 ## Known Risks
 

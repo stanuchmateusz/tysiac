@@ -104,44 +104,44 @@ const AdminSpectate = () => {
     const layout = SEAT_LAYOUTS[players.length] ?? [];
 
     return (
-        <div className="h-screen w-full flex flex-col bg-gradient-to-br from-neutral-900 via-gray-900 to-blue-950">
-            <div className="bg-amber-900/40 border-b border-amber-600/50 px-4 py-2 text-center text-amber-200 text-sm font-medium">
-                Admin spectate (hidden) — {gameCode}
-                <Link to="/sys/panel" className="ml-4 text-amber-400 hover:text-amber-300 underline">
+        <div className="h-screen w-full flex flex-col p-2 sm:p-3 gap-2 sm:gap-3">
+            <div className="hud px-4 py-2 text-center text-sm font-medium text-brass-light">
+                Admin spectate (hidden) — <span className="font-mono">{gameCode}</span>
+                <Link to="/sys/panel" className="ml-4 text-paper underline underline-offset-2 hover:text-brass-light">
                     Back to panel
                 </Link>
             </div>
 
             {error && (
-                <p className="text-red-400 text-center py-4">{error}</p>
+                <p className="text-wine-light text-center py-4">{error}</p>
             )}
 
             {!spectatorCtx && !error && (
-                <p className="text-gray-400 text-center py-8">Connecting...</p>
+                <p className="text-paper/70 text-center py-8">Connecting...</p>
             )}
 
             {spectatorCtx && gameCtx && (
-                <div className="flex-1 flex flex-col overflow-hidden">
-                    <div className="flex flex-wrap gap-3 items-center px-4 py-3 border-b border-gray-700 bg-gradient-to-r from-blue-900/80 to-gray-900/80">
-                        <div className="flex items-center gap-1 text-yellow-300 text-sm">
-                            <FaCoins className="text-yellow-400" />
-                            Bet: {gameCtx.currentBet}
+                <div className="flex-1 min-h-0 flex flex-col gap-2 sm:gap-3">
+                    <div className="hud flex flex-wrap gap-4 items-center px-4 py-2 text-sm">
+                        <div className="flex items-center gap-1.5">
+                            <FaCoins className="text-brass" />
+                            Bet: <span className="font-semibold text-brass-light tabular-nums">{gameCtx.currentBet}</span>
                         </div>
-                        <div className="flex items-center gap-1 text-green-300 text-sm">
-                            <FaStar className="text-green-400" />
+                        <div className="flex items-center gap-1.5">
+                            <FaStar className="text-brass" />
                             Trump: {gameCtx.trumpSuit ? SUIT_ICONS[gameCtx.trumpSuit] : "—"}
                         </div>
-                        <div className="text-gray-300 text-sm">
+                        <div className="text-paper/80">
                             Phase: {GAME_PHASES[gameCtx.gamePhase] ?? gameCtx.gamePhase}
                         </div>
                         {Object.entries(spectatorCtx.teamRoundScores).map(([team, score]) => (
-                            <div key={team} className="text-blue-300 text-sm">
+                            <div key={team} className="text-paper/80 tabular-nums">
                                 Team {team}: {score} pts
                             </div>
                         ))}
                     </div>
 
-                    <div className="flex-1 relative flex items-center justify-center p-4">
+                    <div className="table-rail felt-bg rounded-[2rem] flex-1 relative flex items-center justify-center p-4 overflow-hidden">
                         {players.map((playerView, index) => {
                             const seat = layout[index];
                             if (!seat) return null;
@@ -171,8 +171,8 @@ const AdminSpectate = () => {
                     </div>
 
                     {spectatorCtx.remainingDeck && spectatorCtx.remainingDeck.length > 0 && (
-                        <div className="border-t border-gray-700 px-4 py-3 bg-gray-900/80">
-                            <p className="text-gray-400 text-xs mb-2">
+                        <div className="hud px-4 py-3">
+                            <p className="text-paper/60 text-xs mb-2">
                                 Remaining deck ({spectatorCtx.remainingDeck.length} cards)
                             </p>
                             <div className="flex flex-wrap gap-1 justify-center">

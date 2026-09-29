@@ -12,9 +12,9 @@ const TableCardsDropZone = (props: any) => {
     return (
         <div
             ref={setNodeRef}
-            className={`absolute inset-0 m-auto w-1/2 h-1/2 border-2 border-dashed rounded-lg transition-all duration-150
+            className={`absolute inset-0 m-auto w-1/2 h-1/2 border-2 border-dashed rounded-2xl transition-all duration-150
                                             ${active && droppingAllowed
-                    ? 'border-green-500 bg-green-700/30 backdrop-blur-sm'
+                    ? 'border-brass/70 bg-brass/10'
                     : 'border-transparent'}
             `}
             style={{
@@ -23,7 +23,7 @@ const TableCardsDropZone = (props: any) => {
             }}
         >
             {active && droppingAllowed && (
-                <span className="flex items-center justify-center h-full text-white/70 text-sm">Upuść tutaj</span>
+                <span className="flex items-center justify-center h-full text-paper/70 text-sm font-semibold">Upuść tutaj</span>
             )}
         </div>
     );

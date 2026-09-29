@@ -4,6 +4,7 @@ import { cardSizeCookieName, getCookie } from "../../utils/Cookies";
 import { useDroppable } from "@dnd-kit/core";
 import { DnDTypes } from "../../utils/DndTypes";
 import CardComponent from "../CardComponent";
+import Avatar from "../Avatar";
 
 export interface PlayerPositionProps {
     player?: Player,
@@ -46,22 +47,23 @@ const PlayerPosition: React.FC<PlayerPositionProps> = ({
     if (cardDirection === "left") cardRowClass += " flex-col-reverse";
     if (cardDirection === "right") cardRowClass += " flex-col";
 
-    let playerInfoClass = "rounded-full md:px-3 sm:px-4 py-2 transition-all duration-150 border font-medium ";
+    let playerInfoClass = "flex items-center gap-2 rounded-full pl-1 pr-3 py-1 transition-all duration-150 border font-semibold text-sm cursor-default ";
 
     if (highlightGold) {
-        playerInfoClass += "backdrop-blur-md bg-amber-500/35 text-amber-100 border-amber-300/80 shadow-[0_0_16px_rgba(251,191,36,0.35)] animate-pulse font-bold";
+        playerInfoClass += "bg-felt-950/85 text-brass-light border-brass shadow-[0_0_0_3px_rgba(201,164,92,0.25),0_0_18px_rgba(201,164,92,0.35)]";
     } else if (hasPassed) {
-        playerInfoClass += "backdrop-blur-md bg-slate-700/45 text-slate-200 border-rose-300/70";
+        playerInfoClass += "bg-felt-950/70 text-paper/60 border-wine-light/70";
     } else if (isTakeWinner) {
-        playerInfoClass += "backdrop-blur-md bg-emerald-600/35 text-emerald-100 border-emerald-300/80 shadow-[0_0_14px_rgba(16,185,129,0.3)]";
+        playerInfoClass += "bg-felt-950/85 text-paper border-felt-400 shadow-[0_0_0_3px_rgba(58,122,90,0.4)]";
     } else {
-        playerInfoClass += "backdrop-blur-md bg-slate-800/45 text-slate-100 border-slate-300/35";
+        playerInfoClass += "bg-felt-950/70 text-paper border-brass/30";
     }
-    playerInfoClass += " cursor-default";
 
     const dropZoneClasses = isOver && isDropTargetActive
-        ? "border-green-500 bg-green-700/30 backdrop-blur-sm"
-        : "border-transparent";
+        ? "border-brass bg-brass/15"
+        : isDropTargetActive
+            ? "border-brass/40 border-dashed"
+            : "border-transparent";
 
     const cardSize = getCookie(cardSizeCookieName) || "m";
 
@@ -77,7 +79,7 @@ const PlayerPosition: React.FC<PlayerPositionProps> = ({
 
     return (
         <div
-            className={`absolute ${position} ${cardSizeClasses[cardSize] || cardSizeClasses["m"]} flex flex-col items-center p-2 rounded-xl transition-all duration-150 ${dropZoneClasses} hover:scale-[1.03]`}
+            className={`absolute ${position} ${cardSizeClasses[cardSize] || cardSizeClasses["m"]} flex flex-col items-center p-2 rounded-xl border-2 transition-all duration-150 ${dropZoneClasses}`}
             ref={setNodeRef}
             style={{
                 pointerEvents: isDropTargetActive ? "auto" : "none",
@@ -86,9 +88,10 @@ const PlayerPosition: React.FC<PlayerPositionProps> = ({
         >
             <div className="flex flex-row items-center gap-1 mb-2">
                 <div className={playerInfoClass}>
-                    {player.nickname}
+                    <Avatar avatar={player.avatar} seed={player.id || player.nickname} size="sm" />
+                    <span className="max-w-[9rem] truncate">{player.nickname}</span>
                     {hasPassed && (
-                        <span className="ml-2 px-2 py-0.5 rounded-full bg-red-400 text-white text-xs font-bold shadow">PASS</span>
+                        <span className="px-1.5 py-0.5 rounded bg-wine text-paper text-[0.65rem] font-bold tracking-wider">PAS</span>
                     )}
                 </div>
             </div>
@@ -113,12 +116,12 @@ const PlayerPosition: React.FC<PlayerPositionProps> = ({
                     : Array.from({ length: cardCount }).map((_, idx) => (
                         <div
                             key={idx}
-                            className={`w-10 h-14 bg-gradient-to-br from-blue-900 to-blue-700 border-2 border-blue-700 rounded-lg shadow-lg ${cardStyle} transition-all duration-150`}
+                            className={`card-back w-10 h-14 ${cardStyle} transition-all duration-150`}
                         />
                     ))}
             </div>
             {active && isDropTargetActive && (
-                <div className="absolute inset-0 flex items-center justify-center text-white/80 text-xs pointer-events-none bg-green-700/40 rounded-xl animate-pulse">
+                <div className="absolute inset-0 flex items-end justify-center pb-2 text-paper text-xs font-semibold pointer-events-none bg-brass/10 rounded-xl">
                     Upuść kartę
                 </div>
             )}
