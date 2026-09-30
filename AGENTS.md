@@ -104,6 +104,8 @@ AI agents should treat these as authoritative. UI logic should follow `GameConte
 Backend tests:
 - `GameServer.Test/CardUtilsTests.cs` — card rule validation
 - `GameServer.Test/NeuralBotTests.cs` — Python/C# parity of bot features and forward pass (`ml/fixtures/bot_parity.json`), plus full simulated games with model bots
+- `GameServer.Test/SelfPlayTests.cs` — state rewind, hidden-card shuffle, rollout teacher
+- Headless self-play: `make selfplay` (`GameServer.SelfPlay`), then `make train ARGS="--include-bots --source search"`
 
 ## Safe Areas for Extension
 

@@ -74,7 +74,10 @@ def main() -> None:
     p.add_argument("--logs", default=os.path.join(here, "..", "game-logs"))
     p.add_argument("--out", default=os.path.join(here, "models", "bot.json"))
     p.add_argument("--include-bots", action="store_true",
-                   help="also imitate decisions of the current hardcoded bots (default: humans only)")
+                   help="also imitate decisions of bots (required for self-play logs)")
+    p.add_argument("--source", default=None,
+                   help="keep only decisions with this source, e.g. search (self-play teacher). "
+                        "Events with no source are dropped when this is set")
     p.add_argument("--phases", default="Auction,IncreaseBet,CardDistribution,Playing")
     p.add_argument("--hidden", default="256,256", help="comma separated hidden layer sizes")
     p.add_argument("--dropout", type=float, default=0.3)
@@ -91,7 +94,8 @@ def main() -> None:
     phases = set(args.phases.split(","))
 
     samples = [s for s in load_samples(args.logs)
-               if s.phase in phases and (args.include_bots or not s.is_bot)]
+               if s.phase in phases and (args.include_bots or not s.is_bot)
+               and (args.source is None or s.source == args.source)]
     if not samples:
         raise SystemExit(f"No samples found in {args.logs}")
     train, val = split_by_game(samples, args.val_frac, args.seed)

@@ -20,6 +20,7 @@ public sealed class GameTrajectoryLogger
     private readonly bool _enabled;
     private readonly string _dir;
     private readonly object _gate = new();
+    private readonly Dictionary<string, StreamWriter> _writers = new();
 
     public GameTrajectoryLogger(IConfiguration configuration)
     {
@@ -39,6 +40,14 @@ public sealed class GameTrajectoryLogger
         }
     }
 
+    /// <summary>Always-on logger for the self-play tool, writing JSONL into <paramref name="directory"/>.</summary>
+    public GameTrajectoryLogger(string directory)
+    {
+        _enabled = true;
+        _dir = directory;
+        Directory.CreateDirectory(_dir);
+    }
+
     public bool Enabled => _enabled;
 
     public void Append(object payload)
@@ -51,7 +60,15 @@ public sealed class GameTrajectoryLogger
             var path = Path.Combine(_dir, $"{DateTime.UtcNow:yyyy-MM-dd}.jsonl");
             lock (_gate)
             {
-                File.AppendAllText(path, line + Environment.NewLine);
+                if (!_writers.TryGetValue(path, out var writer))
+                {
+                    writer = new StreamWriter(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+                    {
+                        AutoFlush = true
+                    };
+                    _writers[path] = writer;
+                }
+                writer.WriteLine(line);
             }
         }
         catch (Exception ex)

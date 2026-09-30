@@ -21,6 +21,8 @@ public sealed record GameLogEvent
     public bool AllowRaise { get; init; }
     public bool UnlimitedWin { get; init; }
 
+    /// <summary>Who produced the decision: "search" (rollout teacher), "heuristic", or null for live games.</summary>
+    public string? Source { get; init; }
     public string? Phase { get; init; }
     public ActorSnapshot? Actor { get; init; }
     public DecisionAction? Action { get; init; }

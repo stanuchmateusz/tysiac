@@ -15,11 +15,30 @@ from the backend in place of the hardcoded `AiService` heuristic.
 4. The server (`GameServer/Services/Bot/`) builds the same observation live, runs the forward pass in plain C#
    and plays the best legal action. Any failure falls back to the heuristic bot.
 
+## Generate games
+
+`make selfplay` plays Siadany with four bots and writes `./game-logs`. Each logged move is chosen by
+finishing the current round several times (hidden cards reshuffled from that player's point of view)
+and keeping the action with the better score. The hardcoded heuristic is only the fast policy inside
+those hypothetical rounds, and it is kept when search is not clearly better (`--margin`).
+
+```bash
+make selfplay
+make selfplay SELFPLAY_ARGS="--games 200 --rollouts 4 --workers 8"
+```
+
+`--rollouts 0` logs the heuristic itself. Do not train on that if the goal is a stronger bot.
+
+After a model exists, pass it back in so later rounds finish their hypotheticals with the network
+instead of the heuristic: `--model ml/models/bot.json`. Then train again. Check progress with
+`make eval-bot` (model team vs heuristic team).
+
 ## Train
 
 ```bash
 make ml-deps            # once: numpy + torch (CPU) into ml/.pydeps
 make train              # reads ./game-logs, writes ml/models/bot.json
+make train ARGS="--include-bots --source search"   # self-play teacher labels
 make train ARGS="--phases Playing --hidden 128"   # e.g. only card play, smaller net
 ```
 

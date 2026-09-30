@@ -15,7 +15,7 @@ namespace GameServer.Services;
 /// This includes player management, turn progression, bidding, card play,
 /// scoring, and overall game flow from start to finish.
 /// </summary>
-public class GameService
+public partial class GameService
 {
     private const int WinRequiredPoints = 1000;
     private const int MinPlayersStandard = 2;
@@ -42,6 +42,8 @@ public class GameService
     private readonly string _gameId = Guid.NewGuid().ToString("N");
     private int _roundIdx;
     private int _stepIdx;
+    private bool _logSuspended;
+    private string? _logSource;
 
     public GameService(LobbyContext lobbyCtx, GameTrajectoryLogger? trajectoryLogger = null)
     {
@@ -1041,15 +1043,20 @@ public class GameService
         GameMode = settings.GameMode.ToString(),
         AllowRaise = settings.AllowRaise,
         UnlimitedWin = settings.UnlimitedWin,
+        Source = _logSource,
         Phase = CurrentPhase.ToString(),
         Oracle = BuildOracle()
     };
 
+    private bool ShouldLog => _trajectoryLogger is { Enabled: true } && !_logSuspended;
+
+    private void WriteLog(GameLogEvent ev) => _trajectoryLogger?.Append(ev);
+
     private void LogDecision(IPlayer actor, DecisionAction action, List<string> legalActions)
     {
-        if (_trajectoryLogger is not { Enabled: true }) return;
+        if (!ShouldLog) return;
         _stepIdx++;
-        _trajectoryLogger.Append(BaseEvent("decision") with
+        WriteLog(BaseEvent("decision") with
         {
             Actor = BuildActor(actor),
             Action = action,
@@ -1059,14 +1066,14 @@ public class GameService
 
     private void LogLifecycle(string eventType)
     {
-        if (_trajectoryLogger is not { Enabled: true }) return;
-        _trajectoryLogger.Append(BaseEvent(eventType));
+        if (!ShouldLog) return;
+        WriteLog(BaseEvent(eventType));
     }
 
     private void LogTrickEnd(IPlayer winner, int points, List<string> cards)
     {
-        if (_trajectoryLogger is not { Enabled: true }) return;
-        _trajectoryLogger.Append(BaseEvent("trick_end") with
+        if (!ShouldLog) return;
+        WriteLog(BaseEvent("trick_end") with
         {
             Trick = new TrickOutcome
             {
@@ -1080,10 +1087,10 @@ public class GameService
 
     private void LogRoundEnd(bool gameOver)
     {
-        if (_trajectoryLogger is not { Enabled: true }) return;
+        if (!ShouldLog) return;
         var scoresAfter = _teamScores.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Peek());
         var deltas = _teamScores.ToDictionary(kv => kv.Key.ToString(), kv => GetScoreDelta(kv.Value));
-        _trajectoryLogger.Append(BaseEvent("round_end") with
+        WriteLog(BaseEvent("round_end") with
         {
             Round = new RoundOutcome
             {
@@ -1099,7 +1106,7 @@ public class GameService
 
     private void LogGameEnd()
     {
-        if (_trajectoryLogger is not { Enabled: true }) return;
+        if (!ShouldLog) return;
         var finals = _teamScores.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Peek());
         var winners = finals
             .Where(kv => kv.Value >= WinRequiredPoints)
@@ -1111,7 +1118,7 @@ public class GameService
             winners = finals.Where(kv => kv.Value == best).Select(kv => kv.Key).ToList();
         }
 
-        _trajectoryLogger.Append(BaseEvent("game_end") with
+        WriteLog(BaseEvent("game_end") with
         {
             Game = new GameOutcome
             {

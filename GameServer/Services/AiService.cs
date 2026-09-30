@@ -65,24 +65,7 @@ public static class AiService
             if (action == null)
                 return false;
 
-            var parts = action.Split(':');
-            switch (parts[0])
-            {
-                case "pass":
-                    gameService.PassBid(player);
-                    break;
-                case "bid":
-                    gameService.PlaceBid(player, int.Parse(parts[1]));
-                    break;
-                case "give":
-                    gameService.DistributeCard(player, parts[1], gameService.GetPlayerAtSeat(int.Parse(parts[2])));
-                    break;
-                case "play":
-                    gameService.PlayCard(player, player.Hand.First(c => c.ShortName == parts[1]));
-                    break;
-                default:
-                    return false;
-            }
+            BotActions.Apply(gameService, player, action);
             Log.Debug("Neural bot {Bot} chose {Action}", player.Nickname, action);
             return true;
         }
@@ -103,13 +86,7 @@ public static class AiService
         var minIndex = userCtx.OtherPlayersCards.IndexOf(minCards);
         var target = userCtx.OtherPlayers[minIndex];
 
-        var cardToGive = botHand.OrderBy(card => card.Points).First();
-        var trumps = CardUtils.GetTrumps(botHand);
-        var queens = botHand.Where(c => c.Rank == CardRank.Queen).ToList();
-        if (queens.Any(c => !trumps.Contains(c.Suit)))
-        {
-            cardToGive = queens[0];
-        }
+        var cardToGive = ChooseGiveCard(botHand);
 
         Log.Debug("Bot gives {Card} to {Player}", cardToGive, player);
         gameService.DistributeCard(player, cardToGive.ShortName,
@@ -140,10 +117,11 @@ public static class AiService
         {
             // make sure that bid is a multiple of 10
             var res = (int)possibleToPLay - ((int)possibleToPLay % 10);
-            if (res < currentBid)
+            if (res <= currentBid)
             {
                 gameService.PassBid(player);
                 Log.Debug("Bot passes");
+                return;
             }
             gameService.PlaceBid(player, res);
             Log.Debug("Bot bids {Bid}", res);
@@ -171,6 +149,68 @@ public static class AiService
             gameService.PassBid(player);
             Log.Debug("Bot passes");
         }
+    }
+
+    /// <summary>
+    /// Action the heuristic bot would take, without applying it. Included in the rollout teacher's candidate set
+    /// so search only replaces the heuristic when a rollout is actually better.
+    /// </summary>
+    public static string? SuggestAction(GameService game, AIPlayer player)
+    {
+        var gameCtx = game.GetGameState();
+        var userCtx = game.GetUserState(player);
+        switch (gameCtx.GamePhase)
+        {
+            case GamePhase.Auction:
+                {
+                    var possible = CurrentBid(userCtx);
+                    if (gameCtx.CurrentBet + 10 <= possible)
+                        return $"bid:{gameCtx.CurrentBet + 10}";
+                    return "pass";
+                }
+            case GamePhase.IncreaseBet:
+                {
+                    var possible = CurrentBid(userCtx);
+                    if (gameCtx.CurrentBet > possible)
+                        return "pass";
+                    var res = (int)possible - (int)possible % 10;
+                    return res <= gameCtx.CurrentBet ? "pass" : $"bid:{res}";
+                }
+            case GamePhase.CardDistribution:
+                {
+                    if (userCtx.OtherPlayers.Count == 0 || userCtx.Hand.Count == 0)
+                        return null;
+                    var minCards = userCtx.OtherPlayersCards.Min();
+                    var minIndex = userCtx.OtherPlayersCards.IndexOf(minCards);
+                    var obs = game.BuildBotObservation(player);
+                    var targetSeat = (obs.Seat + 1 + minIndex) % obs.NumSeats;
+                    return $"give:{ChooseGiveCard(userCtx.Hand).ShortName}:{targetSeat}";
+                }
+            case GamePhase.Playing:
+                {
+                    var botHand = userCtx.Hand;
+                    var cards = botHand.Where(card => gameCtx.CardsOnTable.Count > 0 && CardUtils.CanPlay(card, gameCtx.CardsOnTable[0], botHand,
+                        gameCtx.CardsOnTable, gameCtx.TrumpSuit)).ToList();
+                    if (cards.Count == 0)
+                        cards = botHand;
+                    if (cards.Count == 0)
+                        return null;
+                    var card = CardUtils.GetCardToPlay(cards, gameCtx.CardsOnTable.Count > 0 ? gameCtx.CardsOnTable[^1] : null);
+                    return $"play:{card.ShortName}";
+                }
+            default:
+                return null;
+        }
+    }
+
+    private static ICard ChooseGiveCard(List<ICard> botHand)
+    {
+        var cardToGive = botHand.OrderBy(card => card.Points).First();
+        var trumps = CardUtils.GetTrumps(botHand);
+        var queens = botHand.Where(c => c.Rank == CardRank.Queen).ToList();
+        if (queens.Any(c => !trumps.Contains(c.Suit)))
+            cardToGive = queens[0];
+        return cardToGive;
     }
 
     private static double CurrentBid(UserContext userCtx)

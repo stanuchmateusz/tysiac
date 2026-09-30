@@ -27,6 +27,8 @@ Then `make prod`. Files appear on the host under `./game-logs/yyyy-MM-dd.jsonl`.
 
 Each event includes `gameId`, `roundIdx`, `stepIdx`, settings, and **`oracle`** (all seats’ hands, table, trump, bet, melds, scores).  
 `decision` also has `actor`, `action`, and `legalActions`.
+Self-play (`make selfplay`) sets `source` to `search` on teacher moves and `heuristic` on the rest.
+Live games leave `source` empty. Train on teacher labels with `make train ARGS="--include-bots --source search"`.
 
 ## Training notes
 
