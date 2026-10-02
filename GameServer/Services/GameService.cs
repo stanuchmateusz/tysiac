@@ -1150,10 +1150,45 @@ public partial class GameService
         });
     }
 
-    private void LogGameEnd()
+    public FinishedMatchDraft? ExportFinishedMatch()
     {
-        if (!ShouldLog) return;
-        var finals = _teamScores.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Peek());
+        if (CurrentPhase != GamePhase.GameOver || _teamScores.Count == 0 || _orderedPlayers.Count == 0)
+            return null;
+
+        var finals = FinalScoresByTeam();
+        var winners = WinningTeamNames(finals);
+        var seats = new List<FinishedSeatDraft>(_orderedPlayers.Count);
+        for (var seat = 0; seat < _orderedPlayers.Count; seat++)
+        {
+            var player = _orderedPlayers[seat];
+            var team = player.Team?.ToString() ?? "";
+            finals.TryGetValue(team, out var score);
+            seats.Add(new FinishedSeatDraft
+            {
+                PlayerId = player.Id,
+                Nickname = player.Nickname,
+                Team = team,
+                FinalScore = score,
+                IsWinner = team.Length > 0 && winners.Contains(team),
+                IsBot = player.IsBot,
+                Seat = seat
+            });
+        }
+
+        return new FinishedMatchDraft
+        {
+            GameId = _gameId,
+            RoomCode = RoomCode,
+            GameMode = settings.GameMode.ToString(),
+            Seats = seats
+        };
+    }
+
+    private Dictionary<string, int> FinalScoresByTeam() =>
+        _teamScores.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Peek());
+
+    private static List<string> WinningTeamNames(Dictionary<string, int> finals)
+    {
         var winners = finals
             .Where(kv => kv.Value >= WinRequiredPoints)
             .Select(kv => kv.Key)
@@ -1163,6 +1198,14 @@ public partial class GameService
             var best = finals.Values.DefaultIfEmpty(int.MinValue).Max();
             winners = finals.Where(kv => kv.Value == best).Select(kv => kv.Key).ToList();
         }
+        return winners;
+    }
+
+    private void LogGameEnd()
+    {
+        if (!ShouldLog) return;
+        var finals = FinalScoresByTeam();
+        var winners = WinningTeamNames(finals);
 
         WriteLog(BaseEvent("game_end") with
         {

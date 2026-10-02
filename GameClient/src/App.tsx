@@ -12,6 +12,8 @@ import Admin from './pages/Admin';
 import AdminSpectate from './pages/AdminSpectate';
 import AdminReplay from './pages/AdminReplay';
 import Replay from './pages/Replay';
+import Ranking from './pages/Ranking';
+import Profile from './pages/Profile';
 import Watch from './pages/Watch';
 import { NotificationProvider } from './utils/NotificationContext';
 import Notifications from './components/modals/Notifications';
@@ -29,6 +31,8 @@ function AppShell() {
           <Route path="/lobby/:gameCode" element={<Lobby />} />
           <Route path="/game/:gameCode" element={<Table />} />
           <Route path="/replay/:gameId" element={<Replay />} />
+          <Route path="/ranking" element={<Ranking />} />
+          <Route path="/profile" element={<Profile />} />
           <Route path="/watch/:gameCode" element={<Watch />} />
           <Route path="/sys/panel" element={<Admin />} />
           <Route path="/sys/panel/spectate/:gameCode" element={<AdminSpectate />} />

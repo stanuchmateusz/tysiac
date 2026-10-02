@@ -1,4 +1,5 @@
 import { DiscordSDK } from "@discord/embedded-app-sdk";
+import AccountService, { notifyAuthChanged } from "./AccountService";
 
 const clientId = import.meta.env.VITE_DISCORD_CLIENT_ID as string | undefined;
 const backendUrl = import.meta.env.VITE_BACKEND_URL as string | undefined;
@@ -91,6 +92,13 @@ export const DiscordActivityService = {
 
             const tokenResponse = await exchangeCodeForToken(code);
             cachedToken = tokenResponse.access_token;
+
+            try {
+                await AccountService.loginDiscord(tokenResponse.access_token);
+                notifyAuthChanged();
+            } catch (error) {
+                console.error("Discord account login failed:", error);
+            }
 
             const auth = await sdk.commands.authenticate({
                 access_token: tokenResponse.access_token

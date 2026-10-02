@@ -30,8 +30,9 @@ export const GameService = {
         }
         if (!this.connection) {
             const encodedUserId = resolvedUserId ? encodeURIComponent(resolvedUserId) : null;
+            const hubUrl = encodedUserId ? `${url}/gameHub?userId=${encodedUserId}` : `${url}/gameHub`;
             const connection = new signalR.HubConnectionBuilder()
-                .withUrl(encodedUserId ? `${url}/gameHub?userId=${encodedUserId}` : `${url}/gameHub`)
+                .withUrl(hubUrl, { withCredentials: true })
                 .withAutomaticReconnect()
                 .build();
             this.connection = connection;

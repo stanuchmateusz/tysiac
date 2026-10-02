@@ -15,8 +15,11 @@ const Privacy = () => {
 
             <h2>2. Zakres danych</h2>
             <p>
-                Gra nie wymaga rejestracji. Dane moga obejmowac identyfikatory sesji rozgrywki
-                oraz informacje techniczne niezbedne do dzialania Gry (np. adres IP).
+                Gra dziala bez konta. Opcjonalne konto moze przechowywac pseudonim, identyfikator
+                Discord, adres awatara Discord oraz klucz publiczny passkey (WebAuthn). Hasla nie sa
+                zapisywane. Po zakonczonej partii zapisywany jest sklad, wynik i powiazanie z kontem,
+                jesli gracz byl zalogowany. Aktywny stol i logi rozgrywek pozostaja w plikach na serwerze.
+                Dane techniczne moga obejmowac identyfikator sesji oraz adres IP.
             </p>
 
             <h2>3. Cele przetwarzania</h2>

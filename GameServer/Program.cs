@@ -1,7 +1,14 @@
+using Fido2NetLib;
+using Fido2NetLib.Serialization;
 using GameServer;
+using GameServer.Data;
 using GameServer.Models;
 using GameServer.Services;
+using GameServer.Services.Auth;
 using GameServer.Services.Bot;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,7 +34,68 @@ builder.Services.AddCors(options =>
         .AllowCredentials();
     });
 });
-builder.Services.AddControllers();
+var connectionString = builder.Configuration.GetConnectionString("Default");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("ConnectionStrings:Default is required");
+
+builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddMemoryCache();
+
+var keysDir = builder.Configuration["DATA_PROTECTION_DIR"];
+if (!string.IsNullOrWhiteSpace(keysDir))
+{
+    Directory.CreateDirectory(keysDir);
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(new DirectoryInfo(keysDir))
+        .SetApplicationName("tysiac");
+}
+
+var crossSite = string.Equals(builder.Configuration["AUTH_CROSS_SITE"], "true", StringComparison.OrdinalIgnoreCase);
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "tysiac_auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.Path = "/";
+        options.SlidingExpiration = true;
+        options.ExpireTimeSpan = TimeSpan.FromDays(30);
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+        if (crossSite)
+        {
+            options.Cookie.SameSite = SameSiteMode.None;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.Extensions.Add("Partitioned");
+        }
+        else
+        {
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        }
+    });
+builder.Services.AddAuthorization();
+
+var webAuthnOrigins = (builder.Configuration["WEBAUTHN_ORIGINS"] ?? "http://localhost:5173")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+builder.Services.AddSingleton(new Fido2(new Fido2Configuration
+{
+    RPID = builder.Configuration["WEBAUTHN_RP_ID"] ?? "localhost",
+    RPName = builder.Configuration["WEBAUTHN_RP_NAME"] ?? "Tysiac",
+    Origins = webAuthnOrigins.ToHashSet()
+}));
+
+builder.Services.AddControllers().AddJsonOptions(options =>
+{
+    options.JsonSerializerOptions.TypeInfoResolverChain.Insert(0, FidoModelSerializerContext.Default);
+});
 // builder.Services.AddSingleton<IGameManager,GameManager>();
 builder.Services.AddSingleton<GameTrajectoryLogger>();
 builder.Services.AddSingleton<ReplayLogReader>();
@@ -38,11 +106,25 @@ builder.Services.AddSingleton<LobbyManager>();
 builder.Services.AddSingleton<AdminAuthService>();
 builder.Services.AddSingleton<SkinCodesService>();
 builder.Services.AddSingleton<DiscordLobbyBridge>();
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<PasskeyService>();
+builder.Services.AddScoped<DiscordAccountLinker>();
+builder.Services.AddScoped<DiscordLogin>();
+builder.Services.AddHttpClient<DiscordUserClient>();
+builder.Services.AddSingleton<MatchHistoryService>();
 builder.Services.AddHostedService<DiscordBotService>();
 
 var app = builder.Build();
 
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+}
+
 app.UseCors("AllowFrontend");
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapHub<GameHub>("/gameHub");
 app.MapControllers();
 

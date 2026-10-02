@@ -5,6 +5,7 @@ using GameServer.Models.Context;
 using GameServer.Models.Enums;
 using GameServer.Models.impl;
 using GameServer.Services;
+using GameServer.Services.Auth;
 using GameServer.Services.Bot;
 using Serilog;
 
@@ -12,7 +13,7 @@ namespace GameServer;
 
 using Microsoft.AspNetCore.SignalR;
 
-public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAuthService adminAuthService, DiscordLobbyBridge discordLobbyBridge, NeuralBotPolicy botPolicy, ReplayLogReader replayLogReader)
+public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAuthService adminAuthService, DiscordLobbyBridge discordLobbyBridge, NeuralBotPolicy botPolicy, ReplayLogReader replayLogReader, AccountService accountService)
     : Hub
 {
     private const string LeaveGameMethodName = "LeaveGame";
@@ -34,15 +35,45 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
     private const int BotTurnDelay = 1200;
     private const int AfterTakeDelay = 2000;
 
-    private string? GetUserIdFromContext()
+    private string? GetGuestQueryId()
     {
         var httpContext = Context.GetHttpContext();
         if (httpContext == null)
-        {
             return null;
-        }
         var userIdFromQuery = httpContext.Request.Query["userId"];
         return userIdFromQuery.Count > 0 ? userIdFromQuery[0] : null;
+    }
+
+    private Guid? GetAccountId() => AuthSession.CurrentUserId(Context.User ?? new System.Security.Claims.ClaimsPrincipal());
+
+    private string? GetPlayerId()
+    {
+        var accountId = GetAccountId();
+        return accountId?.ToString() ?? GetGuestQueryId();
+    }
+
+    private string? GetDiscordUserId()
+    {
+        var fromClaim = Context.User?.FindFirst(AuthSession.DiscordIdClaim)?.Value;
+        if (!string.IsNullOrWhiteSpace(fromClaim))
+            return fromClaim;
+        return GetGuestQueryId();
+    }
+
+    private async Task<HumanPlayer> CreateHuman(string nickname, string? avatar)
+    {
+        var accountId = GetAccountId();
+        if (accountId != null)
+        {
+            var account = await accountService.FindAsync(accountId.Value);
+            if (account != null)
+            {
+                await accountService.UpdateDisplayNameAsync(account, nickname);
+                return new HumanPlayer(Context.ConnectionId, nickname, account.Id.ToString(), SanitizeAvatar(avatar));
+            }
+        }
+
+        return new HumanPlayer(Context.ConnectionId, nickname, GetGuestQueryId(), SanitizeAvatar(avatar));
     }
 
     public override async Task OnConnectedAsync()
@@ -55,8 +86,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         }
 
         var connectionId = Context.ConnectionId;
-        var userIdFromQuery = httpContext.Request.Query["userId"];
-        var userId = userIdFromQuery.Count > 0 ? userIdFromQuery[0] : null;
+        var userId = GetPlayerId();
 
         Log.Debug("Connected {ConnId}", connectionId);
 
@@ -128,7 +158,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
-        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext(), SanitizeAvatar(avatar));
+        var player = await CreateHuman(nickname, avatar);
         lobbyManager.JoinRoom(roomCode, player);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
@@ -165,7 +195,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
-        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext(), SanitizeAvatar(avatar));
+        var player = await CreateHuman(nickname, avatar);
         var roomCode = lobbyManager.CreateRoom(player, isPublic);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
@@ -178,7 +208,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
-        var discordUserId = GetUserIdFromContext();
+        var discordUserId = GetDiscordUserId();
         if (string.IsNullOrWhiteSpace(discordUserId))
             throw new HubException("Discord user id required");
 
@@ -191,7 +221,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
 
         var roomCode = session.RoomCode;
         var isHost = session.HostDiscordUserId == discordUserId;
-        var player = new HumanPlayer(Context.ConnectionId, nickname, discordUserId, SanitizeAvatar(avatar));
+        var player = await CreateHuman(nickname, avatar);
 
         LobbyService? existingLobby = null;
         try
