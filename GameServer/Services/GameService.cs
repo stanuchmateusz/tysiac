@@ -432,6 +432,26 @@ public partial class GameService
         return Players.FirstOrDefault(p => p.ConnectionId == contextConnectionId);
     }
 
+    /// <summary>
+    /// The human at this connection, or the same account after the socket id changed.
+    /// </summary>
+    public IPlayer? FindActor(string connectionId, string? userId)
+    {
+        var byConnection = GetPlayerFromRoom(connectionId);
+        if (byConnection != null)
+            return byConnection;
+        if (string.IsNullOrWhiteSpace(userId))
+            return null;
+
+        var byUser = Players.FirstOrDefault(p => !p.IsBot && p.Id == userId);
+        if (byUser == null)
+            return null;
+
+        byUser.ConnectionId = connectionId;
+        DisconnectedPlayers.Remove(byUser);
+        return byUser;
+    }
+
     public bool HasAdminSpectators => _adminSpectators.Count > 0;
     public IReadOnlyCollection<string> AdminSpectators => _adminSpectators;
 
