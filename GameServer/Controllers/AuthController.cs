@@ -1,4 +1,5 @@
 using Fido2NetLib;
+using Fido2NetLib.Exceptions;
 using GameServer.Services.Auth;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -22,7 +23,7 @@ public class AuthController(PasskeyService passkeys, DiscordLogin discordLogin) 
             var result = await passkeys.BeginRegistrationAsync(request.DisplayName, null, ct);
             return Ok(new { result.RequestId, options = result.Creation });
         }
-        catch (PasskeyException ex)
+        catch (Exception ex) when (IsPasskeyFailure(ex))
         {
             return BadRequest(new { error = ex.Message });
         }
@@ -37,7 +38,7 @@ public class AuthController(PasskeyService passkeys, DiscordLogin discordLogin) 
             await AuthSession.SignInAsync(HttpContext, user);
             return Ok(AccountService.ToDto(user));
         }
-        catch (PasskeyException ex)
+        catch (Exception ex) when (IsPasskeyFailure(ex))
         {
             return BadRequest(new { error = ex.Message });
         }
@@ -59,7 +60,7 @@ public class AuthController(PasskeyService passkeys, DiscordLogin discordLogin) 
             await AuthSession.SignInAsync(HttpContext, user);
             return Ok(AccountService.ToDto(user));
         }
-        catch (PasskeyException ex)
+        catch (Exception ex) when (IsPasskeyFailure(ex))
         {
             return BadRequest(new { error = ex.Message });
         }
@@ -78,7 +79,7 @@ public class AuthController(PasskeyService passkeys, DiscordLogin discordLogin) 
             var result = await passkeys.BeginRegistrationAsync("", userId, ct);
             return Ok(new { result.RequestId, options = result.Creation });
         }
-        catch (PasskeyException ex)
+        catch (Exception ex) when (IsPasskeyFailure(ex))
         {
             return BadRequest(new { error = ex.Message });
         }
@@ -93,7 +94,7 @@ public class AuthController(PasskeyService passkeys, DiscordLogin discordLogin) 
             var user = await passkeys.FinishRegistrationAsync(request.RequestId, request.Attestation, ct);
             return Ok(AccountService.ToDto(user));
         }
-        catch (PasskeyException ex)
+        catch (Exception ex) when (IsPasskeyFailure(ex))
         {
             return BadRequest(new { error = ex.Message });
         }
@@ -127,6 +128,9 @@ public class AuthController(PasskeyService passkeys, DiscordLogin discordLogin) 
                 return Unauthorized(new { error = "discord_token_invalid" });
         }
     }
+
+    private static bool IsPasskeyFailure(Exception ex) =>
+        ex is PasskeyException or Fido2VerificationException;
 
     public sealed class DisplayNameRequest
     {

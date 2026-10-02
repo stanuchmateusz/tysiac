@@ -53,8 +53,19 @@ const api = (path: string) => {
 
 async function readError(response: Response): Promise<string> {
     try {
-        const body = await response.json() as { error?: string };
-        return body.error || `Błąd ${response.status}`;
+        const body = await response.json() as {
+            error?: string;
+            title?: string;
+            errors?: Record<string, string[]>;
+        };
+        if (body.error) {
+            return body.error;
+        }
+        const details = body.errors ? Object.values(body.errors).flat().filter(Boolean) : [];
+        if (details.length > 0) {
+            return details.join(" ");
+        }
+        return body.title || `Błąd ${response.status}`;
     } catch {
         return `Błąd ${response.status}`;
     }
@@ -130,6 +141,7 @@ function attestationPayload(credential: PublicKeyCredential) {
         id: credential.id,
         rawId: bufferToBase64Url(credential.rawId),
         type: credential.type,
+        clientExtensionResults: credential.getClientExtensionResults?.() ?? {},
         response: {
             attestationObject: bufferToBase64Url(response.attestationObject),
             clientDataJSON: bufferToBase64Url(response.clientDataJSON),
@@ -140,15 +152,19 @@ function attestationPayload(credential: PublicKeyCredential) {
 
 function assertionPayload(credential: PublicKeyCredential) {
     const response = credential.response as AuthenticatorAssertionResponse;
+    const userHandle = response.userHandle && response.userHandle.byteLength > 0
+        ? bufferToBase64Url(response.userHandle)
+        : undefined;
     return {
         id: credential.id,
         rawId: bufferToBase64Url(credential.rawId),
         type: credential.type,
+        clientExtensionResults: credential.getClientExtensionResults?.() ?? {},
         response: {
             authenticatorData: bufferToBase64Url(response.authenticatorData),
             clientDataJSON: bufferToBase64Url(response.clientDataJSON),
             signature: bufferToBase64Url(response.signature),
-            userHandle: response.userHandle ? bufferToBase64Url(response.userHandle) : null
+            ...(userHandle ? { userHandle } : {})
         }
     };
 }

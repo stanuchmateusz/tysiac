@@ -15,7 +15,7 @@ public sealed class PasskeyOptionsResult
 
 public class PasskeyException(string message) : Exception(message);
 
-public class PasskeyService(AppDbContext db, IMemoryCache cache, Fido2 fido2)
+public class PasskeyService(AppDbContext db, IMemoryCache cache, WebAuthnFactory webAuthn)
 {
     private static readonly TimeSpan CeremonyTtl = TimeSpan.FromMinutes(5);
 
@@ -38,7 +38,8 @@ public class PasskeyService(AppDbContext db, IMemoryCache cache, Fido2 fido2)
             userId = Guid.NewGuid();
         }
 
-        var options = fido2.RequestNewCredential(new RequestNewCredentialParams
+        var ceremonyContext = webAuthn.Current();
+        var options = ceremonyContext.CreateLibrary().RequestNewCredential(new RequestNewCredentialParams
         {
             User = new Fido2User
             {
@@ -56,7 +57,7 @@ public class PasskeyService(AppDbContext db, IMemoryCache cache, Fido2 fido2)
         });
 
         var requestId = Guid.NewGuid().ToString("N");
-        cache.Set(RegKey(requestId), new RegistrationCeremony(options, userId, displayName, existingUserId != null), CeremonyTtl);
+        cache.Set(RegKey(requestId), new RegistrationCeremony(options, userId, displayName, existingUserId != null, ceremonyContext), CeremonyTtl);
         return new PasskeyOptionsResult { RequestId = requestId, Creation = options };
     }
 
@@ -66,7 +67,7 @@ public class PasskeyService(AppDbContext db, IMemoryCache cache, Fido2 fido2)
             throw new PasskeyException("Ceremonia wygasła");
         cache.Remove(RegKey(requestId));
 
-        var created = await fido2.MakeNewCredentialAsync(new MakeNewCredentialParams
+        var created = await ceremony.WebAuthn.CreateLibrary().MakeNewCredentialAsync(new MakeNewCredentialParams
         {
             AttestationResponse = attestation,
             OriginalOptions = ceremony.Options,
@@ -107,29 +108,30 @@ public class PasskeyService(AppDbContext db, IMemoryCache cache, Fido2 fido2)
 
     public PasskeyOptionsResult BeginLogin()
     {
-        var options = fido2.GetAssertionOptions(new GetAssertionOptionsParams
+        var ceremonyContext = webAuthn.Current();
+        var options = ceremonyContext.CreateLibrary().GetAssertionOptions(new GetAssertionOptionsParams
         {
             AllowedCredentials = [],
             UserVerification = UserVerificationRequirement.Preferred
         });
         var requestId = Guid.NewGuid().ToString("N");
-        cache.Set(LoginKey(requestId), options, CeremonyTtl);
+        cache.Set(LoginKey(requestId), new LoginCeremony(options, ceremonyContext), CeremonyTtl);
         return new PasskeyOptionsResult { RequestId = requestId, Assertion = options };
     }
 
     public async Task<UserAccount> FinishLoginAsync(string requestId, AuthenticatorAssertionRawResponse assertion, CancellationToken ct = default)
     {
-        if (!cache.TryGetValue(LoginKey(requestId), out AssertionOptions? options) || options == null)
+        if (!cache.TryGetValue(LoginKey(requestId), out LoginCeremony? ceremony) || ceremony == null)
             throw new PasskeyException("Ceremonia wygasła");
         cache.Remove(LoginKey(requestId));
 
         var credential = await FindCredentialAsync(assertion.RawId, ct)
                          ?? throw new PasskeyException("Nieznany klucz");
 
-        var result = await fido2.MakeAssertionAsync(new MakeAssertionParams
+        var result = await ceremony.WebAuthn.CreateLibrary().MakeAssertionAsync(new MakeAssertionParams
         {
             AssertionResponse = assertion,
-            OriginalOptions = options,
+            OriginalOptions = ceremony.Options,
             StoredPublicKey = credential.PublicKey,
             StoredSignatureCounter = (uint)credential.SignCount,
             IsUserHandleOwnerOfCredentialIdCallback = (args, _) =>
@@ -161,5 +163,8 @@ public class PasskeyService(AppDbContext db, IMemoryCache cache, Fido2 fido2)
         CredentialCreateOptions Options,
         Guid UserId,
         string DisplayName,
-        bool ExistingUser);
+        bool ExistingUser,
+        WebAuthnCeremonyContext WebAuthn);
+
+    private sealed record LoginCeremony(AssertionOptions Options, WebAuthnCeremonyContext WebAuthn);
 }

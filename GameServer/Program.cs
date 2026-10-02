@@ -1,4 +1,3 @@
-using Fido2NetLib;
 using Fido2NetLib.Serialization;
 using GameServer;
 using GameServer.Data;
@@ -8,6 +7,7 @@ using GameServer.Services.Auth;
 using GameServer.Services.Bot;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
@@ -82,15 +82,19 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         }
     });
 builder.Services.AddAuthorization();
-
-var webAuthnOrigins = (builder.Configuration["WEBAUTHN_ORIGINS"] ?? "http://localhost:5173")
-    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-builder.Services.AddSingleton(new Fido2(new Fido2Configuration
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<WebAuthnFactory>();
+builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
-    RPID = builder.Configuration["WEBAUTHN_RP_ID"] ?? "localhost",
-    RPName = builder.Configuration["WEBAUTHN_RP_NAME"] ?? "Tysiac",
-    Origins = webAuthnOrigins.ToHashSet()
-}));
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var message = string.Join(" ", context.ModelState.Values
+            .SelectMany(entry => entry.Errors)
+            .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? error.Exception?.Message : error.ErrorMessage)
+            .Where(text => !string.IsNullOrWhiteSpace(text)));
+        return new BadRequestObjectResult(new { error = string.IsNullOrWhiteSpace(message) ? "Nieprawidłowe żądanie" : message });
+    };
+});
 
 builder.Services.AddControllers().AddJsonOptions(options =>
 {

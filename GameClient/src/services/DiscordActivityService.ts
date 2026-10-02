@@ -57,8 +57,11 @@ const getState = () => {
     return Math.random().toString(36).slice(2);
 };
 
+const hasDiscordFrame = (): boolean =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("frame_id");
+
 export const DiscordActivityService = {
-    isAvailable: (): boolean => !!clientId,
+    isAvailable: (): boolean => !!clientId && hasDiscordFrame(),
 
     isEmbedded: (): boolean => embedded,
 
@@ -68,8 +71,7 @@ export const DiscordActivityService = {
         }
 
         initPromise = (async () => {
-            if (!clientId) {
-                console.warn("VITE_DISCORD_CLIENT_ID is not defined, skipping Discord Activity initialization");
+            if (!clientId || !hasDiscordFrame()) {
                 return null;
             }
 
