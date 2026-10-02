@@ -50,6 +50,8 @@ public sealed class GameTrajectoryLogger
 
     public bool Enabled => _enabled;
 
+    public string LogDirectory => _dir;
+
     public void Append(object payload)
     {
         if (!_enabled) return;

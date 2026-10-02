@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using GameServer.Models.Enums;
 
 namespace GameServer.Models.impl;
@@ -16,6 +17,41 @@ public class Card : ICard
         Suit = suit;
         Points = CalculatePoints();
         ShortName = GetShortName();
+    }
+
+    public static bool TryFromShortName(string? shortName, [NotNullWhen(true)] out Card? card)
+    {
+        card = null;
+        if (string.IsNullOrWhiteSpace(shortName) || shortName.Length < 2)
+            return false;
+
+        var normalized = shortName.Trim().ToUpperInvariant();
+        var suit = normalized[^1] switch
+        {
+            'S' => CardSuit.Spades,
+            'C' => CardSuit.Clubs,
+            'H' => CardSuit.Hearts,
+            'D' => CardSuit.Diamonds,
+            _ => (CardSuit)0
+        };
+        if (suit == 0)
+            return false;
+
+        var rank = normalized[..^1] switch
+        {
+            "A" => CardRank.As,
+            "K" => CardRank.King,
+            "Q" => CardRank.Queen,
+            "J" => CardRank.Jack,
+            "10" => CardRank.Ten,
+            "9" => CardRank.Nine,
+            _ => (CardRank)0
+        };
+        if (rank == 0)
+            return false;
+
+        card = new Card(rank, suit);
+        return true;
     }
 
     private string GetShortName()

@@ -1,6 +1,8 @@
 import * as signalR from "@microsoft/signalr";
 import { adminTokenCookieName, getCookie } from "../utils/Cookies";
 import type {
+    AdminGameLogList,
+    AdminGameReplay,
     AdminGameSummary,
     AdminLobbySummary,
     AdminSpectatorContext,
@@ -90,6 +92,16 @@ export const AdminService = {
 
     offSpectatorUpdate: function (handler: (ctx: AdminSpectatorContext) => void) {
         this.connection?.off("AdminSpectatorUpdate", handler);
+    },
+
+    listGameLogs: async function (token: string): Promise<AdminGameLogList> {
+        await this.startConnection();
+        return await this.connection!.invoke<AdminGameLogList>("AdminListGameLogs", token);
+    },
+
+    getGameReplay: async function (token: string, gameId: string): Promise<AdminGameReplay> {
+        await this.startConnection();
+        return await this.connection!.invoke<AdminGameReplay>("AdminGetGameReplay", token, gameId);
     },
 };
 

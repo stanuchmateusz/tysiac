@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AdminService from "../services/AdminService";
-import type { AdminGameSummary, AdminLobbySummary, LobbyContext } from "./Models";
+import type { AdminGameLogList, AdminGameSummary, AdminLobbySummary, LobbyContext } from "./Models";
 import {
     adminTokenCookieName,
     deleteCookie,
     getCookie,
     setCookie,
 } from "../utils/Cookies";
-import { FaEye, FaSignOutAlt, FaSync } from "react-icons/fa";
+import { FaEye, FaPlay, FaSignOutAlt, FaSync } from "react-icons/fa";
 import FloatingWindow from "../components/FloatingWindow";
 
 const POLL_INTERVAL_MS = 5000;
@@ -32,7 +32,9 @@ const Admin = () => {
     const [authError, setAuthError] = useState<string | null>(null);
     const [lobbies, setLobbies] = useState<AdminLobbySummary[]>([]);
     const [games, setGames] = useState<AdminGameSummary[]>([]);
+    const [logList, setLogList] = useState<AdminGameLogList | null>(null);
     const [loading, setLoading] = useState(false);
+    const [logsLoading, setLogsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [selectedLobby, setSelectedLobby] = useState<LobbyContext | null>(null);
 
@@ -91,6 +93,23 @@ const Admin = () => {
         }
     }, [token, authenticated, handleAuthFailure]);
 
+    const fetchLogs = useCallback(async () => {
+        if (!token || !authenticated) return;
+        setLogsLoading(true);
+        try {
+            const list = await AdminService.listGameLogs(token);
+            setLogList(list);
+        } catch {
+            handleAuthFailure();
+        } finally {
+            setLogsLoading(false);
+        }
+    }, [token, authenticated, handleAuthFailure]);
+
+    const refreshAll = useCallback(async () => {
+        await Promise.all([fetchData(), fetchLogs()]);
+    }, [fetchData, fetchLogs]);
+
     useEffect(() => {
         const saved = getCookie(adminTokenCookieName);
         if (!saved) {
@@ -106,9 +125,10 @@ const Admin = () => {
     useEffect(() => {
         if (!authenticated || !token) return;
         fetchData();
+        fetchLogs();
         const interval = setInterval(fetchData, POLL_INTERVAL_MS);
         return () => clearInterval(interval);
-    }, [authenticated, token, fetchData]);
+    }, [authenticated, token, fetchData, fetchLogs]);
 
     const handleLogout = () => {
         deleteCookie(adminTokenCookieName);
@@ -170,12 +190,12 @@ const Admin = () => {
                 <h1 className="title text-2xl text-ink">Admin Panel</h1>
                 <div className="flex gap-2">
                     <button
-                        onClick={fetchData}
-                        disabled={loading}
+                        onClick={refreshAll}
+                        disabled={loading || logsLoading}
                         className="btn btn-secondary btn-icon"
                         title="Refresh"
                     >
-                        <FaSync className={loading ? "animate-spin" : ""} />
+                        <FaSync className={loading || logsLoading ? "animate-spin" : ""} />
                     </button>
                     <button
                         onClick={handleLogout}
@@ -281,6 +301,72 @@ const Admin = () => {
                             </tbody>
                         </table>
                     </div>
+                )}
+            </section>
+
+            <section className="panel p-5">
+                <h2 className="title text-xl text-ink mb-3">
+                    Recorded Games ({logList?.games.length ?? 0})
+                </h2>
+                {logsLoading && !logList ? (
+                    <p className="text-ink-muted text-sm italic">Loading logs...</p>
+                ) : !logList || logList.games.length === 0 ? (
+                    <p className="text-ink-muted text-sm italic">
+                        {logList && !logList.loggingEnabled
+                            ? "No recorded games. Trajectory logging is disabled (GAME_LOG_ENABLED)."
+                            : "No recorded games yet."}
+                    </p>
+                ) : (
+                    <>
+                        {!logList.loggingEnabled && (
+                            <p className="text-ink-muted text-xs mb-2">
+                                Logging is currently disabled; showing files already on disk.
+                            </p>
+                        )}
+                        <div className="overflow-x-auto rounded border border-paper-edge">
+                            <table className="data-table text-left text-ink">
+                                <thead>
+                                    <tr>
+                                        <th className="px-3 py-2">Started</th>
+                                        <th className="px-3 py-2">Code</th>
+                                        <th className="px-3 py-2">Mode</th>
+                                        <th className="px-3 py-2">Players</th>
+                                        <th className="px-3 py-2">Status</th>
+                                        <th className="px-3 py-2">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {logList.games.map((game) => (
+                                        <tr key={game.gameId}>
+                                            <td className="px-3 py-2 whitespace-nowrap">
+                                                {new Date(game.startedAt).toLocaleString()}
+                                            </td>
+                                            <td className="px-3 py-2 font-mono text-felt-600">{game.roomCode}</td>
+                                            <td className="px-3 py-2">{game.gameMode === 0 ? "Siadany" : "Standard"}</td>
+                                            <td className="px-3 py-2">
+                                                {game.players.map((p) => p.nickname).join(", ") || "—"}
+                                            </td>
+                                            <td className="px-3 py-2">
+                                                {game.finished
+                                                    ? game.winningTeams?.length
+                                                        ? `Won by ${game.winningTeams.join(", ")}`
+                                                        : "Finished"
+                                                    : "In progress"}
+                                            </td>
+                                            <td className="px-3 py-2">
+                                                <Link
+                                                    to={`/sys/panel/replay/${game.gameId}`}
+                                                    className="link inline-flex items-center gap-1"
+                                                >
+                                                    <FaPlay /> Replay
+                                                </Link>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </>
                 )}
             </section>
 

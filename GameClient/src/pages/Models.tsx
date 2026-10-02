@@ -81,6 +81,40 @@ export interface AdminSpectatorContext {
     teamRoundScores: Record<number, number>;
 }
 
+export interface AdminGameLogSummary {
+    gameId: string;
+    roomCode: string;
+    startedAt: string;
+    lastEventAt: string;
+    gameMode: number;
+    players: AdminGamePlayerSummary[];
+    finished: boolean;
+    finalScores: Record<string, number> | null;
+    winningTeams: string[] | null;
+}
+
+export interface AdminGameLogList {
+    loggingEnabled: boolean;
+    games: AdminGameLogSummary[];
+}
+
+export interface AdminReplayFrame {
+    ts: string;
+    eventType: string;
+    roundIdx: number;
+    stepIdx: number;
+    caption: string;
+    leaderConnectionId: string | null;
+    spectator: AdminSpectatorContext;
+}
+
+export interface AdminGameReplay {
+    gameId: string;
+    roomCode: string;
+    gameMode: number;
+    frames: AdminReplayFrame[];
+}
+
 export interface GameSettings {
     unlimitedWin: boolean;
     allowRaise: boolean;

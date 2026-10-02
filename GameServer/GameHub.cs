@@ -12,7 +12,7 @@ namespace GameServer;
 
 using Microsoft.AspNetCore.SignalR;
 
-public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAuthService adminAuthService, DiscordLobbyBridge discordLobbyBridge, NeuralBotPolicy botPolicy)
+public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAuthService adminAuthService, DiscordLobbyBridge discordLobbyBridge, NeuralBotPolicy botPolicy, ReplayLogReader replayLogReader)
     : Hub
 {
     private const string LeaveGameMethodName = "LeaveGame";
@@ -385,6 +385,21 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         var gameService = gameManager.GetRoom(roomCode);
         gameService?.RemoveAdminSpectator(Context.ConnectionId);
         return Task.CompletedTask;
+    }
+
+    public Task<AdminGameLogList> AdminListGameLogs(string token)
+    {
+        adminAuthService.ValidateToken(token);
+        return Task.FromResult(replayLogReader.ListGames());
+    }
+
+    public Task<AdminGameReplay> AdminGetGameReplay(string token, string gameId)
+    {
+        adminAuthService.ValidateToken(token);
+        var replay = replayLogReader.GetReplay(gameId);
+        if (replay == null)
+            throw new HubException("Replay not found");
+        return Task.FromResult(replay);
     }
 
     #endregion

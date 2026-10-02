@@ -53,6 +53,7 @@ public sealed record SeatHand
 {
     public int Seat { get; init; }
     public string PlayerId { get; init; } = "";
+    public string? Nickname { get; init; }
     public string? Team { get; init; }
     public bool IsBot { get; init; }
     public List<string> Hand { get; init; } = [];

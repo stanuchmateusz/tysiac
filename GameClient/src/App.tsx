@@ -10,6 +10,7 @@ import Lobby from './pages/Lobby';
 import Table from './pages/Table';
 import Admin from './pages/Admin';
 import AdminSpectate from './pages/AdminSpectate';
+import AdminReplay from './pages/AdminReplay';
 import { NotificationProvider } from './utils/NotificationContext';
 import Notifications from './components/modals/Notifications';
 import { useDiscordLayout } from './hooks/useDiscordLayout';
@@ -27,6 +28,7 @@ function AppShell() {
           <Route path="/game/:gameCode" element={<Table />} />
           <Route path="/sys/panel" element={<Admin />} />
           <Route path="/sys/panel/spectate/:gameCode" element={<AdminSpectate />} />
+          <Route path="/sys/panel/replay/:gameId" element={<AdminReplay />} />
           <Route path='/rules' element={<Rules />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />

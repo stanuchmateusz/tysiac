@@ -1010,6 +1010,7 @@ public partial class GameService
             {
                 Seat = i,
                 PlayerId = p.Id,
+                Nickname = p.Nickname,
                 Team = p.Team?.ToString(),
                 IsBot = p.IsBot,
                 Hand = p.Hand.Select(c => c.ShortName).ToList()
