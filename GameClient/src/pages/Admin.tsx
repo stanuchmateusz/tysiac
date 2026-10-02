@@ -10,8 +10,15 @@ import {
 } from "../utils/Cookies";
 import { FaEye, FaPlay, FaSignOutAlt, FaSync } from "react-icons/fa";
 import FloatingWindow from "../components/FloatingWindow";
+import AdminMatchStats, { formatMatchResult } from "../components/AdminMatchStats";
 
 const POLL_INTERVAL_MS = 5000;
+const PAGE_SIZES = [10, 25, 50, 100] as const;
+const LOG_FILTERS = [
+    { id: "finished", label: "Finished" },
+    { id: "unfinished", label: "Unfinished" },
+    { id: "all", label: "All" },
+] as const;
 
 const GAME_PHASES: Record<number, string> = {
     0: "Start",
@@ -37,6 +44,9 @@ const Admin = () => {
     const [logsLoading, setLogsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [selectedLobby, setSelectedLobby] = useState<LobbyContext | null>(null);
+    const [pageSize, setPageSize] = useState<(typeof PAGE_SIZES)[number]>(25);
+    const [logPage, setLogPage] = useState(0);
+    const [logFilter, setLogFilter] = useState<(typeof LOG_FILTERS)[number]["id"]>("finished");
 
     const handleAuthFailure = useCallback(() => {
         deleteCookie(adminTokenCookieName);
@@ -184,8 +194,17 @@ const Admin = () => {
         );
     }
 
+    const recordedGames = (logList?.games ?? []).filter((game) => {
+        if (logFilter === "finished") return game.finished;
+        if (logFilter === "unfinished") return !game.finished;
+        return true;
+    });
+    const recordedTotal = recordedGames.length;
+    const recordedPageCount = Math.max(1, Math.ceil(recordedTotal / pageSize));
+    const recordedPage = Math.min(logPage, recordedPageCount - 1);
+
     return (
-        <div className="w-full max-w-5xl mx-auto p-4 sm:p-6 flex flex-col gap-4">
+        <div className="w-full max-w-6xl mx-auto p-4 sm:p-6 flex flex-col gap-4">
             <header className="panel px-5 py-3 flex items-center justify-between">
                 <h1 className="title text-2xl text-ink">Admin Panel</h1>
                 <div className="flex gap-2">
@@ -323,6 +342,36 @@ const Admin = () => {
                                 Logging is currently disabled; showing files already on disk.
                             </p>
                         )}
+                        <AdminMatchStats games={logList.games} />
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                            {LOG_FILTERS.map((filter) => (
+                                <button
+                                    key={filter.id}
+                                    type="button"
+                                    className={`btn btn-sm ${logFilter === filter.id ? "btn-primary" : "btn-secondary"}`}
+                                    onClick={() => {
+                                        setLogFilter(filter.id);
+                                        setLogPage(0);
+                                    }}
+                                >
+                                    {filter.label}
+                                </button>
+                            ))}
+                        </div>
+                        {recordedGames.length === 0 ? (
+                            <p className="text-ink-muted text-sm italic">No games in this view.</p>
+                        ) : (
+                        <>
+                        <RecordedGamesPager
+                            total={recordedTotal}
+                            pageSize={pageSize}
+                            page={recordedPage}
+                            onPageSize={(size) => {
+                                setPageSize(size);
+                                setLogPage(0);
+                            }}
+                            onPage={setLogPage}
+                        />
                         <div className="overflow-x-auto rounded border border-paper-edge">
                             <table className="data-table text-left text-ink">
                                 <thead>
@@ -336,7 +385,7 @@ const Admin = () => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {logList.games.map((game) => (
+                                    {recordedGames.slice(recordedPage * pageSize, recordedPage * pageSize + pageSize).map((game) => (
                                         <tr key={game.gameId}>
                                             <td className="px-3 py-2 whitespace-nowrap">
                                                 {new Date(game.startedAt).toLocaleString()}
@@ -346,12 +395,8 @@ const Admin = () => {
                                             <td className="px-3 py-2">
                                                 {game.players.map((p) => p.nickname).join(", ") || "—"}
                                             </td>
-                                            <td className="px-3 py-2">
-                                                {game.finished
-                                                    ? game.winningTeams?.length
-                                                        ? `Won by ${game.winningTeams.join(", ")}`
-                                                        : "Finished"
-                                                    : "In progress"}
+                                            <td className="px-3 py-2 tabular-nums">
+                                                {formatMatchResult(game)}
                                             </td>
                                             <td className="px-3 py-2">
                                                 <Link
@@ -366,6 +411,18 @@ const Admin = () => {
                                 </tbody>
                             </table>
                         </div>
+                        <RecordedGamesPager
+                            total={recordedTotal}
+                            pageSize={pageSize}
+                            page={recordedPage}
+                            onPageSize={(size) => {
+                                setPageSize(size);
+                                setLogPage(0);
+                            }}
+                            onPage={setLogPage}
+                        />
+                        </>
+                        )}
                     </>
                 )}
             </section>
@@ -394,6 +451,63 @@ const Admin = () => {
                     </div>
                 </FloatingWindow>
             )}
+        </div>
+    );
+};
+
+const RecordedGamesPager = ({
+    total,
+    pageSize,
+    page,
+    onPageSize,
+    onPage,
+}: {
+    total: number;
+    pageSize: (typeof PAGE_SIZES)[number];
+    page: number;
+    onPageSize: (size: (typeof PAGE_SIZES)[number]) => void;
+    onPage: (page: number) => void;
+}) => {
+    const pageCount = Math.max(1, Math.ceil(total / pageSize));
+    const current = Math.min(page, pageCount - 1);
+    const from = total === 0 ? 0 : current * pageSize + 1;
+    const to = Math.min(total, (current + 1) * pageSize);
+
+    return (
+        <div className="flex flex-wrap items-center justify-between gap-3 my-3 text-sm text-ink-soft">
+            <div className="flex items-center gap-2">
+                <span>Per page</span>
+                {PAGE_SIZES.map((size) => (
+                    <button
+                        key={size}
+                        type="button"
+                        className={`btn btn-sm ${pageSize === size ? "btn-primary" : "btn-secondary"}`}
+                        onClick={() => onPageSize(size)}
+                    >
+                        {size}
+                    </button>
+                ))}
+            </div>
+            <div className="flex items-center gap-2">
+                <span className="tabular-nums">{from}–{to} of {total}</span>
+                <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={current <= 0}
+                    onClick={() => onPage(current - 1)}
+                >
+                    Prev
+                </button>
+                <span className="tabular-nums">{current + 1} / {pageCount}</span>
+                <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={current >= pageCount - 1}
+                    onClick={() => onPage(current + 1)}
+                >
+                    Next
+                </button>
+            </div>
         </div>
     );
 };

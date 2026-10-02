@@ -39,6 +39,31 @@ type SpectatorTableProps = {
     firstPlayerInCurrentTake: RefObject<string | null>;
 };
 
+const TEAM_ACCENTS = ["border-navy-light", "border-wine-light", "border-brass", "border-felt-400"];
+
+function teamKey(team: number | string | null | undefined): string | null {
+    if (team == null || team === "") return null;
+    if (typeof team === "number") return `Team${team + 1}`;
+    if (/^Team\d+$/.test(team)) return team;
+    const asNumber = Number(team);
+    if (!Number.isNaN(asNumber)) return `Team${asNumber + 1}`;
+    return team;
+}
+
+function teamLabel(key: string): string {
+    const match = /^Team(\d+)$/.exec(key);
+    return match ? `Team ${match[1]}` : key;
+}
+
+function roundPoints(scores: Record<string, number> | undefined, key: string): number {
+    if (!scores) return 0;
+    if (key in scores) return scores[key];
+    const match = /^Team(\d+)$/.exec(key);
+    if (!match) return 0;
+    const index = String(Number(match[1]) - 1);
+    return scores[index] ?? 0;
+}
+
 const SpectatorTable = ({ spectatorCtx, firstPlayerInCurrentTake }: SpectatorTableProps) => {
     const gameCtx = spectatorCtx.gameCtx;
     const players = spectatorCtx.players ?? [];
@@ -57,27 +82,53 @@ const SpectatorTable = ({ spectatorCtx, firstPlayerInCurrentTake }: SpectatorTab
         opponentRoundScore: 0,
     }), [spectatorCtx.players]);
 
+    const matchScores = useMemo(() => {
+        const groups = new Map<string, { names: string[]; score: number }>();
+        for (const view of players) {
+            const key = teamKey(view.team as number | string | null) ?? view.player.nickname;
+            const score = view.score?.[0] ?? 0;
+            const existing = groups.get(key);
+            if (existing) existing.names.push(view.player.nickname);
+            else groups.set(key, { names: [view.player.nickname], score });
+        }
+        return [...groups.entries()];
+    }, [players]);
+
+    const roundScores = spectatorCtx.teamRoundScores as unknown as Record<string, number> | undefined;
+
     if (!gameCtx) return null;
 
     return (
         <div className="flex-1 min-h-0 flex flex-col gap-2 sm:gap-3">
-            <div className="hud flex flex-wrap gap-4 items-center px-4 py-2 text-sm">
-                <div className="flex items-center gap-1.5">
-                    <FaCoins className="text-brass" />
-                    Bet: <span className="font-semibold text-brass-light tabular-nums">{gameCtx.currentBet}</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                    <FaStar className="text-brass" />
-                    Trump: {gameCtx.trumpSuit ? SUIT_ICONS[gameCtx.trumpSuit] : "—"}
-                </div>
-                <div className="text-paper/80">
-                    Phase: {GAME_PHASES[gameCtx.gamePhase] ?? gameCtx.gamePhase}
-                </div>
-                {Object.entries(spectatorCtx.teamRoundScores ?? {}).map(([team, score]) => (
-                    <div key={team} className="text-paper/80 tabular-nums">
-                        Team {team}: {score} pts
+            <div className="hud flex flex-wrap gap-3 items-center justify-between px-4 py-2 text-sm">
+                <div className="flex flex-wrap gap-4 items-center">
+                    <div className="flex items-center gap-1.5">
+                        <FaCoins className="text-brass" />
+                        Bet: <span className="font-semibold text-brass-light tabular-nums">{gameCtx.currentBet}</span>
                     </div>
-                ))}
+                    <div className="flex items-center gap-1.5">
+                        <FaStar className="text-brass" />
+                        Trump: {gameCtx.trumpSuit ? SUIT_ICONS[gameCtx.trumpSuit] : "—"}
+                    </div>
+                    <div className="text-paper/80">
+                        Phase: {GAME_PHASES[gameCtx.gamePhase] ?? gameCtx.gamePhase}
+                    </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    {matchScores.map(([key, group], index) => (
+                        <div
+                            key={key}
+                            className={`min-w-[8.5rem] rounded bg-black/25 border-l-4 px-2.5 py-1.5 ${TEAM_ACCENTS[index % TEAM_ACCENTS.length]}`}
+                        >
+                            <div className="flex items-baseline justify-between gap-3">
+                                <span className="text-xs font-semibold text-paper/70">{teamLabel(key)}</span>
+                                <span className="font-semibold text-paper tabular-nums text-xl leading-none">{group.score}</span>
+                            </div>
+                            <p className="text-[11px] text-paper/55 truncate">{group.names.join(", ")}</p>
+                            <p className="text-[11px] text-brass-light/80 tabular-nums">round {roundPoints(roundScores, key)}</p>
+                        </div>
+                    ))}
+                </div>
             </div>
 
             <div className="table-rail felt-bg rounded-[2rem] flex-1 relative flex items-center justify-center p-4 overflow-hidden">

@@ -87,6 +87,9 @@ const AdminReplay = () => {
         <div className="h-screen w-full flex flex-col p-2 sm:p-3 gap-2 sm:gap-3">
             <div className="hud px-4 py-2 text-center text-sm font-medium text-brass-light">
                 Replay — <span className="font-mono">{replay?.roomCode ?? gameId}</span>
+                {replay && replay.frames[replay.frames.length - 1]?.eventType !== "game_end" && (
+                    <span className="ml-3 text-brass-light/80">Unfinished — log stops before game over</span>
+                )}
                 <Link to="/sys/panel" className="ml-4 text-paper underline underline-offset-2 hover:text-brass-light">
                     Back to panel
                 </Link>
