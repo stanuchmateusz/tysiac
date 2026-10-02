@@ -20,6 +20,7 @@ class Sample:
     obs: dict
     action: str
     source: str | None = None
+    game_mode: str | None = None
 
 
 def iter_events(log_dir: str) -> Iterator[dict]:
@@ -88,7 +89,7 @@ def replay_game(events: list[dict]) -> Iterator[Sample]:
 
         obs = build_observation(ev, played, given)
         action = chosen_action_string(ev["action"], obs)
-        yield Sample(ev["gameId"], ev["phase"], ev["actor"]["isBot"], obs, action, ev.get("source"))
+        yield Sample(ev["gameId"], ev["phase"], ev["actor"]["isBot"], obs, action, ev.get("source"), ev.get("gameMode"))
 
         seat = ev["actor"]["seat"]
         if ev["action"]["type"] == "PlayCard":

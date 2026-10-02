@@ -1,3 +1,4 @@
+using GameServer.Models.Enums;
 using GameServer.Models.impl;
 using GameServer.Services.SelfPlay;
 
@@ -50,6 +51,14 @@ public class SelfPlayTests
 
         Assert.Equal(before, game.DescribeState());
         Assert.Contains(action, game.BuildBotObservation(bot).LegalActions);
+    }
+
+    [Fact]
+    public void HeuristicBots_FinishAStandardGame()
+    {
+        var game = SelfPlayRunner.Create(GameMode.Standard, 3, "standard");
+        var result = SelfPlayRunner.PlaySearchGame(game, new SelfPlayOptions { Determinizations = 0 }, new Random(4));
+        Assert.True(result.Finished, result.Error);
     }
 
     [Fact]
