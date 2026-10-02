@@ -79,13 +79,37 @@ public sealed class ReplayLogReader
             return null;
 
         var first = events[0];
+        var history = new Dictionary<string, List<int>>();
+        var frames = new List<AdminReplayFrame>(events.Count);
+        foreach (var ev in events)
+        {
+            if (ev.EventType == "round_end" && ev.Round != null)
+            {
+                foreach (var kv in ev.Round.TeamScoreAfter)
+                {
+                    if (!history.TryGetValue(kv.Key, out var totals))
+                    {
+                        totals = [];
+                        history[kv.Key] = totals;
+                    }
+                    totals.Add(kv.Value);
+                }
+            }
+            frames.Add(ToFrame(ev, CopyHistory(history)));
+        }
+
         return new AdminGameReplay
         {
             GameId = first.GameId,
             RoomCode = first.RoomCode,
             GameMode = ParseGameMode(first.GameMode),
-            Frames = events.Select(ToFrame).ToList()
+            Frames = frames
         };
+    }
+
+    private static Dictionary<string, List<int>> CopyHistory(Dictionary<string, List<int>> source)
+    {
+        return source.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
     }
 
     private string ComputeCacheKey()
@@ -188,7 +212,7 @@ public sealed class ReplayLogReader
         };
     }
 
-    private static AdminReplayFrame ToFrame(GameLogEvent ev)
+    private static AdminReplayFrame ToFrame(GameLogEvent ev, Dictionary<string, List<int>> scoreHistory)
     {
         var oracle = ev.Oracle!;
         var players = BuildPlayers(oracle);
@@ -247,7 +271,8 @@ public sealed class ReplayLogReader
             StepIdx = ev.StepIdx,
             Caption = BuildCaption(ev, names),
             LeaderConnectionId = ResolveLeaderConnectionId(oracle),
-            Spectator = spectator
+            Spectator = spectator,
+            ScoreHistory = scoreHistory
         };
     }
 
@@ -277,6 +302,7 @@ public sealed class ReplayLogReader
                 {
                     Player = player,
                     Hand = player.Hand.ToList(),
+                    HandCount = player.Hand.Count,
                     Team = team,
                     Score = stack
                 };

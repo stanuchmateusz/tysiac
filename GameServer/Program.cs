@@ -31,6 +31,7 @@ builder.Services.AddControllers();
 // builder.Services.AddSingleton<IGameManager,GameManager>();
 builder.Services.AddSingleton<GameTrajectoryLogger>();
 builder.Services.AddSingleton<ReplayLogReader>();
+builder.Services.AddSingleton<TableStore>();
 builder.Services.AddSingleton(sp => new NeuralBotPolicy(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton<GameManager>();
 builder.Services.AddSingleton<LobbyManager>();

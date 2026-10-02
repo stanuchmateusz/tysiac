@@ -70,6 +70,7 @@ export interface AdminGameSummary {
 export interface AdminSpectatorPlayerView {
     player: Player;
     hand: Card[];
+    handCount?: number;
     team: number | null;
     score: number[];
 }
@@ -106,6 +107,7 @@ export interface AdminReplayFrame {
     caption: string;
     leaderConnectionId: string | null;
     spectator: AdminSpectatorContext;
+    scoreHistory?: Record<string, number[]>;
 }
 
 export interface AdminGameReplay {
@@ -136,7 +138,9 @@ export interface GameContext {
     gameMode: number;
     disconnectedPlayers: Player[];
     passedPlayers: Player[];
-    takeWinner: Player | null; //Not null only when gamePhase is 5 (ShowTable) 
+    takeWinner: Player | null; //Not null only when gamePhase is 5 (ShowTable)
+    gameId?: string;
+    isPublic?: boolean;
 }
 
 export interface GameUserContext {

@@ -38,4 +38,6 @@ public sealed class AdminReplayFrame
     public required string Caption { get; init; }
     public string? LeaderConnectionId { get; init; }
     public required AdminSpectatorContext Spectator { get; init; }
+    /// <summary>Team name to match totals after each finished round, oldest first.</summary>
+    public Dictionary<string, List<int>> ScoreHistory { get; init; } = [];
 }

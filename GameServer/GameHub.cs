@@ -20,6 +20,8 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
     private const string UpdateMethodName = "UpdateContext";
     private const string RoundSummaryMethodName = "RoundSummary";
     private const string AdminSpectatorUpdateMethodName = "AdminSpectatorUpdate";
+    private const string PublicSpectatorUpdateMethodName = "PublicSpectatorUpdate";
+    private const string RematchReadyMethodName = "RematchReady";
 
     private const string KickedMethodName = "Kicked";
     private const string LobbyJoinedMethodName = "RoomJoined";
@@ -402,6 +404,115 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         return Task.FromResult(replay);
     }
 
+    public Task<AdminGameReplay> GetFinishedReplay(string gameId)
+    {
+        var replay = replayLogReader.GetReplay(gameId);
+        if (replay == null)
+            throw new HubException("Brak zapisu tej partii");
+        if (replay.Frames.Count == 0 || replay.Frames[^1].EventType != "game_end")
+            throw new HubException("Ta partia nie została dokończona");
+        return Task.FromResult(replay);
+    }
+
+    public async Task WatchGame(string roomCode)
+    {
+        var gameService = gameManager.GetRoom(roomCode);
+        if (gameService == null)
+            throw new HubException(GameNotFoundExceptionMessage);
+        if (!gameService.IsPublic)
+            throw new HubException("Ten stół nie jest publiczny");
+
+        gameService.AddPublicSpectator(Context.ConnectionId);
+        await Clients.Caller.SendAsync(PublicSpectatorUpdateMethodName, gameService.GetWatchState());
+    }
+
+    public Task StopWatching(string roomCode)
+    {
+        gameManager.GetRoom(roomCode)?.RemovePublicSpectator(Context.ConnectionId);
+        return Task.CompletedTask;
+    }
+
+    public async Task Rematch(string roomCode)
+    {
+        var table = gameManager.GetRoom(roomCode);
+        if (table == null)
+            throw new HubException(GameNotFoundExceptionMessage);
+        if (table.CurrentPhase != GamePhase.GameOver)
+            throw new HubException("Gra jeszcze trwa");
+
+        var caller = table.GetPlayerFromRoom(Context.ConnectionId);
+        if (caller == null)
+            throw new HubException(PlayerNotFoundExceptionMessage + roomCode);
+
+        var humans = table.Players
+            .Where(player => !player.IsBot
+                             && !string.IsNullOrEmpty(player.ConnectionId)
+                             && player.ConnectionId != "NULL"
+                             && !table.IsPlayerDisconnected(player))
+            .ToList();
+        if (humans.Count == 0)
+            throw new HubException("Brak graczy do rewanżu");
+
+        var newCode = table.GetOrCreateRematch(() => CreateRematchLobby(table, humans));
+        foreach (var human in humans)
+        {
+            await Groups.AddToGroupAsync(human.ConnectionId, newCode);
+            await Clients.Client(human.ConnectionId).SendAsync(RematchReadyMethodName, newCode);
+        }
+
+        gameManager.RemoveRoom(roomCode);
+    }
+
+    private string CreateRematchLobby(GameService table, List<IPlayer> humans)
+    {
+        var ordered = table.SeatedPlayers;
+        var hostSrc = humans.FirstOrDefault(player => player.ConnectionId == Context.ConnectionId) ?? humans[0];
+        var host = CopyHuman(hostSrc);
+        var code = lobbyManager.CreateRoom(host, table.IsPublic);
+        var lobby = lobbyManager.GetRoom(code);
+        lobby.UpdateGameSettings(new GameSettings
+        {
+            UnlimitedWin = table.Settings.UnlimitedWin,
+            AllowRaise = table.Settings.AllowRaise,
+            GameMode = table.Settings.GameMode
+        });
+
+        var copies = new List<(IPlayer Source, IPlayer Copy)> { (hostSrc, host) };
+        foreach (var source in ordered)
+        {
+            if (ReferenceEquals(source, hostSrc))
+                continue;
+            if (source.IsBot)
+            {
+                var bot = new AIPlayer(source.Nickname);
+                lobbyManager.JoinRoom(code, bot);
+                copies.Add((source, bot));
+                continue;
+            }
+            if (!humans.Contains(source))
+                continue;
+            var human = CopyHuman(source);
+            lobbyManager.JoinRoom(code, human);
+            copies.Add((source, human));
+        }
+
+        if (table.Settings.GameMode == GameMode.Siadany)
+        {
+            foreach (var (source, copy) in copies)
+            {
+                if (source.Team == Team.Team1)
+                    LobbyManager.AddToTeam1(lobby, copy);
+                else if (source.Team == Team.Team2)
+                    LobbyManager.AddToTeam2(lobby, copy);
+            }
+        }
+
+        return code;
+    }
+
+    private static HumanPlayer CopyHuman(IPlayer source) =>
+        new(source.ConnectionId, source.Nickname, source.Id, source.Avatar);
+
     #endregion
 
     #region Game Actions
@@ -605,6 +716,18 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         }
     }
 
+    private async Task NotifyPublicSpectators(GameService gameService)
+    {
+        if (!gameService.HasPublicSpectators)
+            return;
+
+        var watchCtx = gameService.GetWatchState();
+        foreach (var connId in gameService.PublicSpectators)
+        {
+            await Clients.Client(connId).SendAsync(PublicSpectatorUpdateMethodName, watchCtx);
+        }
+    }
+
     private async Task NotifyUpdatedGameState(GameService gameService)
     {
         var gameContext = gameService.GetGameState();
@@ -618,6 +741,8 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         }
 
         await NotifyAdminSpectators(gameService);
+        await NotifyPublicSpectators(gameService);
+        gameManager.Save(gameService);
 
         while (gameService.CurrentPhase is GamePhase.IncreaseBet or GamePhase.Playing or GamePhase.CardDistribution or GamePhase.Auction)
         {
@@ -645,6 +770,8 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
                 }
 
                 await NotifyAdminSpectators(gameService);
+                await NotifyPublicSpectators(gameService);
+                gameManager.Save(gameService);
 
                 if (gameService.CurrentPhase == GamePhase.GameOver)
                 {

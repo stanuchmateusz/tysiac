@@ -1,3 +1,4 @@
+import { useState } from "react";
 import ScoreTable from "../ScoreTable";
 import Avatar from "../Avatar";
 import type { Player } from "../../pages/Models";
@@ -6,10 +7,14 @@ interface EndGameModalProps {
     open: boolean;
     gameUserCtx: any;
     gameMode?: number;
+    gameId?: string;
     onLeave: () => void;
+    onReplay?: () => void;
+    onRematch?: () => void;
 }
 
-const EndGameModal: React.FC<EndGameModalProps> = ({ open, gameUserCtx, gameMode, onLeave }) => {
+const EndGameModal: React.FC<EndGameModalProps> = ({ open, gameUserCtx, gameMode, gameId, onLeave, onReplay, onRematch }) => {
+    const [copied, setCopied] = useState(false);
     if (!open) return null;
 
     const isSiadanyMode = gameMode === 0;
@@ -105,9 +110,35 @@ const EndGameModal: React.FC<EndGameModalProps> = ({ open, gameUserCtx, gameMode
                     <ScoreTable gameUserCtx={gameUserCtx} gameMode={gameMode} />
                 </div>
 
-                <button className="btn btn-danger btn-lg" onClick={onLeave}>
-                    Wyjdź z gry
-                </button>
+                <div className="flex flex-wrap justify-center gap-2">
+                    {gameId && onReplay && (
+                        <button className="btn btn-primary btn-lg" onClick={onReplay}>
+                            Obejrzyj
+                        </button>
+                    )}
+                    {gameId && (
+                        <button
+                            className="btn btn-secondary btn-lg"
+                            onClick={() => {
+                                const link = `${window.location.origin}/replay/${gameId}`;
+                                navigator.clipboard.writeText(link).then(() => {
+                                    setCopied(true);
+                                    window.setTimeout(() => setCopied(false), 2000);
+                                }).catch(() => undefined);
+                            }}
+                        >
+                            {copied ? "Skopiowano" : "Kopiuj link"}
+                        </button>
+                    )}
+                    {onRematch && (
+                        <button className="btn btn-secondary btn-lg" onClick={onRematch}>
+                            Rewanż
+                        </button>
+                    )}
+                    <button className="btn btn-danger btn-lg" onClick={onLeave}>
+                        Wyjdź z gry
+                    </button>
+                </div>
             </div>
         </div>
     );

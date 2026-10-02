@@ -37,6 +37,7 @@ const SEAT_LAYOUTS: Record<number, Array<{ position: string; cardDirection: "nor
 type SpectatorTableProps = {
     spectatorCtx: AdminSpectatorContext;
     firstPlayerInCurrentTake: RefObject<string | null>;
+    hideHands?: boolean;
 };
 
 const TEAM_ACCENTS = ["border-navy-light", "border-wine-light", "border-brass", "border-felt-400"];
@@ -64,7 +65,7 @@ function roundPoints(scores: Record<string, number> | undefined, key: string): n
     return scores[index] ?? 0;
 }
 
-const SpectatorTable = ({ spectatorCtx, firstPlayerInCurrentTake }: SpectatorTableProps) => {
+const SpectatorTable = ({ spectatorCtx, firstPlayerInCurrentTake, hideHands = false }: SpectatorTableProps) => {
     const gameCtx = spectatorCtx.gameCtx;
     const players = spectatorCtx.players ?? [];
     const layout = SEAT_LAYOUTS[players.length] ?? [];
@@ -140,7 +141,8 @@ const SpectatorTable = ({ spectatorCtx, firstPlayerInCurrentTake }: SpectatorTab
                             key={playerView.player.connectionId}
                             player={playerView.player}
                             position={seat.position}
-                            cards={playerView.hand}
+                            cards={hideHands ? undefined : playerView.hand}
+                            cardCount={hideHands ? (playerView.handCount ?? playerView.hand.length) : 0}
                             cardDirection={seat.cardDirection}
                             highlightGold={gameCtx.currentPlayer?.connectionId === playerView.player.connectionId}
                             hasPassed={gameCtx.gamePhase === 1 && !!gameCtx.passedPlayers?.find(
@@ -160,7 +162,7 @@ const SpectatorTable = ({ spectatorCtx, firstPlayerInCurrentTake }: SpectatorTab
                 </div>
             </div>
 
-            {spectatorCtx.remainingDeck && spectatorCtx.remainingDeck.length > 0 && (
+            {!hideHands && spectatorCtx.remainingDeck && spectatorCtx.remainingDeck.length > 0 && (
                 <div className="hud px-4 py-3">
                     <p className="text-paper/60 text-xs mb-2">
                         Remaining deck ({spectatorCtx.remainingDeck.length} cards)

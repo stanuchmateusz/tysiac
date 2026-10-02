@@ -76,8 +76,13 @@ const Table = () => {
             }, 8000);
         }
 
+        const handleRematchReady = (code: string) => {
+            navigate("/lobby/" + code, { replace: true });
+        };
+
         connection.on("UpdateContext", handleUpdate);
         connection.on("RoundSummary", handleRoundSummary);
+        connection.on("RematchReady", handleRematchReady);
 
         //Get game ctx -> backend returns UpdateContext
         if (connection.state === "Connected") {
@@ -94,6 +99,7 @@ const Table = () => {
         return () => {
             connection.off("UpdateContext", handleUpdate);
             connection.off("RoundSummary", handleRoundSummary);
+            connection.off("RematchReady", handleRematchReady);
         };
 
     }, [GameService.connection]);
@@ -312,7 +318,14 @@ const Table = () => {
                 open={showEndGameModal}
                 gameUserCtx={gameUserCtx}
                 gameMode={gameCtx?.gameMode}
+                gameId={gameCtx?.gameId}
                 onLeave={handleLeaveRoom}
+                onReplay={gameCtx?.gameId ? () => navigate("/replay/" + gameCtx.gameId) : undefined}
+                onRematch={() => {
+                    GameService.connection?.invoke("Rematch", gameCode).catch(() => {
+                        notify({ message: "Nie udało się rozpocząć rewanżu.", type: "error" });
+                    });
+                }}
             />
             <ScoreModal
                 open={showScoreModal && !showEndGameModal}
@@ -361,6 +374,14 @@ const Table = () => {
                         isMyTurn={isCurrentPlayer}
                         showScores={() => setShowScoreModal(s => !s)}
                         handleLeaveRoom={handleLeaveRoom}
+                        onCopyWatch={gameCtx?.isPublic ? () => {
+                            const link = `${window.location.origin}/watch/${gameCode}`;
+                            navigator.clipboard.writeText(link).then(() => {
+                                notify({ message: "Skopiowano link do oglądania.", type: "success" });
+                            }).catch(() => {
+                                notify({ message: "Nie udało się skopiować linku.", type: "error" });
+                            });
+                        } : undefined}
                     />
                     <div className={`table-rail felt-bg w-full flex-1 min-h-0 flex relative overflow-hidden ${isCompact ? "rounded-2xl" : "rounded-[2rem]"}`}>
                     <div className={`w-full flex-1 flex ${isCompact ? "scale-[0.88] origin-top" : ""}`}>

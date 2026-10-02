@@ -1,6 +1,6 @@
 import * as signalR from "@microsoft/signalr"
 import { getCookie, userIdCookieName } from "../utils/Cookies";
-import type { PublicLobbySummary } from "../pages/Models";
+import type { AdminGameReplay, AdminSpectatorContext, PublicLobbySummary } from "../pages/Models";
 import { getSelectedAvatar } from "../utils/Avatars";
 
 const url = import.meta.env.VITE_BACKEND_URL
@@ -49,6 +49,19 @@ export const GameService = {
     startConnection: async function () {
         if (this.connection && this.connection.state === signalR.HubConnectionState.Disconnected) {
             await this.connection.start()
+        }
+    },
+    ensureStarted: async function () {
+        this.initConnection();
+        const state = this.connection?.state;
+        if (state === signalR.HubConnectionState.Reconnecting || state === signalR.HubConnectionState.Connecting) {
+            await this.connection?.stop().catch(() => undefined);
+            this.connection = null;
+            this.initConnection();
+        }
+        await this.startConnection();
+        if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+            throw new Error("Connection is not established");
         }
     },
     stopConnection: async function () {
@@ -124,6 +137,29 @@ export const GameService = {
         if (this.connection) {
             this.connection.off("RoomJoined");
         }
+    },
+    getFinishedReplay: async function (gameId: string): Promise<AdminGameReplay> {
+        if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+            throw new Error("Connection is not established");
+        }
+        return await this.connection.invoke<AdminGameReplay>("GetFinishedReplay", gameId);
+    },
+    watchGame: async function (roomCode: string) {
+        if (!this.connection || this.connection.state !== signalR.HubConnectionState.Connected) {
+            throw new Error("Connection is not established");
+        }
+        await this.connection.invoke("WatchGame", roomCode);
+    },
+    stopWatching: async function (roomCode: string) {
+        if (this.connection && this.connection.state === signalR.HubConnectionState.Connected) {
+            await this.connection.invoke("StopWatching", roomCode);
+        }
+    },
+    onPublicSpectatorUpdate: function (callback: (ctx: AdminSpectatorContext) => void) {
+        this.connection?.on("PublicSpectatorUpdate", callback);
+    },
+    offPublicSpectatorUpdate: function (callback: (ctx: AdminSpectatorContext) => void) {
+        this.connection?.off("PublicSpectatorUpdate", callback);
     }
 };
 export default GameService;

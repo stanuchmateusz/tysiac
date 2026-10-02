@@ -111,6 +111,32 @@ public class ReplayLogReaderTests
     }
 
     [Fact]
+    public void GetReplay_ScoreHistoryGrowsOnRoundEnd()
+    {
+        using var tmp = new TempLogDir();
+        var gameId = "scorehistory00000000000000000000";
+        WriteJsonl(Path.Combine(tmp.Path, "2026-10-02.jsonl"),
+            Event("round_start", gameId, "ABCD", 0, DateTimeOffset.Parse("2026-10-02T00:00:00Z"), phase: "Auction", bet: 100),
+            Event("round_end", gameId, "ABCD", 1, DateTimeOffset.Parse("2026-10-02T00:05:00Z"), phase: "Auction", bet: 100,
+                roundOutcome: new RoundOutcome
+                {
+                    TeamScoreAfter = new Dictionary<string, int> { ["Team1"] = 120, ["Team2"] = 0 }
+                }),
+            Event("round_end", gameId, "ABCD", 2, DateTimeOffset.Parse("2026-10-02T00:10:00Z"), phase: "GameOver", bet: 110,
+                roundOutcome: new RoundOutcome
+                {
+                    TeamScoreAfter = new Dictionary<string, int> { ["Team1"] = 240, ["Team2"] = 60 }
+                }));
+
+        var replay = new ReplayLogReader(tmp.Path).GetReplay(gameId);
+        Assert.NotNull(replay);
+        Assert.Empty(replay!.Frames[0].ScoreHistory);
+        Assert.Equal(new[] { 120 }, replay.Frames[1].ScoreHistory["Team1"]);
+        Assert.Equal(new[] { 120, 240 }, replay.Frames[2].ScoreHistory["Team1"]);
+        Assert.Equal(new[] { 0, 60 }, replay.Frames[2].ScoreHistory["Team2"]);
+    }
+
+    [Fact]
     public void DisplayName_FallsBackWithoutNickname()
     {
         Assert.Equal("Seat 1", ReplayLogReader.DisplayName(new SeatHand { Seat = 1, IsBot = false }));
@@ -135,7 +161,8 @@ public class ReplayLogReaderTests
         List<int>? turnQueue = null,
         string? trump = null,
         string? nickname0 = null,
-        string? nickname2 = null)
+        string? nickname2 = null,
+        RoundOutcome? roundOutcome = null)
     {
         return new GameLogEvent
         {
@@ -151,6 +178,7 @@ public class ReplayLogReaderTests
                 : null,
             Action = action,
             Trick = trick,
+            Round = roundOutcome,
             Game = game,
             Oracle = new OracleState
             {

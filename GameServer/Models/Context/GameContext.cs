@@ -24,5 +24,6 @@ public class GameContext(
     public HashSet<IPlayer> DisconnectedPlayers { get; } = disconnectedPlayers;
     public HashSet<IPlayer> PassedPlayers { get; } = passedPlayers;
     public IPlayer? TakeWinner { get; } = takeWinner;
-
+    public string GameId { get; init; } = "";
+    public bool IsPublic { get; init; }
 }

@@ -9,9 +9,35 @@ using Serilog;
 
 namespace GameServer.Services;
 
-public class GameManager(GameTrajectoryLogger trajectoryLogger)
+public class GameManager
 {
-    private readonly Dictionary<string,GameService> _tables = new();
+    private readonly GameTrajectoryLogger _trajectoryLogger;
+    private readonly TableStore _tableStore;
+    private readonly Dictionary<string, GameService> _tables = new();
+
+    public GameManager(GameTrajectoryLogger trajectoryLogger, TableStore tableStore)
+    {
+        _trajectoryLogger = trajectoryLogger;
+        _tableStore = tableStore;
+        foreach (var saved in tableStore.LoadAll())
+        {
+            try
+            {
+                var game = GameService.FromPersisted(saved, trajectoryLogger);
+                if (_tables.ContainsKey(game.RoomCode))
+                {
+                    Log.Warning("Skipping restored room {RoomCode}: code already loaded", game.RoomCode);
+                    continue;
+                }
+                _tables[game.RoomCode] = game;
+                Log.Information("Restored room {RoomCode} in phase {Phase}", game.RoomCode, game.CurrentPhase);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Failed to restore room {RoomCode}", saved.RoomCode);
+            }
+        }
+    }
 
     /// <summary>
     /// Creates a new game instance based on the provided lobby context and adds it to the collection of active games.
@@ -20,8 +46,9 @@ public class GameManager(GameTrajectoryLogger trajectoryLogger)
     /// This typically includes player information and the unique room code.</param>
     public void CreateNewGame(LobbyContext lobbyContext)
     {
-        var newGameService = new GameService(lobbyContext, trajectoryLogger);
-        _tables.Add(lobbyContext.Code,newGameService);
+        var newGameService = new GameService(lobbyContext, _trajectoryLogger);
+        _tables.Add(lobbyContext.Code, newGameService);
+        Save(newGameService);
     }
     
     /// <summary>
@@ -44,6 +71,19 @@ public class GameManager(GameTrajectoryLogger trajectoryLogger)
         foreach (var table in _tables.Values)
         {
             table.RemoveAdminSpectator(connectionId);
+            table.RemovePublicSpectator(connectionId);
+        }
+    }
+
+    public void Save(GameService game)
+    {
+        try
+        {
+            _tableStore.Save(game.ExportPersisted());
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to persist room {RoomCode}", game.RoomCode);
         }
     }
     
@@ -57,13 +97,15 @@ public class GameManager(GameTrajectoryLogger trajectoryLogger)
         if (!_tables.Remove(roomCode))
         {
             Log.Warning("Attempted to remove non-existing room with code: {RoomCode}", roomCode);
+            return;
         }
+        _tableStore.Delete(roomCode);
     }
     
     /// <summary>
     /// Handles the disconnection of a player identified by their connection ID.
-    /// Pauses any active games the player was part of. If, after a player's disconnection,
-    /// a game room becomes empty (all players have left), that room is removed.
+    /// Pauses any active games the player was part of and writes a checkpoint.
+    /// The room stays in memory so a Discord reconnect can find it. Explicit leave still removes it.
     /// </summary>
     /// <param name="contextConnectionId">The connection ID of the player who disconnected.</param>
     /// <returns>A list of <see cref="GameService"/> instances representing the games
@@ -78,9 +120,7 @@ public class GameManager(GameTrajectoryLogger trajectoryLogger)
         {
             var player = table.GetPlayerFromRoom(contextConnectionId);
             table.PauseGame(player ?? throw new InvalidOperationException("Player got removed from table!"));
-            if (!table.AllPlayersLeft()) continue;
-            Log.Information("All players disconnected from room {RoomCode} - Removing the room", table.RoomCode);
-            RemoveRoom(table.RoomCode);
+            Save(table);
         }
 
         return activeGamesWithUser;

@@ -10,8 +10,10 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://0.0.0.0:5000
+      GAME_STATE_DIR: /data/game-state
     volumes:
       - ${GAME_LOG_HOST_DIR:-./game-logs}:/data/game-logs
+      - ${GAME_STATE_HOST_DIR:-./game-state}:/data/game-state
       - ${AI_MODEL_HOST_DIR:-./ml/models}:/data/ai-models:ro
     restart: unless-stopped
 

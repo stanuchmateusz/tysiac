@@ -11,6 +11,7 @@ import {
 import { FaEye, FaPlay, FaSignOutAlt, FaSync } from "react-icons/fa";
 import FloatingWindow from "../components/FloatingWindow";
 import AdminMatchStats, { formatMatchResult } from "../components/AdminMatchStats";
+import AdminLeaderboard from "../components/AdminLeaderboard";
 
 const POLL_INTERVAL_MS = 5000;
 const PAGE_SIZES = [10, 25, 50, 100] as const;
@@ -343,6 +344,7 @@ const Admin = () => {
                             </p>
                         )}
                         <AdminMatchStats games={logList.games} />
+                        <AdminLeaderboard games={logList.games} />
                         <div className="flex flex-wrap items-center gap-2 mb-1">
                             {LOG_FILTERS.map((filter) => (
                                 <button

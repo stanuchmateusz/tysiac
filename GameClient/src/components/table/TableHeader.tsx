@@ -12,11 +12,12 @@ type TableHeaderProps = {
     isMyTurn?: boolean;
     showScores: () => void;
     handleLeaveRoom: () => void;
+    onCopyWatch?: () => void;
 };
 
 const RED_SUITS = [3, 4];
 
-const TableHeader: React.FC<TableHeaderProps> = ({ gameCtx, gameUserCtx, isMyTurn, showScores, handleLeaveRoom }) => {
+const TableHeader: React.FC<TableHeaderProps> = ({ gameCtx, gameUserCtx, isMyTurn, showScores, handleLeaveRoom, onCopyWatch }) => {
     const trump = gameCtx?.trumpSuit;
     const me = gameUserCtx?.me;
     return (
@@ -49,6 +50,11 @@ const TableHeader: React.FC<TableHeaderProps> = ({ gameCtx, gameUserCtx, isMyTur
                     </div>
                 )}
                 <Timer />
+                {gameCtx?.isPublic && onCopyWatch && (
+                    <button onClick={onCopyWatch} className="btn btn-ghost btn-sm" aria-label="Kopiuj link do oglądania">
+                        Oglądaj
+                    </button>
+                )}
                 <button onClick={showScores} className="btn btn-ghost btn-sm" aria-label="Wyniki">
                     <FaChartLine /> Wyniki
                 </button>

@@ -7,6 +7,7 @@ public class AdminSpectatorPlayerView
 {
     public required IPlayerBase Player { get; set; }
     public List<ICard> Hand { get; set; } = [];
+    public int HandCount { get; set; }
     public Team? Team { get; set; }
     public Stack<int> Score { get; set; } = new();
 }

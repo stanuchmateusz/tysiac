@@ -34,12 +34,19 @@ public partial class GameService
 
     public GamePhase CurrentPhase { get; set; } = GamePhase.Start;
     public string RoomCode { get; }
+    public string GameId => _gameId;
+    public bool IsPublic { get; private set; }
+    public IGameSettings Settings => settings;
+    public IReadOnlyList<IPlayer> SeatedPlayers => _orderedPlayers;
     private HashSet<IPlayer> DisconnectedPlayers { get; set; } = [];
     private readonly HashSet<string> _adminSpectators = new();
+    private readonly HashSet<string> _publicSpectators = new();
     private readonly int _humanPlayersCount;
     private readonly IGameSettings settings;
     private readonly GameTrajectoryLogger? _trajectoryLogger;
-    private readonly string _gameId = Guid.NewGuid().ToString("N");
+    private string _gameId = Guid.NewGuid().ToString("N");
+    private string? _rematchCode;
+    private readonly object _rematchGate = new();
     private int _roundIdx;
     private int _stepIdx;
     private bool _logSuspended;
@@ -48,6 +55,7 @@ public partial class GameService
     public GameService(LobbyContext lobbyCtx, GameTrajectoryLogger? trajectoryLogger = null)
     {
         RoomCode = lobbyCtx.Code;
+        IsPublic = lobbyCtx.IsPublic;
         settings = lobbyCtx.GameSettings;
         Players = [.. lobbyCtx.Players];
         _humanPlayersCount = Players.Count(player => !player.IsBot);
@@ -347,7 +355,11 @@ public partial class GameService
                 DisconnectedPlayers,
                 Round.Pass,
                 CurrentPhase == GamePhase.ShowTable ? DetermineTakeWinner() : null
-            );
+            )
+        {
+            GameId = _gameId,
+            IsPublic = IsPublic
+        };
     }
     /// <summary>
     /// Retrieves the context for a specific player, including their identity, teammate, adjacent players,
@@ -427,6 +439,26 @@ public partial class GameService
 
     public void RemoveAdminSpectator(string connectionId) => _adminSpectators.Remove(connectionId);
 
+    public bool HasPublicSpectators => _publicSpectators.Count > 0;
+    public IReadOnlyCollection<string> PublicSpectators => _publicSpectators;
+
+    public void AddPublicSpectator(string connectionId) => _publicSpectators.Add(connectionId);
+
+    public void RemovePublicSpectator(string connectionId) => _publicSpectators.Remove(connectionId);
+
+    public bool IsPlayerDisconnected(IPlayer player) => DisconnectedPlayers.Contains(player);
+
+    public string GetOrCreateRematch(Func<string> create)
+    {
+        lock (_rematchGate)
+        {
+            if (_rematchCode != null)
+                return _rematchCode;
+            _rematchCode = create();
+            return _rematchCode;
+        }
+    }
+
     public AdminGameSummary ToAdminSummary()
     {
         var humanPlayers = Players.Where(p => !p.IsBot).ToList();
@@ -453,6 +485,7 @@ public partial class GameService
         {
             Player = p,
             Hand = p.Hand.ToList(),
+            HandCount = p.Hand.Count,
             Team = p.Team,
             Score = p.Team != null ? _teamScores[p.Team.Value] : new Stack<int>()
         }).ToList();
@@ -464,6 +497,18 @@ public partial class GameService
             RemainingDeck = Round.Musik.Count > 0 ? Round.Musik.ToList() : null,
             TeamRoundScores = Round.TeamPoints.ToDictionary(kv => kv.Key, kv => kv.Value)
         };
+    }
+
+    public AdminSpectatorContext GetWatchState()
+    {
+        var state = GetAdminSpectatorState();
+        foreach (var view in state.Players)
+        {
+            view.HandCount = view.Hand.Count;
+            view.Hand = [];
+        }
+        state.RemainingDeck = null;
+        return state;
     }
 
     /// <summary>

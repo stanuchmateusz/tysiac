@@ -11,6 +11,8 @@ import Table from './pages/Table';
 import Admin from './pages/Admin';
 import AdminSpectate from './pages/AdminSpectate';
 import AdminReplay from './pages/AdminReplay';
+import Replay from './pages/Replay';
+import Watch from './pages/Watch';
 import { NotificationProvider } from './utils/NotificationContext';
 import Notifications from './components/modals/Notifications';
 import { useDiscordLayout } from './hooks/useDiscordLayout';
@@ -26,6 +28,8 @@ function AppShell() {
           <Route path="/join/:joinCode?" element={<Home />} />
           <Route path="/lobby/:gameCode" element={<Lobby />} />
           <Route path="/game/:gameCode" element={<Table />} />
+          <Route path="/replay/:gameId" element={<Replay />} />
+          <Route path="/watch/:gameCode" element={<Watch />} />
           <Route path="/sys/panel" element={<Admin />} />
           <Route path="/sys/panel/spectate/:gameCode" element={<AdminSpectate />} />
           <Route path="/sys/panel/replay/:gameId" element={<AdminReplay />} />
