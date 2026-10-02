@@ -799,6 +799,8 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
                 Log.Debug("[{RoomCode}] Processing turn for bot: {BotNickname} in phase {GamePhase}",
                     gameService.RoomCode, bot.Nickname, gameService.CurrentPhase);
 
+                await Task.Delay(BotTurnDelay);
+
                 try
                 {
                     AiService.ProcessTurn(gameService, bot, botPolicy);
@@ -809,15 +811,14 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
                             break;
                         continue;
                     }
+
+                    await PushState(gameService);
                 }
                 catch (Exception ex)
                 {
                     Log.Error(ex, "[{RoomCode}] Bot {Bot} failed in {Phase}", gameService.RoomCode, bot.Nickname, gameService.CurrentPhase);
                     break;
                 }
-
-                await Task.Delay(BotTurnDelay);
-                await PushState(gameService);
 
                 if (gameService.CurrentPhase == GamePhase.GameOver)
                 {
