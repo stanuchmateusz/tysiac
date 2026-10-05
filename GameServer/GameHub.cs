@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.RegularExpressions;
 using GameServer.Models;
 using GameServer.Models.Context;
@@ -167,13 +167,13 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         await Clients.Caller.SendAsync(LobbyUpdateMethodName, roomCtx);
     }
 
-    public async Task JoinRoom(string roomCode, string nickname, string? avatar)
+    public async Task JoinRoom(string roomCode, string nickname, string? avatar, string? password = null)
     {
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
         var player = await CreateHuman(nickname, avatar);
-        lobbyManager.JoinRoom(roomCode, player);
+        lobbyManager.JoinRoom(roomCode, player, password);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
         await Clients.Caller.SendAsync(LobbyJoinedMethodName, roomCode);
@@ -204,17 +204,20 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyManager.GetRoom(roomCode).GetContext());
     }
 
-    public async Task CreateRoom(string nickname, bool isPublic, string? avatar)
+    public async Task CreateRoom(string nickname, bool isPublic, string? avatar, string? password = null)
     {
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
+        if (password != null && password.Length > 32)
+            throw new HubException("Password too long");
+
         var player = await CreateHuman(nickname, avatar);
-        var roomCode = lobbyManager.CreateRoom(player, isPublic);
+        var roomCode = lobbyManager.CreateRoom(player, isPublic, password: password);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
         await Clients.Caller.SendAsync(LobbyCreatedMethodName, roomCode);
-        Log.Information("Created room {RoomCode} (public: {IsPublic})", roomCode, isPublic);
+        Log.Information("Created room {RoomCode} (public: {IsPublic}, hasPassword: {HasPassword})", roomCode, isPublic, !string.IsNullOrWhiteSpace(password));
     }
 
     public async Task JoinDiscordChannelLobby(string channelId, string nickname, string? avatar)
@@ -280,6 +283,26 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         lobbyManager.SetLobbyPublic(roomCode, isPublic);
         await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyService.GetContext());
         Log.Information("Room {RoomCode} public visibility set to {IsPublic}", roomCode, isPublic);
+    }
+
+    public async Task SetLobbyPassword(string roomCode, string? password)
+    {
+        var lobbyService = lobbyManager.GetRoom(roomCode);
+        if (!lobbyService.isHost(Context.ConnectionId))
+            throw new HubException("Only host can change room password");
+
+        lobbyManager.SetLobbyPassword(roomCode, password);
+        await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyService.GetContext());
+        Log.Information("Room {RoomCode} password updated (hasPassword: {HasPassword})", roomCode, lobbyService.HasPassword);
+    }
+
+    public Task<string?> GetLobbyPassword(string roomCode)
+    {
+        var lobbyService = lobbyManager.GetRoom(roomCode);
+        if (!lobbyService.isHost(Context.ConnectionId))
+            throw new HubException("Only host can view room password");
+
+        return Task.FromResult(lobbyService.Password);
     }
 
     public async Task LeaveTeam(string roomCode)

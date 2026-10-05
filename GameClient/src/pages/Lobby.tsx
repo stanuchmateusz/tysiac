@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { GrHide, GrView } from "react-icons/gr";
 import { ImExit } from "react-icons/im";
 import { IoMdAddCircle, IoMdClose } from "react-icons/io";
-import { FaCrown, FaRegCopy } from "react-icons/fa";
+import { FaCrown, FaRegCopy, FaLock } from "react-icons/fa";
 import GameService from "../services/GameService";
 import { useNavigate, useParams } from "react-router-dom";
 import Options from "../components/Options";
@@ -180,6 +180,27 @@ const Lobby = () => {
             });
     };
 
+    const handlePasswordChange = async (newPassword: string | null) => {
+        try {
+            await GameService.setLobbyPassword(gameCode, newPassword);
+            notify({
+                message: newPassword ? "Hasło do pokoju zostało zaktualizowane." : "Hasło do pokoju zostało usunięte.",
+                type: "success"
+            });
+        } catch (err: any) {
+            console.error("Error updating lobby password:", err);
+            notify({
+                message: "Błąd podczas aktualizacji hasła do pokoju.",
+                type: "error"
+            });
+            throw err;
+        }
+    };
+
+    const handleFetchPassword = async () => {
+        return await GameService.getLobbyPassword(gameCode);
+    };
+
     const onStartGame = () => {
         GameService.connection?.invoke("StartRoom", gameCode);
     };
@@ -242,6 +263,11 @@ const Lobby = () => {
                     <div className="flex items-baseline gap-3">
                         <h1 className={`title ${isCompact ? "text-2xl" : "text-3xl"} text-ink`}>Lobby</h1>
                         <span className="chip">{isStandardMode ? "Klasyczny" : "Siadany"}</span>
+                        {lobbyContext?.hasPassword && (
+                            <span className="chip flex items-center gap-1 border-wine/40 text-wine" title="Pokój chroniony hasłem">
+                                <FaLock size={10} /> Hasło
+                            </span>
+                        )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="eyebrow hidden sm:inline">Kod</span>
@@ -360,8 +386,11 @@ const Lobby = () => {
                         <GameSettingsBox
                             isHost={IsHost()}
                             isPublic={lobbyContext?.isPublic ?? true}
+                            hasPassword={lobbyContext?.hasPassword ?? false}
                             onChange={handleSettingsChange}
                             onPublicChange={handlePublicChange}
+                            onPasswordChange={handlePasswordChange}
+                            onFetchPassword={handleFetchPassword}
                             settings={gameSettings}
                         />
 

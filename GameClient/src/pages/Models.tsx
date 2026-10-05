@@ -18,6 +18,7 @@ export interface LobbyContext {
     code: string;
     gameSettings: GameSettings;
     isPublic?: boolean;
+    hasPassword?: boolean;
 }
 
 export interface PublicLobbySummary {
@@ -30,6 +31,7 @@ export interface PublicLobbySummary {
     unlimitedWin: boolean;
     team1Count: number;
     team2Count: number;
+    hasPassword: boolean;
 }
 
 export interface AdminLobbyPlayerSummary {
@@ -46,6 +48,7 @@ export interface AdminLobbySummary {
     allowRaise: boolean;
     unlimitedWin: boolean;
     isPublic: boolean;
+    hasPassword?: boolean;
     team1Count: number;
     team2Count: number;
     players: AdminLobbyPlayerSummary[];

@@ -3,6 +3,7 @@ using GameServer.Models.Context;
 using GameServer.Models.impl;
 using GameServer.Models.Enums;
 using GameServer.Utils;
+using Microsoft.AspNetCore.SignalR;
 
 namespace GameServer.Services;
 
@@ -22,6 +23,27 @@ public class LobbyService(string code, IPlayer host)
 {
     private LobbyContext Context { get; } = new LobbyContext(code, [host], [], [], new GameSettings());
     private readonly HashSet<String> BannedPlayers = [];
+    private string? _password;
+
+    public string? Password => _password;
+    public bool HasPassword => !string.IsNullOrEmpty(_password);
+
+    public void SetPassword(string? password)
+    {
+        if (password != null && password.Length > 32)
+            throw new HubException("Password too long");
+
+        _password = string.IsNullOrWhiteSpace(password) ? null : password.Trim();
+        Context.HasPassword = HasPassword;
+    }
+
+    public bool VerifyPassword(string? providedPassword)
+    {
+        if (string.IsNullOrEmpty(_password))
+            return true;
+
+        return string.Equals(_password, providedPassword?.Trim(), StringComparison.Ordinal);
+    }
 
     public LobbyContext GetContext()
     {
@@ -54,7 +76,8 @@ public class LobbyService(string code, IPlayer host)
             AllowRaise = Context.GameSettings.AllowRaise,
             UnlimitedWin = Context.GameSettings.UnlimitedWin,
             Team1Count = Context.Team1.Count,
-            Team2Count = Context.Team2.Count
+            Team2Count = Context.Team2.Count,
+            HasPassword = HasPassword
         };
     }
 
@@ -73,6 +96,7 @@ public class LobbyService(string code, IPlayer host)
             IsPublic = Context.IsPublic,
             Team1Count = Context.Team1.Count,
             Team2Count = Context.Team2.Count,
+            HasPassword = HasPassword,
             Players = Context.Players.Select(p => new AdminLobbyPlayerSummary
             {
                 Nickname = p.Nickname,

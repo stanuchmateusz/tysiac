@@ -1,4 +1,4 @@
-﻿using GameServer.Models;
+using GameServer.Models;
 using GameServer.Models.Context;
 using GameServer.Utils;
 using Microsoft.AspNetCore.SignalR;
@@ -14,7 +14,7 @@ public class LobbyManager
     /// </summary>
     /// <param name="player">The player who is creating and will initially host the room.</param>
     /// <returns>The generated unique code for the newly created room.</returns>
-    public string CreateRoom(IPlayer player, bool isPublic = true, string? preferredRoomCode = null)
+    public string CreateRoom(IPlayer player, bool isPublic = true, string? preferredRoomCode = null, string? password = null)
     {
         string roomCode;
         if (!string.IsNullOrWhiteSpace(preferredRoomCode))
@@ -33,6 +33,7 @@ public class LobbyManager
 
         var lobbyService = new LobbyService(roomCode, player);
         lobbyService.SetIsPublic(isPublic);
+        lobbyService.SetPassword(password);
         _lobbies.Add(roomCode, lobbyService);
         return roomCode;
     }
@@ -60,15 +61,30 @@ public class LobbyManager
         lobby.SetIsPublic(isPublic);
     }
 
+    public void SetLobbyPassword(string roomCode, string? password)
+    {
+        var lobby = GetRoom(roomCode);
+        lobby.SetPassword(password);
+    }
+
     /// <summary>
     /// Adds a player to the specified lobby.
     /// </summary>
     /// <param name="roomCode">The code of the room to join.</param>
     /// <param name="player">The player to add to the room.</param>
-    /// <exception cref="HubException">Thrown if the room is not found or if the room is already full.</exception>
-    public void JoinRoom(string roomCode, IPlayer player)
+    /// <param name="password">Optional password for protected rooms.</param>
+    /// <exception cref="HubException">Thrown if the room is not found, password is invalid, or if the room is already full.</exception>
+    public void JoinRoom(string roomCode, IPlayer player, string? password = null)
     {
         var lobby = GetRoom(roomCode);
+
+        if (lobby.HasPassword)
+        {
+            if (string.IsNullOrWhiteSpace(password))
+                throw new HubException("Room requires a password");
+            if (!lobby.VerifyPassword(password))
+                throw new HubException("Invalid room password");
+        }
 
         if (!AddPlayer(lobby, player))
             throw new HubException("Room is full");

@@ -244,6 +244,7 @@ const Admin = () => {
                                     <th className="px-3 py-2">Players</th>
                                     <th className="px-3 py-2">Mode</th>
                                     <th className="px-3 py-2">Public</th>
+                                    <th className="px-3 py-2">Password</th>
                                     <th className="px-3 py-2">Actions</th>
                                 </tr>
                             </thead>
@@ -260,6 +261,7 @@ const Admin = () => {
                                         </td>
                                         <td className="px-3 py-2">{lobby.gameMode === 0 ? "Siadany" : "Standard"}</td>
                                         <td className="px-3 py-2">{lobby.isPublic ? "Yes" : "No"}</td>
+                                        <td className="px-3 py-2">{lobby.hasPassword ? "Yes" : "No"}</td>
                                         <td className="px-3 py-2">
                                             <button
                                                 onClick={() => handleViewLobby(lobby.code)}

@@ -20,5 +20,6 @@ public class AdminLobbySummary
     public bool IsPublic { get; set; }
     public int Team1Count { get; set; }
     public int Team2Count { get; set; }
+    public bool HasPassword { get; set; }
     public List<AdminLobbyPlayerSummary> Players { get; set; } = [];
 }

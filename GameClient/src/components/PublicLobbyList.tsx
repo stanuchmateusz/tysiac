@@ -5,7 +5,8 @@ import { ParseHubExcepion, MapErrorMessage } from "../utils/ErrorParser";
 import { useNotification } from "../utils/NotificationContext";
 import { setCookie, userNicknameCookieName } from "../utils/Cookies";
 import MusicService from "../services/MusicService";
-import { FaSync } from "react-icons/fa";
+import { FaSync, FaLock } from "react-icons/fa";
+import PasswordPromptModal from "./PasswordPromptModal";
 
 type PublicLobbyListProps = {
     nickname: string;
@@ -20,6 +21,7 @@ const PublicLobbyList = ({ nickname, isReady }: PublicLobbyListProps) => {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [gameModeFilter, setGameModeFilter] = useState<number | null>(null);
+    const [passwordPrompt, setPasswordPrompt] = useState<{ code: string; hostNickname: string } | null>(null);
 
     const validateNickname = (value: string) =>
         value.length >= 3 &&
@@ -48,7 +50,7 @@ const PublicLobbyList = ({ nickname, isReady }: PublicLobbyListProps) => {
         return () => clearInterval(interval);
     }, [isReady, fetchLobbies]);
 
-    const handleJoin = async (code: string) => {
+    const handleJoinClick = async (lobby: PublicLobbySummary) => {
         if (!validateNickname(nickname)) {
             notify({
                 message: "Nieprawidłowy pseudonim. Upewnij się, że ma od 3 do 25 znaków.",
@@ -60,16 +62,38 @@ const PublicLobbyList = ({ nickname, isReady }: PublicLobbyListProps) => {
             notify({ message: "Połączenie nie jest jeszcze gotowe.", type: "error" });
             return;
         }
+
+        if (lobby.hasPassword) {
+            setPasswordPrompt({ code: lobby.code, hostNickname: lobby.hostNickname });
+            return;
+        }
+
         MusicService.playClick();
         setCookie(userNicknameCookieName, nickname, 30);
         try {
-            await GameService.joinRoom(code, nickname);
-        } catch (err) {
+            await GameService.joinRoom(lobby.code, nickname);
+        } catch (err: any) {
             const ex = ParseHubExcepion(err as Error);
+            if (ex === "Room requires a password") {
+                setPasswordPrompt({ code: lobby.code, hostNickname: lobby.hostNickname });
+                return;
+            }
             notify({
                 message: "Błąd podczas dołączania do pokoju. " + MapErrorMessage(ex),
                 type: "error",
             });
+        }
+    };
+
+    const handlePasswordSubmit = async (password: string) => {
+        if (!passwordPrompt) return;
+        setCookie(userNicknameCookieName, nickname, 30);
+        try {
+            await GameService.joinRoom(passwordPrompt.code, nickname, password);
+            setPasswordPrompt(null);
+        } catch (err: any) {
+            const ex = ParseHubExcepion(err as Error);
+            throw new Error(MapErrorMessage(ex));
         }
     };
 
@@ -120,8 +144,11 @@ const PublicLobbyList = ({ nickname, isReady }: PublicLobbyListProps) => {
                     {filteredLobbies.map((lobby) => (
                         <li key={lobby.code} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                             <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-ink truncate">
-                                    {lobby.hostNickname}
+                                <div className="font-semibold text-ink truncate flex items-center gap-1.5">
+                                    <span>{lobby.hostNickname}</span>
+                                    {lobby.hasPassword && (
+                                        <FaLock size={12} className="text-wine shrink-0" title="Wymagane hasło" />
+                                    )}
                                 </div>
                                 <div className="mt-1 flex flex-wrap gap-1.5">
                                     <span className="chip">{lobby.gameMode === 0 ? "Siadany" : "Klasyczny"}</span>
@@ -131,14 +158,29 @@ const PublicLobbyList = ({ nickname, isReady }: PublicLobbyListProps) => {
                                     )}
                                     {lobby.allowRaise && <span className="chip">Podbijanie</span>}
                                     {lobby.unlimitedWin && <span className="chip">Ile ugrasz</span>}
+                                    {lobby.hasPassword && (
+                                        <span className="chip flex items-center gap-1 border-wine/40 text-wine" title="Pokój chroniony hasłem">
+                                            <FaLock size={10} /> Hasło
+                                        </span>
+                                    )}
                                 </div>
                             </div>
-                            <button onClick={() => handleJoin(lobby.code)} className="btn btn-primary btn-sm shrink-0">
+                            <button onClick={() => handleJoinClick(lobby)} className="btn btn-primary btn-sm shrink-0">
                                 Dołącz
                             </button>
                         </li>
                     ))}
                 </ul>
+            )}
+
+            {passwordPrompt && (
+                <PasswordPromptModal
+                    isOpen={true}
+                    roomCode={passwordPrompt.code}
+                    hostNickname={passwordPrompt.hostNickname}
+                    onClose={() => setPasswordPrompt(null)}
+                    onSubmit={handlePasswordSubmit}
+                />
             )}
         </div>
     );
