@@ -4,8 +4,11 @@ using GameServer.Data;
 using GameServer.Models;
 using GameServer.Services;
 using GameServer.Services.Auth;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
 
 namespace GameServer.Test;
 
@@ -369,5 +372,77 @@ public class GoogleAccountTests : IDisposable
     {
         _db.Dispose();
         _connection.Dispose();
+    }
+}
+
+public class PasskeyAccountTests : IDisposable
+{
+    private readonly SqliteConnection _connection;
+    private readonly AppDbContext _db;
+    private readonly IMemoryCache _cache;
+    private readonly WebAuthnFactory _factory;
+    private readonly PasskeyService _service;
+
+    public PasskeyAccountTests()
+    {
+        _connection = new SqliteConnection("Data Source=:memory:");
+        _connection.Open();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options;
+        _db = new AppDbContext(options);
+        _db.Database.EnsureCreated();
+
+        _cache = new MemoryCache(new MemoryCacheOptions());
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["WEBAUTHN_RP_ID"] = "tysiac.crabdance.com",
+                ["WEBAUTHN_RP_NAME"] = "Tysiac",
+                ["WEBAUTHN_ORIGINS"] = "https://tysiac.crabdance.com"
+            })
+            .Build();
+
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Host = new HostString("tysiac.crabdance.com");
+        httpContext.Request.Headers.Origin = "https://tysiac.crabdance.com";
+        var accessor = new HttpContextAccessor { HttpContext = httpContext };
+        _factory = new WebAuthnFactory(accessor, config);
+        _service = new PasskeyService(_db, _cache, _factory);
+    }
+
+    [Fact]
+    public async Task BeginRegistrationAsync_ForExistingGoogleUser_CreatesOptionsWithCorrectUser()
+    {
+        var googleUser = new UserAccount
+        {
+            Id = Guid.NewGuid(),
+            DisplayName = "Mateusz",
+            Email = "mateusz@example.com",
+            GoogleSubjectId = "g-12345",
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        _db.Users.Add(googleUser);
+        await _db.SaveChangesAsync();
+
+        var result = await _service.BeginRegistrationAsync("", googleUser.Id);
+
+        Assert.NotNull(result);
+        Assert.NotNull(result.Creation);
+        Assert.Equal("Mateusz", result.Creation.User.Name);
+        Assert.Equal(googleUser.Id.ToByteArray(), result.Creation.User.Id);
+        Assert.Empty(result.Creation.ExcludeCredentials);
+    }
+
+    [Fact]
+    public async Task BeginRegistrationAsync_WhenUserNotFound_ThrowsPasskeyException()
+    {
+        await Assert.ThrowsAsync<PasskeyException>(() => _service.BeginRegistrationAsync("", Guid.NewGuid()));
+    }
+
+    public void Dispose()
+    {
+        _db.Dispose();
+        _connection.Dispose();
+        _cache.Dispose();
     }
 }

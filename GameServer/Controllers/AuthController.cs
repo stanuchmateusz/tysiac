@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 using GameServer.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using System.Security.Cryptography;
 
 namespace GameServer.Controllers;
 
@@ -21,7 +23,8 @@ public class AuthController(
     GoogleLogin googleLogin,
     PasswordService passwords,
     AppDbContext db,
-    IConfiguration configuration) : ControllerBase
+    IConfiguration configuration,
+    ILogger<AuthController> logger) : ControllerBase
 {
     [HttpGet("config")]
     public IActionResult GetConfig()
@@ -134,9 +137,10 @@ public class AuthController(
             var result = await passkeys.BeginRegistrationAsync(request.DisplayName, null, ct);
             return Ok(new { result.RequestId, options = result.Creation });
         }
-        catch (Exception ex) when (IsPasskeyFailure(ex))
+        catch (Exception ex)
         {
-            return BadRequest(new { error = ex.Message });
+            logger.LogError(ex, "Failed to begin passkey registration");
+            return BadRequest(new { error = UserFriendlyErrorMessage(ex) });
         }
     }
 
@@ -149,9 +153,10 @@ public class AuthController(
             await AuthSession.SignInAsync(HttpContext, user);
             return Ok(AccountService.ToDto(user));
         }
-        catch (Exception ex) when (IsPasskeyFailure(ex))
+        catch (Exception ex)
         {
-            return BadRequest(new { error = ex.Message });
+            logger.LogError(ex, "Failed to complete passkey registration");
+            return BadRequest(new { error = UserFriendlyErrorMessage(ex) });
         }
     }
 
@@ -171,9 +176,10 @@ public class AuthController(
             await AuthSession.SignInAsync(HttpContext, user);
             return Ok(AccountService.ToDto(user));
         }
-        catch (Exception ex) when (IsPasskeyFailure(ex))
+        catch (Exception ex)
         {
-            return BadRequest(new { error = ex.Message });
+            logger.LogError(ex, "Failed to complete passkey login");
+            return BadRequest(new { error = UserFriendlyErrorMessage(ex) });
         }
     }
 
@@ -190,9 +196,10 @@ public class AuthController(
             var result = await passkeys.BeginRegistrationAsync("", userId, ct);
             return Ok(new { result.RequestId, options = result.Creation });
         }
-        catch (Exception ex) when (IsPasskeyFailure(ex))
+        catch (Exception ex)
         {
-            return BadRequest(new { error = ex.Message });
+            logger.LogError(ex, "Failed to begin passkey addition for user {UserId}", userId);
+            return BadRequest(new { error = UserFriendlyErrorMessage(ex) });
         }
     }
 
@@ -200,14 +207,16 @@ public class AuthController(
     [HttpPost("passkeys")]
     public async Task<IActionResult> AddPasskey([FromBody] AttestationRequest request, CancellationToken ct)
     {
+        var userId = AuthSession.CurrentUserId(User);
         try
         {
             var user = await passkeys.FinishRegistrationAsync(request.RequestId, request.Attestation, ct);
             return Ok(AccountService.ToDto(user));
         }
-        catch (Exception ex) when (IsPasskeyFailure(ex))
+        catch (Exception ex)
         {
-            return BadRequest(new { error = ex.Message });
+            logger.LogError(ex, "Failed to finish passkey addition for user {UserId}", userId);
+            return BadRequest(new { error = UserFriendlyErrorMessage(ex) });
         }
     }
 
@@ -254,8 +263,20 @@ public class AuthController(
         }
     }
 
-    private static bool IsPasskeyFailure(Exception ex) =>
-        ex is PasskeyException or Fido2VerificationException;
+    private static string UserFriendlyErrorMessage(Exception ex)
+    {
+        if (ex is PasskeyException pe)
+            return pe.Message;
+        if (ex is Fido2VerificationException fe)
+            return fe.Message;
+        if (ex is DbUpdateException)
+            return "Ten klucz jest już przypisany do innego konta";
+        if (ex is CryptographicException)
+            return "Błąd weryfikacji kryptograficznej klucza";
+        if (!string.IsNullOrWhiteSpace(ex.Message))
+            return ex.Message;
+        return "Nie udało się ukończyć operacji z kluczem dostępu";
+    }
 
     public sealed class DisplayNameRequest
     {
