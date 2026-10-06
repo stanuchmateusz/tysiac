@@ -10,6 +10,7 @@ namespace GameServer.Controllers;
 
 [ApiController]
 [Route("api/auth")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class AuthController(PasskeyService passkeys, DiscordLogin discordLogin) : ControllerBase
 {
     [HttpPost("register/options")]
@@ -104,6 +105,20 @@ public class AuthController(PasskeyService passkeys, DiscordLogin discordLogin) 
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+        // Explicitly clear tysiac_auth for all cookie variants (Lax, None, Partitioned)
+        // so that browsers (especially Firefox with Total Cookie Protection / CHIPS)
+        // clear the cookie regardless of which partition jar it resides in.
+        Response.Cookies.Delete("tysiac_auth", new CookieOptions { Path = "/", SameSite = SameSiteMode.Lax, HttpOnly = true });
+        Response.Cookies.Delete("tysiac_auth", new CookieOptions { Path = "/", SameSite = SameSiteMode.None, Secure = true, HttpOnly = true });
+        var partOpt = new CookieOptions { Path = "/", SameSite = SameSiteMode.None, Secure = true, HttpOnly = true };
+        partOpt.Extensions.Add("Partitioned");
+        Response.Cookies.Delete("tysiac_auth", partOpt);
+
+        Response.Headers.CacheControl = "no-store, no-cache, must-revalidate, max-age=0";
+        Response.Headers.Pragma = "no-cache";
+        Response.Headers.Append("Clear-Site-Data", "\"cache\"");
+
         return Ok();
     }
 

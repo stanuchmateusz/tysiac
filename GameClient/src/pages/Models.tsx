@@ -172,3 +172,12 @@ export interface RoundSummary {
     otherPlayersMeldSuits?: number[][],
     otherPlayersFinalScores?: number[],
 }
+
+export interface RematchVoteState {
+    votesNeeded: number;
+    votesCount: number;
+    votedPlayerIds: string[];
+    declinedPlayerIds: string[];
+    votedPlayerNicknames: string[];
+    declinedPlayerNicknames: string[];
+}

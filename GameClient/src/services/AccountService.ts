@@ -74,6 +74,7 @@ async function readError(response: Response): Promise<string> {
 async function send(path: string, init?: RequestInit): Promise<Response> {
     return fetch(api(path), {
         credentials: "include",
+        cache: "no-store",
         headers: {
             "Content-Type": "application/json",
             ...(init?.headers ?? {})
@@ -284,6 +285,7 @@ export const AccountService = {
         if (!response.ok) {
             throw new Error(await readError(response));
         }
+        notifyAuthChanged();
     },
 
     loginDiscord: async (accessToken: string): Promise<Profile> => {

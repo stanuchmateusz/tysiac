@@ -54,12 +54,12 @@ Custom decks: folders under `GameClient/customs/`; `skins.json` is regenerated o
 ## Realtime API Contract (SignalR)
 
 ### Client -> Server
-- Lobby: `CreateRoom`, `JoinRoom`, `JoinTeam`, `LeaveTeam`, `AddBots`, `KickPlayer`, `UpdateRoomSettings`, `StartRoom`, `GetLobbyContext`, `JoinDiscordChannelLobby`, `SetLobbyPassword`, `GetLobbyPassword`
-- Game: `StartGame`, `GetGameContext`, `PlaceBid`, `PassBid`, `GiveCard`, `PlayCard`, `LeaveGame`
+- Lobby: `CreateRoom`, `JoinRoom`, `JoinTeam`, `LeaveTeam`, `AddBots`, `KickPlayer`, `UpdateRoomSettings`, `StartRoom`, `GetLobbyContext`, `JoinDiscordChannelLobby`, `SetLobbyPassword`, `GetLobbyPassword`, `ShuffleTeams`
+- Game: `StartGame`, `GetGameContext`, `PlaceBid`, `PassBid`, `GiveCard`, `PlayCard`, `LeaveGame`, `Rematch`, `VoteRematch`, `CancelRematchVote`, `GetRematchVote`
 
 ### Server -> Client
 - Lobby: `RoomCreated`, `RoomJoined`, `LobbyUpdate`, `Kicked`
-- Game: `GameCreated`, `GameStarted`, `UpdateContext`, `RoundSummary`, `ReconnectState`, `LeaveGame`
+- Game: `GameCreated`, `GameStarted`, `UpdateContext`, `RoundSummary`, `ReconnectState`, `LeaveGame`, `RematchReady`, `RematchVoteUpdate`
 
 ## HTTP API (REST)
 

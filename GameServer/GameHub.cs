@@ -23,6 +23,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
     private const string AdminSpectatorUpdateMethodName = "AdminSpectatorUpdate";
     private const string PublicSpectatorUpdateMethodName = "PublicSpectatorUpdate";
     private const string RematchReadyMethodName = "RematchReady";
+    private const string RematchVoteUpdateMethodName = "RematchVoteUpdate";
 
     private const string KickedMethodName = "Kicked";
     private const string LobbyJoinedMethodName = "RoomJoined";
@@ -143,6 +144,20 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         {
             try
             {
+                if (game.CurrentPhase == GamePhase.GameOver)
+                {
+                    var player = game.Players.FirstOrDefault(p => p.ConnectionId == Context.ConnectionId);
+                    if (player != null)
+                    {
+                        var (state, canTrigger) = game.CheckRematchAfterPlayerLeft(player);
+                        if (canTrigger)
+                        {
+                            await TriggerRematch(game, game.RoomCode);
+                            continue;
+                        }
+                        await Clients.Group(game.RoomCode).SendAsync(RematchVoteUpdateMethodName, state);
+                    }
+                }
                 await NotifyUpdatedGameState(game);
             }
             catch (Exception ex)
@@ -385,6 +400,18 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyService.GetContext());
     }
 
+    public async Task ShuffleTeams(string roomCode)
+    {
+        var lobbyService = lobbyManager.GetRoom(roomCode);
+        if (!lobbyService.isHost(Context.ConnectionId))
+            throw new HubException("Only host can shuffle teams");
+
+        lobbyService.Shuffle();
+        await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyService.GetContext());
+    }
+
+    public Task ShuffleLobby(string roomCode) => ShuffleTeams(roomCode);
+
     public async Task StartRoom(string roomCode)
     {
         var lobbyService = lobbyManager.GetRoom(roomCode);
@@ -501,6 +528,11 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
 
     public async Task Rematch(string roomCode)
     {
+        await VoteRematch(roomCode, true);
+    }
+
+    public async Task VoteRematch(string roomCode, bool accept = true)
+    {
         var table = gameManager.GetRoom(roomCode);
         if (table == null)
             throw new HubException(GameNotFoundExceptionMessage);
@@ -508,15 +540,45 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
             throw new HubException("Gra jeszcze trwa");
 
         var caller = RequireActor(table);
+        var (state, canTrigger) = table.VoteRematch(caller, accept);
 
-        var humans = table.Players
-            .Where(player => !player.IsBot
-                             && !string.IsNullOrEmpty(player.ConnectionId)
-                             && player.ConnectionId != "NULL"
-                             && !table.IsPlayerDisconnected(player))
-            .ToList();
+        if (canTrigger)
+        {
+            await TriggerRematch(table, roomCode);
+        }
+        else
+        {
+            await Clients.Group(roomCode).SendAsync(RematchVoteUpdateMethodName, state);
+        }
+    }
+
+    public async Task CancelRematchVote(string roomCode)
+    {
+        var table = gameManager.GetRoom(roomCode);
+        if (table == null)
+            throw new HubException(GameNotFoundExceptionMessage);
+        if (table.CurrentPhase != GamePhase.GameOver)
+            throw new HubException("Gra jeszcze trwa");
+
+        var caller = RequireActor(table);
+        var state = table.CancelRematchVote(caller);
+        await Clients.Group(roomCode).SendAsync(RematchVoteUpdateMethodName, state);
+    }
+
+    public Task<RematchVoteState> GetRematchVote(string roomCode)
+    {
+        var table = gameManager.GetRoom(roomCode);
+        if (table == null)
+            throw new HubException(GameNotFoundExceptionMessage);
+
+        return Task.FromResult(table.GetRematchVoteState());
+    }
+
+    private async Task TriggerRematch(GameService table, string roomCode)
+    {
+        var humans = table.GetActiveHumanPlayers();
         if (humans.Count == 0)
-            throw new HubException("Brak graczy do rewanżu");
+            return;
 
         var newCode = table.GetOrCreateRematch(() => CreateRematchLobby(table, humans));
         foreach (var human in humans)
@@ -595,6 +657,11 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
             GameCtx = gameContext,
             UserCtx = gameService.GetUserState(player)
         });
+
+        if (gameService.CurrentPhase == GamePhase.GameOver)
+        {
+            await Clients.Client(player.ConnectionId).SendAsync(RematchVoteUpdateMethodName, gameService.GetRematchVoteState());
+        }
     }
 
     /// <summary>
@@ -633,6 +700,17 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
             gameManager.RemoveRoom(roomCode);
             Log.Information("Game {RoomCode} has been removed", roomCode);
             return;
+        }
+
+        if (table.CurrentPhase == GamePhase.GameOver)
+        {
+            var (state, canTrigger) = table.CheckRematchAfterPlayerLeft(player);
+            if (canTrigger)
+            {
+                await TriggerRematch(table, roomCode);
+                return;
+            }
+            await Clients.Group(roomCode).SendAsync(RematchVoteUpdateMethodName, state);
         }
 
         await Clients.Group(roomCode).SendAsync(LeaveGameMethodName, player.Nickname);

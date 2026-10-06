@@ -258,4 +258,42 @@ public class LobbyService(string code, IPlayer host)
         }
         return false;
     }
+
+    public void Shuffle()
+    {
+        if (Context.Players.Count < 2)
+            return;
+
+        if (Context.GameSettings.GameMode == GameMode.Siadany)
+        {
+            var shuffled = Context.Players.OrderBy(_ => Random.Shared.Next()).ToList();
+            Context.Players.Clear();
+            Context.Players.AddRange(shuffled);
+            Context.Team1.Clear();
+            Context.Team2.Clear();
+            for (var i = 0; i < shuffled.Count; i++)
+            {
+                if (i % 2 == 0)
+                {
+                    if (Context.Team1.Count < 2)
+                        Context.Team1.Add(shuffled[i]);
+                    else
+                        Context.Team2.Add(shuffled[i]);
+                }
+                else
+                {
+                    if (Context.Team2.Count < 2)
+                        Context.Team2.Add(shuffled[i]);
+                    else
+                        Context.Team1.Add(shuffled[i]);
+                }
+            }
+        }
+        else
+        {
+            var shuffled = Context.Players.OrderBy(_ => Random.Shared.Next()).ToList();
+            Context.Players.Clear();
+            Context.Players.AddRange(shuffled);
+        }
+    }
 }

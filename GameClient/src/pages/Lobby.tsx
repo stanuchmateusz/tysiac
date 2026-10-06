@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { GrHide, GrView } from "react-icons/gr";
 import { ImExit } from "react-icons/im";
 import { IoMdAddCircle, IoMdClose } from "react-icons/io";
-import { FaCrown, FaRegCopy, FaLock } from "react-icons/fa";
+import { FaCrown, FaRegCopy, FaLock, FaRandom } from "react-icons/fa";
 import GameService from "../services/GameService";
 import { useNavigate, useParams } from "react-router-dom";
 import Options from "../components/Options";
@@ -205,6 +205,18 @@ const Lobby = () => {
         GameService.connection?.invoke("StartRoom", gameCode);
     };
 
+    const handleShuffle = () => {
+        MusicService.playClick();
+        GameService.connection?.invoke("ShuffleTeams", gameCode)
+            .catch(err => {
+                console.error("Error shuffling teams:", err);
+                notify({
+                    message: "Błąd podczas przetasowywania. Spróbuj ponownie.",
+                    type: "error"
+                });
+            });
+    };
+
     const isHostPlayer = (player: Player) => !!host && player.connectionId === host.connectionId;
 
     const renderTeam = (label: string, team: Player[], isTeam1: boolean) => {
@@ -308,7 +320,19 @@ const Lobby = () => {
                                 </div>
                             ) : (
                                 <div className="mb-4">
-                                    <h2 className="title text-xl text-ink mb-3">Drużyny</h2>
+                                    <div className="flex items-center justify-between mb-3">
+                                        <h2 className="title text-xl text-ink">Drużyny</h2>
+                                        {IsHost() && (
+                                            <button
+                                                className="btn btn-secondary btn-sm flex items-center gap-1.5"
+                                                onClick={handleShuffle}
+                                                disabled={users.length < 2}
+                                                title="Przetasuj graczy między drużynami"
+                                            >
+                                                <FaRandom className="shrink-0" /> Przetasuj
+                                            </button>
+                                        )}
+                                    </div>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         {renderTeam("Drużyna I", team1, true)}
                                         {renderTeam("Drużyna II", team2, false)}
@@ -363,6 +387,14 @@ const Lobby = () => {
                                         disabled={!canStartGame}
                                     >
                                         Rozpocznij grę
+                                    </button>
+                                    <button
+                                        className="btn btn-secondary btn-lg flex items-center justify-center gap-2"
+                                        onClick={handleShuffle}
+                                        disabled={users.length < 2}
+                                        title={isStandardMode ? "Przetasuj kolejność graczy" : "Przetasuj drużyny"}
+                                    >
+                                        <FaRandom className="shrink-0" /> Przetasuj
                                     </button>
                                     <button
                                         className="btn btn-secondary btn-lg"

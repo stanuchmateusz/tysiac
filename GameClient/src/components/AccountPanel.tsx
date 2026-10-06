@@ -68,6 +68,7 @@ const AccountPanel = ({ nickname, onNicknameChange }: AccountPanelProps) => {
                                 disabled={busy}
                                 onClick={() => run(async () => {
                                     await AccountService.logout();
+                                    setProfile(null);
                                     window.location.reload();
                                 })}
                             >

@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using GameServer.Models;
 using GameServer.Models.Context;
 using GameServer.Models.Enums;
@@ -47,6 +47,10 @@ public partial class GameService
     private string _gameId = Guid.NewGuid().ToString("N");
     private string? _rematchCode;
     private readonly object _rematchGate = new();
+    private readonly HashSet<string> _rematchVotes = [];
+    private readonly HashSet<string> _rematchDeclines = [];
+    private readonly object _rematchVoteGate = new();
+    private bool _rematchTriggered;
     private int _roundIdx;
     private int _stepIdx;
     private bool _logSuspended;
@@ -476,6 +480,91 @@ public partial class GameService
                 return _rematchCode;
             _rematchCode = create();
             return _rematchCode;
+        }
+    }
+
+    public List<IPlayer> GetActiveHumanPlayers()
+    {
+        return Players
+            .Where(player => !player.IsBot
+                             && !string.IsNullOrEmpty(player.ConnectionId)
+                             && player.ConnectionId != "NULL"
+                             && !IsPlayerDisconnected(player))
+            .ToList();
+    }
+
+    public RematchVoteState GetRematchVoteState()
+    {
+        lock (_rematchVoteGate)
+        {
+            var activeHumans = GetActiveHumanPlayers();
+            var voted = activeHumans.Where(p => _rematchVotes.Contains(p.Id)).ToList();
+            var declined = activeHumans.Where(p => _rematchDeclines.Contains(p.Id)).ToList();
+
+            return new RematchVoteState
+            {
+                VotesNeeded = activeHumans.Count,
+                VotesCount = voted.Count,
+                VotedPlayerIds = voted.Select(p => p.Id).ToList(),
+                DeclinedPlayerIds = declined.Select(p => p.Id).ToList(),
+                VotedPlayerNicknames = voted.Select(p => p.Nickname).ToList(),
+                DeclinedPlayerNicknames = declined.Select(p => p.Nickname).ToList()
+            };
+        }
+    }
+
+    public (RematchVoteState State, bool CanTriggerRematch) VoteRematch(IPlayer player, bool accept)
+    {
+        lock (_rematchVoteGate)
+        {
+            if (accept)
+            {
+                _rematchDeclines.Remove(player.Id);
+                _rematchVotes.Add(player.Id);
+            }
+            else
+            {
+                _rematchVotes.Remove(player.Id);
+                _rematchDeclines.Add(player.Id);
+            }
+
+            var state = GetRematchVoteState();
+            if (_rematchTriggered)
+                return (state, false);
+
+            var canTrigger = state.VotesNeeded > 0 && state.VotesCount >= state.VotesNeeded;
+            if (canTrigger)
+                _rematchTriggered = true;
+
+            return (state, canTrigger);
+        }
+    }
+
+    public RematchVoteState CancelRematchVote(IPlayer player)
+    {
+        lock (_rematchVoteGate)
+        {
+            _rematchVotes.Remove(player.Id);
+            _rematchDeclines.Remove(player.Id);
+            return GetRematchVoteState();
+        }
+    }
+
+    public (RematchVoteState State, bool CanTriggerRematch) CheckRematchAfterPlayerLeft(IPlayer player)
+    {
+        lock (_rematchVoteGate)
+        {
+            _rematchVotes.Remove(player.Id);
+            _rematchDeclines.Remove(player.Id);
+            var state = GetRematchVoteState();
+            if (_rematchTriggered)
+                return (state, false);
+
+            var canTrigger = state.VotesNeeded > 0 && state.VotesCount >= state.VotesNeeded;
+            if (canTrigger)
+                _rematchTriggered = true;
+
+            return (state, canTrigger);
         }
     }
 

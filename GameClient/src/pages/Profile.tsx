@@ -58,7 +58,27 @@ const ProfilePage = () => {
     return (
         <div className="w-full flex justify-center p-3 sm:p-6">
             <article className="panel panel-framed w-full max-w-3xl px-6 sm:px-12 py-10">
-                <Link to="/" className="link text-sm">← Powrót</Link>
+                <div className="flex justify-between items-center">
+                    <Link to="/" className="link text-sm">← Powrót</Link>
+                    <button
+                        type="button"
+                        className="btn btn-secondary btn-sm text-wine"
+                        disabled={busy}
+                        onClick={async () => {
+                            setBusy(true);
+                            try {
+                                await AccountService.logout();
+                                navigate("/", { replace: true });
+                            } catch (err) {
+                                setError(err instanceof Error ? err.message : "Nie udało się wylogować");
+                            } finally {
+                                setBusy(false);
+                            }
+                        }}
+                    >
+                        Wyloguj
+                    </button>
+                </div>
                 <h1 className="title text-4xl sm:text-5xl text-ink mt-4">Profil</h1>
                 {profile && (
                     <>

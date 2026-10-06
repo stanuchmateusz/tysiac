@@ -7,6 +7,7 @@ namespace GameServer.Controllers;
 
 [ApiController]
 [Route("api")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class ProfileController(AccountService accounts, MatchHistoryService matches) : ControllerBase
 {
     [Authorize]
