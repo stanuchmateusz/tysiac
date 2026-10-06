@@ -35,6 +35,11 @@ Required for Discord OAuth:
 - `DISCORD_CLIENT_SECRET`
 - `DISCORD_REDIRECT_URI`
 
+Optional Google OAuth:
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `GOOGLE_REDIRECT_URI`
+
 Optional Discord bot (slash commands for channel lobbies):
 - `DISCORD_BOT_TOKEN` — if empty, the bot does not start
 - `DISCORD_GUILD_ID` — optional, speeds up slash command registration in dev

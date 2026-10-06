@@ -56,6 +56,10 @@ Frontend uses `VITE_BACKEND_URL` plus `VITE_DISCORD_CLIENT_ID` and `VITE_DISCORD
 ## HTTP API (REST)
 
 - `POST /api/token` exchanges a Discord OAuth code for an access token.
+- `POST /api/auth/register/password` registers a new account with username and password.
+- `POST /api/auth/login/password` logs in with username or email and password.
+- `POST /api/auth/google` authenticates using Google OAuth (code, idToken, or accessToken).
+- `GET /api/auth/config` returns public OAuth configuration.
 - `GET /api/GameData/skins` lists available card deck skins.
 
 ## Core Game Phases

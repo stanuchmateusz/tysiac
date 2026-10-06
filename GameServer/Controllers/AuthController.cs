@@ -6,13 +6,123 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using GameServer.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+
 namespace GameServer.Controllers;
 
 [ApiController]
 [Route("api/auth")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class AuthController(PasskeyService passkeys, DiscordLogin discordLogin) : ControllerBase
+public class AuthController(
+    PasskeyService passkeys,
+    DiscordLogin discordLogin,
+    GoogleLogin googleLogin,
+    PasswordService passwords,
+    AppDbContext db,
+    IConfiguration configuration) : ControllerBase
 {
+    [HttpGet("config")]
+    public IActionResult GetConfig()
+    {
+        var googleClientId = configuration["GOOGLE_CLIENT_ID"];
+        var discordClientId = configuration["DISCORD_CLIENT_ID"];
+        return Ok(new
+        {
+            googleClientId = string.IsNullOrWhiteSpace(googleClientId) ? null : googleClientId,
+            discordClientId = string.IsNullOrWhiteSpace(discordClientId) ? null : discordClientId,
+            googleEnabled = !string.IsNullOrWhiteSpace(googleClientId),
+            discordEnabled = !string.IsNullOrWhiteSpace(discordClientId)
+        });
+    }
+
+    [HttpPost("register/password")]
+    public async Task<IActionResult> RegisterPassword([FromBody] RegisterPasswordRequest request, CancellationToken ct)
+    {
+        if (AuthSession.CurrentUserId(User) != null)
+            return Conflict(new { error = "already_signed_in" });
+
+        var displayName = request.DisplayName?.Trim() ?? "";
+        if (!NicknameRules.IsValid(displayName))
+            return BadRequest(new { error = "Pseudonim musi mieć 3-25 znaków (dozwolone litery, cyfry, spacje, podkreślenia)" });
+
+        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 6)
+            return BadRequest(new { error = "Hasło musi mieć co najmniej 6 znaków" });
+
+        var lowerName = displayName.ToLower();
+        if (await db.Users.AnyAsync(u => u.DisplayName.ToLower() == lowerName, ct))
+            return Conflict(new { error = "Ten pseudonim jest już zajęty" });
+
+        string? email = null;
+        if (!string.IsNullOrWhiteSpace(request.Email))
+        {
+            email = request.Email.Trim().ToLowerInvariant();
+            if (!email.Contains('@') || email.Length > 128)
+                return BadRequest(new { error = "Nieprawidłowy format adresu e-mail" });
+
+            if (await db.Users.AnyAsync(u => u.Email == email, ct))
+                return Conflict(new { error = "Ten adres e-mail jest już powiązany z kontem" });
+        }
+
+        var user = new UserAccount
+        {
+            Id = Guid.NewGuid(),
+            DisplayName = displayName,
+            Email = email,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        user.PasswordHash = passwords.HashPassword(user, request.Password);
+
+        db.Users.Add(user);
+        await db.SaveChangesAsync(ct);
+
+        await AuthSession.SignInAsync(HttpContext, user);
+        return Ok(AccountService.ToDto(user));
+    }
+
+    [HttpPost("login/password")]
+    public async Task<IActionResult> LoginPassword([FromBody] LoginPasswordRequest request, CancellationToken ct)
+    {
+        var login = request.Login?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(login) || string.IsNullOrWhiteSpace(request.Password))
+            return BadRequest(new { error = "Podaj login oraz hasło" });
+
+        var lowerLogin = login.ToLower();
+        var user = await db.Users
+            .Include(u => u.Passkeys)
+            .FirstOrDefaultAsync(u =>
+                (u.Email != null && u.Email.ToLower() == lowerLogin) ||
+                u.DisplayName.ToLower() == lowerLogin, ct);
+
+        if (user == null || !passwords.VerifyPassword(user, request.Password))
+            return Unauthorized(new { error = "Nieprawidłowy login lub hasło" });
+
+        await AuthSession.SignInAsync(HttpContext, user);
+        return Ok(AccountService.ToDto(user));
+    }
+
+    [HttpPost("google")]
+    public async Task<IActionResult> Google([FromBody] GoogleSessionRequest request, CancellationToken ct)
+    {
+        var result = await googleLogin.CompleteAsync(request, AuthSession.CurrentUserId(User), ct);
+        switch (result.Status)
+        {
+            case GoogleLinkStatus.Conflict:
+                return Conflict(new { error = "To konto Google jest już powiązane z innym profilem" });
+            case GoogleLinkStatus.InvalidToken:
+                return Unauthorized(new { error = "Nie udało się zweryfikować konta Google" });
+            case GoogleLinkStatus.Created:
+            case GoogleLinkStatus.SignedIn:
+            case GoogleLinkStatus.Linked:
+                if (result.User == null)
+                    return Unauthorized(new { error = "Nie udało się zalogować przez Google" });
+                await AuthSession.SignInAsync(HttpContext, result.User);
+                return Ok(AccountService.ToDto(result.User));
+            default:
+                return Unauthorized(new { error = "Nie udało się zalogować przez Google" });
+        }
+    }
     [HttpPost("register/options")]
     public async Task<IActionResult> RegisterOptions([FromBody] DisplayNameRequest request, CancellationToken ct)
     {
@@ -162,6 +272,19 @@ public class AuthController(PasskeyService passkeys, DiscordLogin discordLogin) 
     {
         public string RequestId { get; set; } = "";
         public AuthenticatorAssertionRawResponse Assertion { get; set; } = null!;
+    }
+
+    public sealed class RegisterPasswordRequest
+    {
+        public string DisplayName { get; set; } = "";
+        public string Password { get; set; } = "";
+        public string? Email { get; set; }
+    }
+
+    public sealed class LoginPasswordRequest
+    {
+        public string Login { get; set; } = "";
+        public string Password { get; set; } = "";
     }
 
     public sealed class DiscordSessionRequest

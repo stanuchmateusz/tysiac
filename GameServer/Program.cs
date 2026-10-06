@@ -110,11 +110,15 @@ builder.Services.AddSingleton<LobbyManager>();
 builder.Services.AddSingleton<AdminAuthService>();
 builder.Services.AddSingleton<SkinCodesService>();
 builder.Services.AddSingleton<DiscordLobbyBridge>();
+builder.Services.AddSingleton<PasswordService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<PasskeyService>();
 builder.Services.AddScoped<DiscordAccountLinker>();
 builder.Services.AddScoped<DiscordLogin>();
 builder.Services.AddHttpClient<DiscordUserClient>();
+builder.Services.AddScoped<GoogleAccountLinker>();
+builder.Services.AddScoped<GoogleLogin>();
+builder.Services.AddHttpClient<GoogleUserClient>();
 builder.Services.AddSingleton<MatchHistoryService>();
 builder.Services.AddHostedService<DiscordBotService>();
 

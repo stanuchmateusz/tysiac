@@ -9,9 +9,19 @@ const backendUrl = import.meta.env.VITE_BACKEND_URL as string | undefined;
 export type Profile = {
     id: string;
     displayName: string;
+    email?: string | null;
     avatar: string | null;
     discordLinked: boolean;
+    googleLinked: boolean;
     hasPasskey: boolean;
+    hasPassword: boolean;
+};
+
+export type AuthConfig = {
+    googleClientId: string | null;
+    discordClientId: string | null;
+    googleEnabled: boolean;
+    discordEnabled: boolean;
 };
 
 export type RankingEntry = {
@@ -278,6 +288,87 @@ export const AccountService = {
             throw new Error(await readError(response));
         }
         return response.json() as Promise<Profile>;
+    },
+
+    getConfig: async (): Promise<AuthConfig> => {
+        const response = await send("/api/auth/config");
+        if (!response.ok) {
+            return {
+                googleClientId: null,
+                discordClientId: null,
+                googleEnabled: false,
+                discordEnabled: false
+            };
+        }
+        return response.json() as Promise<AuthConfig>;
+    },
+
+    registerPassword: async (displayName: string, password: string, email?: string): Promise<Profile> => {
+        const response = await send("/api/auth/register/password", {
+            method: "POST",
+            body: JSON.stringify({ displayName, password, email: email?.trim() || undefined })
+        });
+        if (!response.ok) {
+            throw new Error(await readError(response));
+        }
+        const profile = await response.json() as Profile;
+        notifyAuthChanged();
+        return profile;
+    },
+
+    loginPassword: async (login: string, password: string): Promise<Profile> => {
+        const response = await send("/api/auth/login/password", {
+            method: "POST",
+            body: JSON.stringify({ login, password })
+        });
+        if (!response.ok) {
+            throw new Error(await readError(response));
+        }
+        const profile = await response.json() as Profile;
+        notifyAuthChanged();
+        return profile;
+    },
+
+    loginGoogle: async (payload: { code?: string; redirectUri?: string; idToken?: string; accessToken?: string }): Promise<Profile> => {
+        const response = await send("/api/auth/google", {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+        if (!response.ok) {
+            throw new Error(await readError(response));
+        }
+        const profile = await response.json() as Profile;
+        notifyAuthChanged();
+        return profile;
+    },
+
+    setPassword: async (newPassword: string, currentPassword?: string): Promise<Profile> => {
+        const response = await send("/api/me/password", {
+            method: "POST",
+            body: JSON.stringify({
+                newPassword,
+                currentPassword: currentPassword || undefined
+            })
+        });
+        if (!response.ok) {
+            throw new Error(await readError(response));
+        }
+        const profile = await response.json() as Profile;
+        notifyAuthChanged();
+        return profile;
+    },
+
+    updateEmail: async (email: string | null): Promise<Profile> => {
+        const response = await send("/api/me", {
+            method: "PATCH",
+            body: JSON.stringify({ email })
+        });
+        if (!response.ok) {
+            throw new Error(await readError(response));
+        }
+        const profile = await response.json() as Profile;
+        notifyAuthChanged();
+        return profile;
     },
 
     logout: async (): Promise<void> => {

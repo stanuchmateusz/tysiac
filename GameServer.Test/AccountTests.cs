@@ -187,3 +187,187 @@ public class DiscordAccountTests : IDisposable
         }
     }
 }
+
+public class PasswordAuthTests : IDisposable
+{
+    private readonly SqliteConnection _connection;
+    private readonly AppDbContext _db;
+    private readonly PasswordService _passwords = new();
+
+    public PasswordAuthTests()
+    {
+        _connection = new SqliteConnection("Data Source=:memory:");
+        _connection.Open();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options;
+        _db = new AppDbContext(options);
+        _db.Database.EnsureCreated();
+    }
+
+    [Fact]
+    public void PasswordService_HashesAndVerifiesCorrectly()
+    {
+        var user = new UserAccount { Id = Guid.NewGuid(), DisplayName = "Janek" };
+        var hash = _passwords.HashPassword(user, "SuperSecret123");
+        user.PasswordHash = hash;
+
+        Assert.True(_passwords.VerifyPassword(user, "SuperSecret123"));
+        Assert.False(_passwords.VerifyPassword(user, "WrongPassword"));
+        Assert.False(_passwords.VerifyPassword(user, ""));
+    }
+
+    [Fact]
+    public async Task AccountService_UpdateDisplayName_RejectsDuplicatesCaseInsensitive()
+    {
+        var accountService = new AccountService(_db);
+        var u1 = new UserAccount { Id = Guid.NewGuid(), DisplayName = "Marek", CreatedAt = DateTimeOffset.UtcNow };
+        var u2 = new UserAccount { Id = Guid.NewGuid(), DisplayName = "Piotr", CreatedAt = DateTimeOffset.UtcNow };
+        _db.Users.AddRange(u1, u2);
+        await _db.SaveChangesAsync();
+
+        var success = await accountService.UpdateDisplayNameAsync(u2, "marek");
+        Assert.False(success);
+        Assert.Equal("Piotr", u2.DisplayName);
+
+        var validUpdate = await accountService.UpdateDisplayNameAsync(u2, "Piotrek");
+        Assert.True(validUpdate);
+        Assert.Equal("Piotrek", u2.DisplayName);
+    }
+
+    [Fact]
+    public async Task AccountService_UpdateEmail_ValidatesFormatAndRejectsDuplicates()
+    {
+        var accountService = new AccountService(_db);
+        var u1 = new UserAccount { Id = Guid.NewGuid(), DisplayName = "Marek", Email = "marek@test.com", CreatedAt = DateTimeOffset.UtcNow };
+        var u2 = new UserAccount { Id = Guid.NewGuid(), DisplayName = "Piotr", CreatedAt = DateTimeOffset.UtcNow };
+        _db.Users.AddRange(u1, u2);
+        await _db.SaveChangesAsync();
+
+        var invalidEmail = await accountService.UpdateEmailAsync(u2, "invalid-email");
+        Assert.False(invalidEmail);
+
+        var duplicateEmail = await accountService.UpdateEmailAsync(u2, "marek@test.com");
+        Assert.False(duplicateEmail);
+
+        var validEmail = await accountService.UpdateEmailAsync(u2, "piotr@test.com");
+        Assert.True(validEmail);
+        Assert.Equal("piotr@test.com", u2.Email);
+    }
+
+    public void Dispose()
+    {
+        _db.Dispose();
+        _connection.Dispose();
+    }
+}
+
+public class GoogleAccountTests : IDisposable
+{
+    private readonly SqliteConnection _connection;
+    private readonly AppDbContext _db;
+
+    public GoogleAccountTests()
+    {
+        _connection = new SqliteConnection("Data Source=:memory:");
+        _connection.Open();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options;
+        _db = new AppDbContext(options);
+        _db.Database.EnsureCreated();
+    }
+
+    [Fact]
+    public async Task LinkAsync_CreatesAccountFromGoogleIdentity()
+    {
+        var linker = new GoogleAccountLinker(_db);
+        var identity = new GoogleIdentity("g-123", "jan@gmail.com", "Jan Kowalski", "https://photo.jpg");
+
+        var result = await linker.LinkAsync(identity, null);
+
+        Assert.Equal(GoogleLinkStatus.Created, result.Status);
+        Assert.NotNull(result.User);
+        Assert.Equal("g-123", result.User!.GoogleSubjectId);
+        Assert.Equal("jan@gmail.com", result.User.Email);
+        Assert.Equal("https://photo.jpg", result.User.Avatar);
+        Assert.Equal(1, _db.Users.Count());
+    }
+
+    [Fact]
+    public async Task LinkAsync_LinksToExistingAccountWithMatchingEmail()
+    {
+        var existing = new UserAccount
+        {
+            Id = Guid.NewGuid(),
+            DisplayName = "Jan",
+            Email = "jan@gmail.com",
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        _db.Users.Add(existing);
+        await _db.SaveChangesAsync();
+
+        var linker = new GoogleAccountLinker(_db);
+        var identity = new GoogleIdentity("g-456", "jan@gmail.com", "Jan", "https://photo.jpg");
+
+        var result = await linker.LinkAsync(identity, null);
+
+        Assert.Equal(GoogleLinkStatus.SignedIn, result.Status);
+        Assert.Equal(existing.Id, result.User!.Id);
+        Assert.Equal("g-456", result.User.GoogleSubjectId);
+        Assert.Equal(1, _db.Users.Count());
+    }
+
+    [Fact]
+    public async Task LinkAsync_LinksGoogleToCurrentAccount()
+    {
+        var current = new UserAccount
+        {
+            Id = Guid.NewGuid(),
+            DisplayName = "Zosia",
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        _db.Users.Add(current);
+        await _db.SaveChangesAsync();
+
+        var linker = new GoogleAccountLinker(_db);
+        var identity = new GoogleIdentity("g-789", "zosia@gmail.com", "Zosia", null);
+
+        var result = await linker.LinkAsync(identity, current.Id);
+
+        Assert.Equal(GoogleLinkStatus.Linked, result.Status);
+        Assert.Equal(current.Id, result.User!.Id);
+        Assert.Equal("g-789", _db.Users.Single().GoogleSubjectId);
+        Assert.Equal("zosia@gmail.com", _db.Users.Single().Email);
+    }
+
+    [Fact]
+    public async Task LinkAsync_ReturnsConflictWhenGoogleBelongsToSomeoneElse()
+    {
+        var owner = new UserAccount
+        {
+            Id = Guid.NewGuid(),
+            DisplayName = "Owner",
+            GoogleSubjectId = "g-999",
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        var other = new UserAccount
+        {
+            Id = Guid.NewGuid(),
+            DisplayName = "Other",
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        _db.Users.AddRange(owner, other);
+        await _db.SaveChangesAsync();
+
+        var linker = new GoogleAccountLinker(_db);
+        var identity = new GoogleIdentity("g-999", "owner@gmail.com", "Owner", null);
+
+        var result = await linker.LinkAsync(identity, other.Id);
+
+        Assert.Equal(GoogleLinkStatus.Conflict, result.Status);
+        Assert.Null(_db.Users.Single(u => u.Id == other.Id).GoogleSubjectId);
+    }
+
+    public void Dispose()
+    {
+        _db.Dispose();
+        _connection.Dispose();
+    }
+}

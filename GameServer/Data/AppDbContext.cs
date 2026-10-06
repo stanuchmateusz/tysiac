@@ -16,10 +16,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         user.HasKey(u => u.Id);
         user.Property(u => u.DisplayName).HasMaxLength(25).IsRequired();
         user.Property(u => u.Avatar).HasMaxLength(256);
+        user.Property(u => u.Email).HasMaxLength(128);
+        user.HasIndex(u => u.Email)
+            .IsUnique()
+            .HasFilter("\"Email\" IS NOT NULL");
+        user.Property(u => u.PasswordHash).HasMaxLength(256);
         user.Property(u => u.DiscordUserId).HasMaxLength(32);
         user.HasIndex(u => u.DiscordUserId)
             .IsUnique()
             .HasFilter("\"DiscordUserId\" IS NOT NULL");
+        user.Property(u => u.GoogleSubjectId).HasMaxLength(64);
+        user.HasIndex(u => u.GoogleSubjectId)
+            .IsUnique()
+            .HasFilter("\"GoogleSubjectId\" IS NOT NULL");
 
         var passkey = modelBuilder.Entity<PasskeyCredential>();
         passkey.ToTable("PasskeyCredentials");
