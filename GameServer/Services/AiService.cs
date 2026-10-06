@@ -13,7 +13,9 @@ public static class AiService
 
     public static void ProcessTurn(GameService gameService, AIPlayer player, NeuralBotPolicy? policy = null)
     {
-        if (policy != null && policy.Handles(gameService.CurrentPhase) && TryModelTurn(gameService, player, policy))
+        if (policy != null
+            && policy.Handles(gameService.CurrentPhase, gameService.GetGameState().GameMode.ToString())
+            && TryModelTurn(gameService, player, policy))
             return;
 
         var gameCtx = gameService.GetGameState();

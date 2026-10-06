@@ -11,6 +11,8 @@ import { useDiscordLayout } from "../hooks/useDiscordLayout";
 import { useSelectedAvatar } from "../utils/Avatars";
 import Avatar from "./Avatar";
 import AvatarPicker from "./AvatarPicker";
+import { FaLock } from "react-icons/fa";
+import PasswordPromptModal from "./PasswordPromptModal";
 
 const StartGame = ({
     code,
@@ -26,6 +28,9 @@ const StartGame = ({
     const [nickname, setNickname] = useState(externalNickname ?? (getCookie(userNicknameCookieName) || ""));
     const [roomCode, setRoomCode] = useState(code ?? "");
     const [isPublic, setIsPublic] = useState(true);
+    const [requirePassword, setRequirePassword] = useState(false);
+    const [password, setPassword] = useState("");
+    const [passwordPromptRoom, setPasswordPromptRoom] = useState<string | null>(null);
     const [isReady, setIsReady] = useState(false);
     const [connectionError, setConnectionError] = useState<string | null>(null);
     const { notify } = useNotification()
@@ -166,6 +171,20 @@ const StartGame = ({
             console.error("Nieprawidłowy pseudonim. Upewnij się, że ma od 3 do 20 znaków i zawiera tylko litery, cyfry lub podkreślenia.");
             return;
         }
+        if (requirePassword && !password.trim()) {
+            notify({
+                message: "Wprowadź hasło do pokoju lub odznacz opcję zabezpieczenia hasłem.",
+                type: "error"
+            });
+            return;
+        }
+        if (requirePassword && password.trim().length > 32) {
+            notify({
+                message: "Hasło może mieć maksymalnie 32 znaki.",
+                type: "error"
+            });
+            return;
+        }
         if (!isReady) {
             console.warn("Połączenie nie jest jeszcze gotowe.");
             setConnectionError("Połączenie nie jest jeszcze gotowe.")
@@ -173,9 +192,14 @@ const StartGame = ({
         }
         MusicService.playClick()
         setCookie(userNicknameCookieName, nickname, 30);
-        GameService.createRoom(nickname, isPublic)
-            .catch(err => {
-                console.error("Błąd podczas tworzenia pokoju:", err);
+        GameService.createRoom(nickname, isPublic, requirePassword ? password.trim() : undefined)
+            .catch((err: Error) => {
+                const ex = ParseHubExcepion(err);
+                console.error("Błąd podczas tworzenia pokoju:", ex);
+                notify({
+                    message: "Błąd podczas tworzenia pokoju. " + MapErrorMessage(ex),
+                    type: "error"
+                });
             });
 
     }
@@ -211,6 +235,10 @@ const StartGame = ({
         GameService.joinRoom(roomCode, nickname)
             .catch((err: Error) => {
                 var ex = ParseHubExcepion(err);
+                if (ex === "Room requires a password") {
+                    setPasswordPromptRoom(roomCode);
+                    return;
+                }
 
                 console.error("Błąd podczas dołączania do pokoju:", ex);
                 notify({
@@ -219,6 +247,18 @@ const StartGame = ({
                 });
             });
     }
+
+    const handlePasswordSubmit = async (enteredPassword: string) => {
+        if (!passwordPromptRoom) return;
+        setCookie(userNicknameCookieName, nickname, 30);
+        try {
+            await GameService.joinRoom(passwordPromptRoom, nickname, enteredPassword);
+            setPasswordPromptRoom(null);
+        } catch (err: any) {
+            const ex = ParseHubExcepion(err as Error);
+            throw new Error(MapErrorMessage(ex));
+        }
+    };
     useEffect(() => {
         if (GameService.getConnectionState() === signalR.HubConnectionState.Connected) {
             updateReady(true);
@@ -296,15 +336,45 @@ const StartGame = ({
                 <button className="btn btn-primary btn-lg w-full" onClick={handleHostGame}>
                     Załóż pokój
                 </button>
-                <label className="flex items-center gap-2.5 text-sm text-ink-soft cursor-pointer select-none self-start">
-                    <input
-                        type="checkbox"
-                        className="check"
-                        checked={isPublic}
-                        onChange={e => setIsPublic(e.target.checked)}
-                    />
-                    <span className="leading-snug">Pokój widoczny na liście publicznej</span>
-                </label>
+                <div className="flex flex-col gap-2">
+                    <label className="flex items-center gap-2.5 text-sm text-ink-soft cursor-pointer select-none self-start">
+                        <input
+                            type="checkbox"
+                            className="check"
+                            checked={isPublic}
+                            onChange={e => setIsPublic(e.target.checked)}
+                        />
+                        <span className="leading-snug">Pokój widoczny na liście publicznej</span>
+                    </label>
+                    <label className="flex items-center gap-2.5 text-sm text-ink-soft cursor-pointer select-none self-start">
+                        <input
+                            type="checkbox"
+                            className="check"
+                            checked={requirePassword}
+                            onChange={e => {
+                                setRequirePassword(e.target.checked);
+                                if (!e.target.checked) setPassword("");
+                            }}
+                        />
+                        <span className="leading-snug flex items-center gap-1.5">
+                            <FaLock size={11} className={requirePassword ? "text-wine" : "text-ink-muted"} />
+                            Zabezpiecz pokój hasłem
+                        </span>
+                    </label>
+                    {requirePassword && (
+                        <div className="animate-fade-in pl-6">
+                            <input
+                                type="password"
+                                maxLength={32}
+                                placeholder="Wpisz hasło do pokoju"
+                                className="field text-sm w-full"
+                                value={password}
+                                onChange={e => setPassword(e.target.value)}
+                                autoFocus
+                            />
+                        </div>
+                    )}
+                </div>
             </div>
 
             <div className="flex items-center gap-3" aria-hidden>
@@ -315,20 +385,29 @@ const StartGame = ({
 
             <div className="flex flex-col sm:flex-row gap-3 w-full">
                 <input
-                    type="password"
+                    type="text"
                     maxLength={8}
                     pattern="[A-Z0-9]{8}"
                     placeholder="Kod pokoju"
                     aria-label="Kod pokoju"
-                    className="field flex-1 min-w-0 font-mono tracking-widest"
+                    className="field flex-1 min-w-0 font-mono tracking-widest uppercase"
                     value={roomCode}
-                    onChange={e => setRoomCode(e.target.value)}
+                    onChange={e => setRoomCode(e.target.value.toUpperCase())}
                 />
                 <button className="btn btn-secondary w-full sm:w-auto sm:min-w-[8rem]" onClick={handleJoinGame}>
                     Dołącz
                 </button>
             </div>
             </>
+            )}
+
+            {passwordPromptRoom && (
+                <PasswordPromptModal
+                    isOpen={true}
+                    roomCode={passwordPromptRoom}
+                    onClose={() => setPasswordPromptRoom(null)}
+                    onSubmit={handlePasswordSubmit}
+                />
             )}
 
             <div className={`flex items-center justify-center gap-2 text-xs font-semibold select-none ${isReady && !connectionError ? 'text-ink-muted' : 'text-wine animate-pulse'}`}>

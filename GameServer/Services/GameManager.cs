@@ -2,6 +2,7 @@
 using System.Text;
 using GameServer.Models;
 using GameServer.Models.Context;
+using GameServer.Models.Enums;
 using GameServer.Models.impl;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Primitives;
@@ -13,12 +14,14 @@ public class GameManager
 {
     private readonly GameTrajectoryLogger _trajectoryLogger;
     private readonly TableStore _tableStore;
+    private readonly MatchHistoryService _matchHistory;
     private readonly Dictionary<string, GameService> _tables = new();
 
-    public GameManager(GameTrajectoryLogger trajectoryLogger, TableStore tableStore)
+    public GameManager(GameTrajectoryLogger trajectoryLogger, TableStore tableStore, MatchHistoryService matchHistory)
     {
         _trajectoryLogger = trajectoryLogger;
         _tableStore = tableStore;
+        _matchHistory = matchHistory;
         foreach (var saved in tableStore.LoadAll())
         {
             try
@@ -85,6 +88,9 @@ public class GameManager
         {
             Log.Warning(ex, "Failed to persist room {RoomCode}", game.RoomCode);
         }
+
+        if (game.CurrentPhase == GamePhase.GameOver)
+            _matchHistory.RecordFinished(game);
     }
     
     /// <summary>

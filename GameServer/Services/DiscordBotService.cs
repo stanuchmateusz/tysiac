@@ -345,7 +345,7 @@ public class DiscordBotService : IHostedService
         }
 
         var lines = lobbies.Take(10).Select(l =>
-            $"**{l.Code}** — {l.PlayerCount}/{l.MaxPlayers} graczy ({l.GameMode})");
+            $"**{l.Code}** — {l.PlayerCount}/{l.MaxPlayers} graczy ({l.GameMode}){(l.HasPassword ? " 🔒" : "")}");
         await command.RespondAsync("Publiczne lobby:\n" + string.Join("\n", lines), ephemeral: true);
     }
 

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { GrHide, GrView } from "react-icons/gr";
 import { ImExit } from "react-icons/im";
 import { IoMdAddCircle, IoMdClose } from "react-icons/io";
-import { FaCrown, FaRegCopy } from "react-icons/fa";
+import { FaCrown, FaRegCopy, FaLock, FaRandom } from "react-icons/fa";
 import GameService from "../services/GameService";
 import { useNavigate, useParams } from "react-router-dom";
 import Options from "../components/Options";
@@ -180,8 +180,41 @@ const Lobby = () => {
             });
     };
 
+    const handlePasswordChange = async (newPassword: string | null) => {
+        try {
+            await GameService.setLobbyPassword(gameCode, newPassword);
+            notify({
+                message: newPassword ? "Hasło do pokoju zostało zaktualizowane." : "Hasło do pokoju zostało usunięte.",
+                type: "success"
+            });
+        } catch (err: any) {
+            console.error("Error updating lobby password:", err);
+            notify({
+                message: "Błąd podczas aktualizacji hasła do pokoju.",
+                type: "error"
+            });
+            throw err;
+        }
+    };
+
+    const handleFetchPassword = async () => {
+        return await GameService.getLobbyPassword(gameCode);
+    };
+
     const onStartGame = () => {
         GameService.connection?.invoke("StartRoom", gameCode);
+    };
+
+    const handleShuffle = () => {
+        MusicService.playClick();
+        GameService.connection?.invoke("ShuffleTeams", gameCode)
+            .catch(err => {
+                console.error("Error shuffling teams:", err);
+                notify({
+                    message: "Błąd podczas przetasowywania. Spróbuj ponownie.",
+                    type: "error"
+                });
+            });
     };
 
     const isHostPlayer = (player: Player) => !!host && player.connectionId === host.connectionId;
@@ -242,6 +275,11 @@ const Lobby = () => {
                     <div className="flex items-baseline gap-3">
                         <h1 className={`title ${isCompact ? "text-2xl" : "text-3xl"} text-ink`}>Lobby</h1>
                         <span className="chip">{isStandardMode ? "Klasyczny" : "Siadany"}</span>
+                        {lobbyContext?.hasPassword && (
+                            <span className="chip flex items-center gap-1 border-wine/40 text-wine" title="Pokój chroniony hasłem">
+                                <FaLock size={10} /> Hasło
+                            </span>
+                        )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="eyebrow hidden sm:inline">Kod</span>
@@ -282,7 +320,19 @@ const Lobby = () => {
                                 </div>
                             ) : (
                                 <div className="mb-4">
-                                    <h2 className="title text-xl text-ink mb-3">Drużyny</h2>
+                                    <div className="flex items-center justify-between mb-3">
+                                        <h2 className="title text-xl text-ink">Drużyny</h2>
+                                        {IsHost() && (
+                                            <button
+                                                className="btn btn-secondary btn-sm flex items-center gap-1.5"
+                                                onClick={handleShuffle}
+                                                disabled={users.length < 2}
+                                                title="Przetasuj graczy między drużynami"
+                                            >
+                                                <FaRandom className="shrink-0" /> Przetasuj
+                                            </button>
+                                        )}
+                                    </div>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         {renderTeam("Drużyna I", team1, true)}
                                         {renderTeam("Drużyna II", team2, false)}
@@ -339,6 +389,14 @@ const Lobby = () => {
                                         Rozpocznij grę
                                     </button>
                                     <button
+                                        className="btn btn-secondary btn-lg flex items-center justify-center gap-2"
+                                        onClick={handleShuffle}
+                                        disabled={users.length < 2}
+                                        title={isStandardMode ? "Przetasuj kolejność graczy" : "Przetasuj drużyny"}
+                                    >
+                                        <FaRandom className="shrink-0" /> Przetasuj
+                                    </button>
+                                    <button
                                         className="btn btn-secondary btn-lg"
                                         onClick={() => {
                                             GameService.connection?.invoke("AddBots", gameCode);
@@ -360,8 +418,11 @@ const Lobby = () => {
                         <GameSettingsBox
                             isHost={IsHost()}
                             isPublic={lobbyContext?.isPublic ?? true}
+                            hasPassword={lobbyContext?.hasPassword ?? false}
                             onChange={handleSettingsChange}
                             onPublicChange={handlePublicChange}
+                            onPasswordChange={handlePasswordChange}
+                            onFetchPassword={handleFetchPassword}
                             settings={gameSettings}
                         />
 

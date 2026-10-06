@@ -1,19 +1,35 @@
 import { useState } from "react";
 import ScoreTable from "../ScoreTable";
 import Avatar from "../Avatar";
-import type { Player } from "../../pages/Models";
+import type { Player, RematchVoteState } from "../../pages/Models";
 
 interface EndGameModalProps {
     open: boolean;
     gameUserCtx: any;
     gameMode?: number;
     gameId?: string;
+    rematchVote?: RematchVoteState | null;
     onLeave: () => void;
     onReplay?: () => void;
     onRematch?: () => void;
+    onVoteRematch?: (accept?: boolean) => void;
+    onCancelRematch?: () => void;
+    onDeclineRematch?: () => void;
 }
 
-const EndGameModal: React.FC<EndGameModalProps> = ({ open, gameUserCtx, gameMode, gameId, onLeave, onReplay, onRematch }) => {
+const EndGameModal: React.FC<EndGameModalProps> = ({
+    open,
+    gameUserCtx,
+    gameMode,
+    gameId,
+    rematchVote,
+    onLeave,
+    onReplay,
+    onRematch,
+    onVoteRematch,
+    onCancelRematch,
+    onDeclineRematch,
+}) => {
     const [copied, setCopied] = useState(false);
     if (!open) return null;
 
@@ -69,6 +85,23 @@ const EndGameModal: React.FC<EndGameModalProps> = ({ open, gameUserCtx, gameMode
         resultColor = "text-wine";
     }
 
+    const myId = gameUserCtx?.me?.id;
+    const myNickname = gameUserCtx?.me?.nickname;
+    const hasVoted = Boolean(
+        rematchVote &&
+            ((myId && rematchVote.votedPlayerIds?.includes(myId)) ||
+                (myNickname && rematchVote.votedPlayerNicknames?.includes(myNickname)))
+    );
+    const hasDeclined = Boolean(
+        rematchVote &&
+            ((myId && rematchVote.declinedPlayerIds?.includes(myId)) ||
+                (myNickname && rematchVote.declinedPlayerNicknames?.includes(myNickname)))
+    );
+
+    const isMultiplayerVote = Boolean(rematchVote && rematchVote.votesNeeded > 1);
+    const votesCount = rematchVote?.votesCount ?? 0;
+    const votesNeeded = rematchVote?.votesNeeded ?? 1;
+
     return (
         <div className="dialog-backdrop z-[150] animate-fade-in">
             <div className="panel panel-framed px-6 sm:px-8 py-8 flex flex-col items-center w-full max-w-xl max-h-[calc(100vh-2rem)] overflow-y-auto">
@@ -110,6 +143,59 @@ const EndGameModal: React.FC<EndGameModalProps> = ({ open, gameUserCtx, gameMode
                     <ScoreTable gameUserCtx={gameUserCtx} gameMode={gameMode} />
                 </div>
 
+                {isMultiplayerVote && (
+                    <div className="w-full panel-section p-3.5 mb-5 bg-[#fffaf0]/90 border border-paper-edge flex flex-col gap-2 rounded">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <span className="eyebrow text-ink">Głosowanie za rewanżem</span>
+                                {hasVoted && (
+                                    <span className="chip text-[11px] py-0 px-2 border-felt-600/40 text-felt-700 bg-felt-50">
+                                        Twój głos: Za
+                                    </span>
+                                )}
+                                {hasDeclined && (
+                                    <span className="chip text-[11px] py-0 px-2 border-wine/40 text-wine bg-wine/5">
+                                        Twój głos: Odrzucono
+                                    </span>
+                                )}
+                            </div>
+                            <span className="text-sm font-semibold text-ink tabular-nums">
+                                {votesCount}/{votesNeeded}
+                            </span>
+                        </div>
+
+                        <div className="w-full h-2 rounded-full bg-paper-edge/40 overflow-hidden">
+                            <div
+                                className="h-full bg-felt-600 transition-all duration-300 rounded-full"
+                                style={{ width: `${Math.min(100, (votesCount / votesNeeded) * 100)}%` }}
+                            />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                            {rematchVote?.votedPlayerNicknames.map((nick) => (
+                                <span key={nick} className="chip text-[11px] py-0.5 px-2 bg-felt-100 text-felt-800 border-felt-400">
+                                    ✓ {nick}
+                                </span>
+                            ))}
+                            {rematchVote?.declinedPlayerNicknames.map((nick) => (
+                                <span key={nick} className="chip text-[11px] py-0.5 px-2 bg-wine/10 text-wine border-wine/30">
+                                    ✗ {nick}
+                                </span>
+                            ))}
+                            {rematchVote && rematchVote.declinedPlayerNicknames.length > 0 && (
+                                <p className="w-full text-xs text-wine italic mt-0.5">
+                                    {rematchVote.declinedPlayerNicknames.join(", ")} odrzucił(a) rewanż.
+                                </p>
+                            )}
+                            {votesCount < votesNeeded && rematchVote && rematchVote.declinedPlayerNicknames.length === 0 && (
+                                <p className="text-xs text-ink-muted italic">
+                                    Wszyscy gracze muszą zagłosować, aby rozpocząć rewanż.
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                )}
+
                 <div className="flex flex-wrap justify-center gap-2">
                     {gameId && onReplay && (
                         <button className="btn btn-primary btn-lg" onClick={onReplay}>
@@ -130,11 +216,58 @@ const EndGameModal: React.FC<EndGameModalProps> = ({ open, gameUserCtx, gameMode
                             {copied ? "Skopiowano" : "Kopiuj link"}
                         </button>
                     )}
-                    {onRematch && (
-                        <button className="btn btn-secondary btn-lg" onClick={onRematch}>
-                            Rewanż
-                        </button>
+
+                    {onVoteRematch ? (
+                        isMultiplayerVote ? (
+                            hasVoted ? (
+                                <button
+                                    className="btn btn-secondary btn-lg flex items-center gap-2 border-felt-600 text-felt-700"
+                                    onClick={onCancelRematch}
+                                    title="Kliknij, aby cofnąć swój głos na rewanż"
+                                >
+                                    <span className="inline-block w-2 h-2 rounded-full bg-felt-600 animate-pulse" />
+                                    Czekam na graczy ({votesCount}/{votesNeeded}) · Cofnij
+                                </button>
+                            ) : hasDeclined ? (
+                                <button
+                                    className="btn btn-primary btn-lg"
+                                    onClick={() => onVoteRematch(true)}
+                                >
+                                    Zmień zdanie (Rewanż)
+                                </button>
+                            ) : (
+                                <>
+                                    <button
+                                        className="btn btn-primary btn-lg"
+                                        onClick={() => onVoteRematch(true)}
+                                    >
+                                        Rewanż ({votesCount}/{votesNeeded})
+                                    </button>
+                                    <button
+                                        className="btn btn-secondary btn-lg text-wine"
+                                        onClick={() => (onDeclineRematch ? onDeclineRematch() : onVoteRematch(false))}
+                                        title="Odrzuć rewanż"
+                                    >
+                                        Odrzuć
+                                    </button>
+                                </>
+                            )
+                        ) : (
+                            <button
+                                className="btn btn-secondary btn-lg"
+                                onClick={() => onVoteRematch(true)}
+                            >
+                                Rewanż
+                            </button>
+                        )
+                    ) : (
+                        onRematch && (
+                            <button className="btn btn-secondary btn-lg" onClick={onRematch}>
+                                Rewanż
+                            </button>
+                        )
                     )}
+
                     <button className="btn btn-danger btn-lg" onClick={onLeave}>
                         Wyjdź z gry
                     </button>

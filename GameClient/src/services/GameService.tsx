@@ -30,8 +30,9 @@ export const GameService = {
         }
         if (!this.connection) {
             const encodedUserId = resolvedUserId ? encodeURIComponent(resolvedUserId) : null;
+            const hubUrl = encodedUserId ? `${url}/gameHub?userId=${encodedUserId}` : `${url}/gameHub`;
             const connection = new signalR.HubConnectionBuilder()
-                .withUrl(encodedUserId ? `${url}/gameHub?userId=${encodedUserId}` : `${url}/gameHub`)
+                .withUrl(hubUrl, { withCredentials: true })
                 .withAutomaticReconnect()
                 .build();
             this.connection = connection;
@@ -69,11 +70,12 @@ export const GameService = {
             await this.connection.stop();
         }
     },
-    joinRoom: async function (roomCode: string, nickname: string) {
+    joinRoom: async function (roomCode: string, nickname: string, password?: string) {
         if (this.connection && this.connection.state === signalR.HubConnectionState.Connected) {
-            await this.connection.invoke("JoinRoom", roomCode, nickname, getSelectedAvatar())
+            await this.connection.invoke("JoinRoom", roomCode, nickname, getSelectedAvatar(), password ?? null);
         } else {
             console.error(" Connection is not established or is disconnected.");
+            throw new Error("Brak połączenia z serwerem");
         }
     },
     joinDiscordChannelLobby: async function (channelId: string, nickname: string) {
@@ -83,15 +85,12 @@ export const GameService = {
             console.error(" Connection is not established or is disconnected.");
         }
     },
-    createRoom: async function (nickname: string, isPublic: boolean = true) {
+    createRoom: async function (nickname: string, isPublic: boolean = true, password?: string) {
         if (this.connection && this.connection.state === signalR.HubConnectionState.Connected) {
-            await this.connection.invoke("CreateRoom", nickname, isPublic, getSelectedAvatar())
-                .catch(err => {
-                    console.error("Error creating room:", err);
-                }
-                );
+            await this.connection.invoke("CreateRoom", nickname, isPublic, getSelectedAvatar(), password ?? null);
         } else {
             console.error(" Connection is not established or is disconnected.");
+            throw new Error("Brak połączenia z serwerem");
         }
     },
     getPublicLobbies: async function (): Promise<PublicLobbySummary[]> {
@@ -107,6 +106,21 @@ export const GameService = {
         } else {
             console.error(" Connection is not established or is disconnected.");
         }
+    },
+    setLobbyPassword: async function (roomCode: string, password: string | null) {
+        if (this.connection && this.connection.state === signalR.HubConnectionState.Connected) {
+            await this.connection.invoke("SetLobbyPassword", roomCode, password);
+        } else {
+            console.error(" Connection is not established or is disconnected.");
+            throw new Error("Brak połączenia z serwerem");
+        }
+    },
+    getLobbyPassword: async function (roomCode: string): Promise<string | null> {
+        if (this.connection && this.connection.state === signalR.HubConnectionState.Connected) {
+            return await this.connection.invoke<string | null>("GetLobbyPassword", roomCode);
+        }
+        console.error(" Connection is not established or is disconnected.");
+        return null;
     },
     onLobbyCreated: function (callback: (roomCode: string) => void) {
         if (this.connection) {

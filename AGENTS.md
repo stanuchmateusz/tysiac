@@ -45,7 +45,7 @@ Also:
 - `BACKEND_PORT` / `FRONTEND_PORT`
 - `SKIN_CODES` — optional `skinId:code,skinId:code`; listed custom decks stay hidden in settings until the shared code is entered (validated by backend, codes stored in browser localStorage)
 - `GAME_LOG_ENABLED` / `GAME_LOG_DIR` / `GAME_LOG_HOST_DIR` — optional JSONL trajectory dumps (oracle state + decisions) for future ML training; volume mounted on backend
-- `AI_MODEL_ENABLED` / `AI_MODEL_PATH` / `AI_MODEL_HOST_DIR` / `AI_MODEL_PHASES` — optional neural bot trained from game logs (`ml/README.md`); falls back to the heuristic bot
+- `AI_MODEL_ENABLED` / `AI_MODEL_PATH_SIADANY` / `AI_MODEL_PATH_STANDARD` / `AI_MODEL_PATH` / `AI_MODEL_HOST_DIR` / `AI_MODEL_PHASES` — optional neural bots per game mode (`ml/README.md`); falls back to the heuristic bot
 
 Frontend `VITE_DISCORD_CLIENT_ID` / `VITE_DISCORD_REDIRECT_URI` are filled from the Discord fields at image build time. If client id is empty, Discord Activity features are disabled in the browser.
 
@@ -54,12 +54,12 @@ Custom decks: folders under `GameClient/customs/`; `skins.json` is regenerated o
 ## Realtime API Contract (SignalR)
 
 ### Client -> Server
-- Lobby: `CreateRoom`, `JoinRoom`, `JoinTeam`, `LeaveTeam`, `AddBots`, `KickPlayer`, `UpdateRoomSettings`, `StartRoom`, `GetLobbyContext`, `JoinDiscordChannelLobby`
-- Game: `StartGame`, `GetGameContext`, `PlaceBid`, `PassBid`, `GiveCard`, `PlayCard`, `LeaveGame`
+- Lobby: `CreateRoom`, `JoinRoom`, `JoinTeam`, `LeaveTeam`, `AddBots`, `KickPlayer`, `UpdateRoomSettings`, `StartRoom`, `GetLobbyContext`, `JoinDiscordChannelLobby`, `SetLobbyPassword`, `GetLobbyPassword`, `ShuffleTeams`
+- Game: `StartGame`, `GetGameContext`, `PlaceBid`, `PassBid`, `GiveCard`, `PlayCard`, `LeaveGame`, `Rematch`, `VoteRematch`, `CancelRematchVote`, `GetRematchVote`
 
 ### Server -> Client
 - Lobby: `RoomCreated`, `RoomJoined`, `LobbyUpdate`, `Kicked`
-- Game: `GameCreated`, `GameStarted`, `UpdateContext`, `RoundSummary`, `ReconnectState`, `LeaveGame`
+- Game: `GameCreated`, `GameStarted`, `UpdateContext`, `RoundSummary`, `ReconnectState`, `LeaveGame`, `RematchReady`, `RematchVoteUpdate`
 
 ## HTTP API (REST)
 
@@ -105,7 +105,7 @@ Backend tests:
 - `GameServer.Test/CardUtilsTests.cs` — card rule validation
 - `GameServer.Test/NeuralBotTests.cs` — Python/C# parity of bot features and forward pass (`ml/fixtures/bot_parity.json`), plus full simulated games with model bots
 - `GameServer.Test/SelfPlayTests.cs` — state rewind, hidden-card shuffle, rollout teacher
-- Headless self-play: `make selfplay` (`GameServer.SelfPlay`), then `make train ARGS="--include-bots --source search"`
+- Headless self-play: `make selfplay` / `--mode Standard` (`GameServer.SelfPlay`), then train with `--mode Siadany` or `--mode Standard` into separate `bot-*.json` files
 
 ## Safe Areas for Extension
 

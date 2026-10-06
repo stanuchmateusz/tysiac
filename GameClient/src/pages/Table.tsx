@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from "react-router-dom";
 import GameService from "../services/GameService";
 import { useState, useRef, useEffect } from "react";
-import type { Card, Player, RoundSummary, UpdateContext } from "./Models";
+import type { Card, Player, RematchVoteState, RoundSummary, UpdateContext } from "./Models";
 import BetModal from "../components/modals/BetModal";
 import IncreaseBetModal from "../components/modals/IncreaseBetModal";
 import PlayerPosition from "../components/table/PlayerPosition";
@@ -43,6 +43,7 @@ const Table = () => {
     const { notify } = useNotification();
     const { isCompact } = useDiscordLayout();
     const [showEndGameModal, setShowEndGameModal] = useState(false);
+    const [rematchVote, setRematchVote] = useState<RematchVoteState | null>(null);
     const [showScoreModal, setShowScoreModal] = useState(false);
     const [showOptions, setShowOptions] = useState(false);
     const [updateCtx, setUpdateContext] = useState<UpdateContext | null>(null);
@@ -80,9 +81,15 @@ const Table = () => {
             navigate("/lobby/" + code, { replace: true });
         };
 
+        const handleRematchVote = (voteState: RematchVoteState) => {
+            console.debug("Rematch vote received:", voteState);
+            setRematchVote(voteState);
+        };
+
         connection.on("UpdateContext", handleUpdate);
         connection.on("RoundSummary", handleRoundSummary);
         connection.on("RematchReady", handleRematchReady);
+        connection.on("RematchVoteUpdate", handleRematchVote);
 
         //Get game ctx -> backend returns UpdateContext
         if (connection.state === "Connected") {
@@ -100,6 +107,7 @@ const Table = () => {
             connection.off("UpdateContext", handleUpdate);
             connection.off("RoundSummary", handleRoundSummary);
             connection.off("RematchReady", handleRematchReady);
+            connection.off("RematchVoteUpdate", handleRematchVote);
         };
 
     }, [GameService.connection]);
@@ -319,11 +327,22 @@ const Table = () => {
                 gameUserCtx={gameUserCtx}
                 gameMode={gameCtx?.gameMode}
                 gameId={gameCtx?.gameId}
+                rematchVote={rematchVote}
                 onLeave={handleLeaveRoom}
                 onReplay={gameCtx?.gameId ? () => navigate("/replay/" + gameCtx.gameId) : undefined}
-                onRematch={() => {
-                    GameService.connection?.invoke("Rematch", gameCode).catch(() => {
-                        notify({ message: "Nie udało się rozpocząć rewanżu.", type: "error" });
+                onVoteRematch={(accept = true) => {
+                    GameService.connection?.invoke("VoteRematch", gameCode, accept).catch(() => {
+                        notify({ message: "Nie udało się zapisać głosu na rewanż.", type: "error" });
+                    });
+                }}
+                onCancelRematch={() => {
+                    GameService.connection?.invoke("CancelRematchVote", gameCode).catch(() => {
+                        notify({ message: "Nie udało się cofnąć głosu.", type: "error" });
+                    });
+                }}
+                onDeclineRematch={() => {
+                    GameService.connection?.invoke("VoteRematch", gameCode, false).catch(() => {
+                        notify({ message: "Nie udało się odrzucić rewanżu.", type: "error" });
                     });
                 }}
             />

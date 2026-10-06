@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import StartGame from "../components/StartGame";
+import AccountPanel from "../components/AccountPanel";
 import PublicLobbyList from "../components/PublicLobbyList";
 import Options from "../components/Options";
 import OptionsButton from "../components/OptionButton";
@@ -65,6 +66,7 @@ export default function Home() {
                 )}
 
                 <div className="w-full flex flex-col gap-6">
+                    <AccountPanel nickname={nickname} onNicknameChange={setNickname} />
                     <StartGame
                         code={joinCode}
                         nickname={nickname}
@@ -83,6 +85,7 @@ export default function Home() {
                 {!isEmbedded && (
                     <p className="text-sm mt-8 flex flex-wrap justify-center gap-x-5 gap-y-1">
                         <a href="/rules" className="link">Zasady gry</a>
+                        <a href="/ranking" className="link">Ranking</a>
                         <a href="/terms" className="link">Regulamin</a>
                         <a href="/privacy" className="link">Polityka prywatności</a>
                     </p>

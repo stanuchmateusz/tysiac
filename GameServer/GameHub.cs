@@ -1,10 +1,11 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.RegularExpressions;
 using GameServer.Models;
 using GameServer.Models.Context;
 using GameServer.Models.Enums;
 using GameServer.Models.impl;
 using GameServer.Services;
+using GameServer.Services.Auth;
 using GameServer.Services.Bot;
 using Serilog;
 
@@ -12,7 +13,7 @@ namespace GameServer;
 
 using Microsoft.AspNetCore.SignalR;
 
-public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAuthService adminAuthService, DiscordLobbyBridge discordLobbyBridge, NeuralBotPolicy botPolicy, ReplayLogReader replayLogReader)
+public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAuthService adminAuthService, DiscordLobbyBridge discordLobbyBridge, NeuralBotPolicy botPolicy, ReplayLogReader replayLogReader, AccountService accountService)
     : Hub
 {
     private const string LeaveGameMethodName = "LeaveGame";
@@ -22,6 +23,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
     private const string AdminSpectatorUpdateMethodName = "AdminSpectatorUpdate";
     private const string PublicSpectatorUpdateMethodName = "PublicSpectatorUpdate";
     private const string RematchReadyMethodName = "RematchReady";
+    private const string RematchVoteUpdateMethodName = "RematchVoteUpdate";
 
     private const string KickedMethodName = "Kicked";
     private const string LobbyJoinedMethodName = "RoomJoined";
@@ -34,15 +36,45 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
     private const int BotTurnDelay = 1200;
     private const int AfterTakeDelay = 2000;
 
-    private string? GetUserIdFromContext()
+    private string? GetGuestQueryId()
     {
         var httpContext = Context.GetHttpContext();
         if (httpContext == null)
-        {
             return null;
-        }
         var userIdFromQuery = httpContext.Request.Query["userId"];
         return userIdFromQuery.Count > 0 ? userIdFromQuery[0] : null;
+    }
+
+    private Guid? GetAccountId() => AuthSession.CurrentUserId(Context.User ?? new System.Security.Claims.ClaimsPrincipal());
+
+    private string? GetPlayerId()
+    {
+        var accountId = GetAccountId();
+        return accountId?.ToString() ?? GetGuestQueryId();
+    }
+
+    private string? GetDiscordUserId()
+    {
+        var fromClaim = Context.User?.FindFirst(AuthSession.DiscordIdClaim)?.Value;
+        if (!string.IsNullOrWhiteSpace(fromClaim))
+            return fromClaim;
+        return GetGuestQueryId();
+    }
+
+    private async Task<HumanPlayer> CreateHuman(string nickname, string? avatar)
+    {
+        var accountId = GetAccountId();
+        if (accountId != null)
+        {
+            var account = await accountService.FindAsync(accountId.Value);
+            if (account != null)
+            {
+                await accountService.UpdateDisplayNameAsync(account, nickname);
+                return new HumanPlayer(Context.ConnectionId, nickname, account.Id.ToString(), SanitizeAvatar(avatar));
+            }
+        }
+
+        return new HumanPlayer(Context.ConnectionId, nickname, GetGuestQueryId(), SanitizeAvatar(avatar));
     }
 
     public override async Task OnConnectedAsync()
@@ -55,8 +87,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         }
 
         var connectionId = Context.ConnectionId;
-        var userIdFromQuery = httpContext.Request.Query["userId"];
-        var userId = userIdFromQuery.Count > 0 ? userIdFromQuery[0] : null;
+        var userId = GetPlayerId();
 
         Log.Debug("Connected {ConnId}", connectionId);
 
@@ -71,7 +102,14 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
                 var gameService = gameManager.GetRoom(code);
                 if (gameService != null)
                 {
-                    await NotifyUpdatedGameState(gameService);
+                    try
+                    {
+                        await NotifyUpdatedGameState(gameService);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, "Failed to push state after reconnect in {RoomCode}", code);
+                    }
                 }
             }
         }
@@ -104,7 +142,28 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         var games = gameManager.Disconnect(Context.ConnectionId);
         foreach (var game in games)
         {
-            await NotifyUpdatedGameState(game);
+            try
+            {
+                if (game.CurrentPhase == GamePhase.GameOver)
+                {
+                    var player = game.Players.FirstOrDefault(p => p.ConnectionId == Context.ConnectionId);
+                    if (player != null)
+                    {
+                        var (state, canTrigger) = game.CheckRematchAfterPlayerLeft(player);
+                        if (canTrigger)
+                        {
+                            await TriggerRematch(game, game.RoomCode);
+                            continue;
+                        }
+                        await Clients.Group(game.RoomCode).SendAsync(RematchVoteUpdateMethodName, state);
+                    }
+                }
+                await NotifyUpdatedGameState(game);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to push state after disconnect in {RoomCode}", game.RoomCode);
+            }
         }
 
         gameManager.RemoveSpectatorFromAll(Context.ConnectionId);
@@ -123,13 +182,13 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         await Clients.Caller.SendAsync(LobbyUpdateMethodName, roomCtx);
     }
 
-    public async Task JoinRoom(string roomCode, string nickname, string? avatar)
+    public async Task JoinRoom(string roomCode, string nickname, string? avatar, string? password = null)
     {
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
-        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext(), SanitizeAvatar(avatar));
-        lobbyManager.JoinRoom(roomCode, player);
+        var player = await CreateHuman(nickname, avatar);
+        lobbyManager.JoinRoom(roomCode, player, password);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
         await Clients.Caller.SendAsync(LobbyJoinedMethodName, roomCode);
@@ -160,17 +219,20 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyManager.GetRoom(roomCode).GetContext());
     }
 
-    public async Task CreateRoom(string nickname, bool isPublic, string? avatar)
+    public async Task CreateRoom(string nickname, bool isPublic, string? avatar, string? password = null)
     {
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
-        var player = new HumanPlayer(Context.ConnectionId, nickname, GetUserIdFromContext(), SanitizeAvatar(avatar));
-        var roomCode = lobbyManager.CreateRoom(player, isPublic);
+        if (password != null && password.Length > 32)
+            throw new HubException("Password too long");
+
+        var player = await CreateHuman(nickname, avatar);
+        var roomCode = lobbyManager.CreateRoom(player, isPublic, password: password);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
         await Clients.Caller.SendAsync(LobbyCreatedMethodName, roomCode);
-        Log.Information("Created room {RoomCode} (public: {IsPublic})", roomCode, isPublic);
+        Log.Information("Created room {RoomCode} (public: {IsPublic}, hasPassword: {HasPassword})", roomCode, isPublic, !string.IsNullOrWhiteSpace(password));
     }
 
     public async Task JoinDiscordChannelLobby(string channelId, string nickname, string? avatar)
@@ -178,7 +240,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         if (!ValidateNickname(nickname))
             throw new HubException("Invalid nickname");
 
-        var discordUserId = GetUserIdFromContext();
+        var discordUserId = GetDiscordUserId();
         if (string.IsNullOrWhiteSpace(discordUserId))
             throw new HubException("Discord user id required");
 
@@ -191,7 +253,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
 
         var roomCode = session.RoomCode;
         var isHost = session.HostDiscordUserId == discordUserId;
-        var player = new HumanPlayer(Context.ConnectionId, nickname, discordUserId, SanitizeAvatar(avatar));
+        var player = await CreateHuman(nickname, avatar);
 
         LobbyService? existingLobby = null;
         try
@@ -236,6 +298,26 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         lobbyManager.SetLobbyPublic(roomCode, isPublic);
         await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyService.GetContext());
         Log.Information("Room {RoomCode} public visibility set to {IsPublic}", roomCode, isPublic);
+    }
+
+    public async Task SetLobbyPassword(string roomCode, string? password)
+    {
+        var lobbyService = lobbyManager.GetRoom(roomCode);
+        if (!lobbyService.isHost(Context.ConnectionId))
+            throw new HubException("Only host can change room password");
+
+        lobbyManager.SetLobbyPassword(roomCode, password);
+        await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyService.GetContext());
+        Log.Information("Room {RoomCode} password updated (hasPassword: {HasPassword})", roomCode, lobbyService.HasPassword);
+    }
+
+    public Task<string?> GetLobbyPassword(string roomCode)
+    {
+        var lobbyService = lobbyManager.GetRoom(roomCode);
+        if (!lobbyService.isHost(Context.ConnectionId))
+            throw new HubException("Only host can view room password");
+
+        return Task.FromResult(lobbyService.Password);
     }
 
     public async Task LeaveTeam(string roomCode)
@@ -317,6 +399,18 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
 
         await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyService.GetContext());
     }
+
+    public async Task ShuffleTeams(string roomCode)
+    {
+        var lobbyService = lobbyManager.GetRoom(roomCode);
+        if (!lobbyService.isHost(Context.ConnectionId))
+            throw new HubException("Only host can shuffle teams");
+
+        lobbyService.Shuffle();
+        await Clients.Groups(roomCode).SendAsync(LobbyUpdateMethodName, lobbyService.GetContext());
+    }
+
+    public Task ShuffleLobby(string roomCode) => ShuffleTeams(roomCode);
 
     public async Task StartRoom(string roomCode)
     {
@@ -434,24 +528,57 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
 
     public async Task Rematch(string roomCode)
     {
+        await VoteRematch(roomCode, true);
+    }
+
+    public async Task VoteRematch(string roomCode, bool accept = true)
+    {
         var table = gameManager.GetRoom(roomCode);
         if (table == null)
             throw new HubException(GameNotFoundExceptionMessage);
         if (table.CurrentPhase != GamePhase.GameOver)
             throw new HubException("Gra jeszcze trwa");
 
-        var caller = table.GetPlayerFromRoom(Context.ConnectionId);
-        if (caller == null)
-            throw new HubException(PlayerNotFoundExceptionMessage + roomCode);
+        var caller = RequireActor(table);
+        var (state, canTrigger) = table.VoteRematch(caller, accept);
 
-        var humans = table.Players
-            .Where(player => !player.IsBot
-                             && !string.IsNullOrEmpty(player.ConnectionId)
-                             && player.ConnectionId != "NULL"
-                             && !table.IsPlayerDisconnected(player))
-            .ToList();
+        if (canTrigger)
+        {
+            await TriggerRematch(table, roomCode);
+        }
+        else
+        {
+            await Clients.Group(roomCode).SendAsync(RematchVoteUpdateMethodName, state);
+        }
+    }
+
+    public async Task CancelRematchVote(string roomCode)
+    {
+        var table = gameManager.GetRoom(roomCode);
+        if (table == null)
+            throw new HubException(GameNotFoundExceptionMessage);
+        if (table.CurrentPhase != GamePhase.GameOver)
+            throw new HubException("Gra jeszcze trwa");
+
+        var caller = RequireActor(table);
+        var state = table.CancelRematchVote(caller);
+        await Clients.Group(roomCode).SendAsync(RematchVoteUpdateMethodName, state);
+    }
+
+    public Task<RematchVoteState> GetRematchVote(string roomCode)
+    {
+        var table = gameManager.GetRoom(roomCode);
+        if (table == null)
+            throw new HubException(GameNotFoundExceptionMessage);
+
+        return Task.FromResult(table.GetRematchVoteState());
+    }
+
+    private async Task TriggerRematch(GameService table, string roomCode)
+    {
+        var humans = table.GetActiveHumanPlayers();
         if (humans.Count == 0)
-            throw new HubException("Brak graczy do rewanżu");
+            return;
 
         var newCode = table.GetOrCreateRematch(() => CreateRematchLobby(table, humans));
         foreach (var human in humans)
@@ -522,9 +649,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         var gameService = gameManager.GetRoom(roomCode);
         if (gameService == null)
             throw new HubException(GameNotFoundExceptionMessage);
-        var player = gameService.GetPlayerFromRoom(Context.ConnectionId);
-        if (player == null)
-            throw new HubException(PlayerNotFoundExceptionMessage + roomCode);
+        var player = RequireActor(gameService);
         var gameContext = gameService.GetGameState();
 
         await Clients.Client(player.ConnectionId).SendAsync(UpdateMethodName, new UpdateContext
@@ -532,6 +657,11 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
             GameCtx = gameContext,
             UserCtx = gameService.GetUserState(player)
         });
+
+        if (gameService.CurrentPhase == GamePhase.GameOver)
+        {
+            await Clients.Client(player.ConnectionId).SendAsync(RematchVoteUpdateMethodName, gameService.GetRematchVoteState());
+        }
     }
 
     /// <summary>
@@ -559,10 +689,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
             return;
         }
 
-        var player = table.GetPlayerFromRoom(Context.ConnectionId);
-        if (player == null)
-            throw new HubException(PlayerNotFoundExceptionMessage + roomCode);
-
+        var player = RequireActor(table);
         Log.Information("Permanently leaving game {RoomCode} for player {Player}", roomCode, player.Nickname);
 
         table.PauseGame(player);
@@ -573,6 +700,17 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
             gameManager.RemoveRoom(roomCode);
             Log.Information("Game {RoomCode} has been removed", roomCode);
             return;
+        }
+
+        if (table.CurrentPhase == GamePhase.GameOver)
+        {
+            var (state, canTrigger) = table.CheckRematchAfterPlayerLeft(player);
+            if (canTrigger)
+            {
+                await TriggerRematch(table, roomCode);
+                return;
+            }
+            await Clients.Group(roomCode).SendAsync(RematchVoteUpdateMethodName, state);
         }
 
         await Clients.Group(roomCode).SendAsync(LeaveGameMethodName, player.Nickname);
@@ -588,81 +726,46 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
 
     public async Task PlaceBid(string roomCode, int bid)
     {
-        var table = gameManager.GetRoom(roomCode);
-        if (table == null)
-            throw new HubException(GameNotFoundExceptionMessage);
-        var player = table.GetPlayerFromRoom(Context.ConnectionId);
-        if (player == null)
-            throw new HubException(PlayerNotFoundExceptionMessage + roomCode);
-        table.PlaceBid(player, bid);
-        await NotifyUpdatedGameState(roomCode);
+        var table = RequireTable(roomCode);
+        var player = RequireActor(table);
+        InvokeGame(() => table.PlaceBid(player, bid));
+        await NotifyUpdatedGameState(table);
     }
 
     public async Task GiveCard(string roomCode, string card, string toPlayerId)
     {
-        var table = gameManager.GetRoom(roomCode);
-        if (table == null)
-            throw new HubException(GameNotFoundExceptionMessage);
-        var player = table.GetPlayerFromRoom(Context.ConnectionId);
-        if (player == null)
-            throw new HubException(PlayerNotFoundExceptionMessage + roomCode);
+        var table = RequireTable(roomCode);
+        var player = RequireActor(table);
         var targetPlayer = table.GetPlayerFromRoom(toPlayerId);
         if (targetPlayer == null)
             throw new HubException("Target player not found in room");
         Log.Debug("[{RoomCode}] Giving card {Card} to {PlayerId}", roomCode, card, targetPlayer.Nickname);
-        table.DistributeCard(player, card, targetPlayer);
+        InvokeGame(() => table.DistributeCard(player, card, targetPlayer));
 
-        await NotifyUpdatedGameState(roomCode);
+        await NotifyUpdatedGameState(table);
     }
 
     public async Task PassBid(string roomCode)
     {
-        var table = gameManager.GetRoom(roomCode);
-        if (table == null)
-            throw new HubException(GameNotFoundExceptionMessage);
-        var player = table.GetPlayerFromRoom(Context.ConnectionId);
-        if (player == null)
-            throw new HubException(PlayerNotFoundExceptionMessage + roomCode);
-        table.PassBid(player);
-        await NotifyUpdatedGameState(roomCode);
+        var table = RequireTable(roomCode);
+        var player = RequireActor(table);
+        InvokeGame(() => table.PassBid(player));
+        await NotifyUpdatedGameState(table);
     }
 
     public async Task PlayCard(string roomCode, string cardShortName)
     {
-        var table = gameManager.GetRoom(roomCode);
-        if (table == null)
-            throw new HubException(GameNotFoundExceptionMessage);
-
-        var player = table.GetPlayerFromRoom(Context.ConnectionId);
-        if (player == null)
-            throw new HubException(PlayerNotFoundExceptionMessage + roomCode);
+        var table = RequireTable(roomCode);
+        var player = RequireActor(table);
 
         var card = player.Hand.FirstOrDefault(card => card.ShortName == cardShortName);
         if (card == null)
             throw new HubException("Card not found in player's hand");
-        table.PlayCard(player, card);
+        InvokeGame(() => table.PlayCard(player, card));
 
         await NotifyUpdatedGameState(table);
         if (table.CurrentPhase == GamePhase.ShowTable)
-        {
-            Log.Debug("GamePhase.ShowTable");
-            var updateCtx = Task.Run(async () =>
-            {
-                Log.Debug("Waiting to update");
-                await Task.Delay(AfterTakeDelay);
-                table.CurrentPhase = GamePhase.Playing;
-                var summary = table.CompleteTake();
-
-                Log.Debug("Finished update");
-                await NotifyUpdatedGameState(table);
-                if (summary != null)
-                {
-                    Log.Debug("Sending round summary {Summary}", summary);
-                    await NotifyRoundSummary(table, summary);
-                }
-            });
-            await updateCtx;
-        }
+            await FinishTake(table);
     }
 
     private async Task NotifyRoundSummary(GameService gameService, Dictionary<Team, RoundSummary> roundSummary)
@@ -694,6 +797,45 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
             return null;
 
         return Regex.IsMatch(avatar, "^[a-z0-9-]{1,32}$") ? avatar : null;
+    }
+
+    private GameService RequireTable(string roomCode) =>
+        gameManager.GetRoom(roomCode) ?? throw new HubException(GameNotFoundExceptionMessage);
+
+    private IPlayer RequireActor(GameService table)
+    {
+        var player = table.FindActor(Context.ConnectionId, GetPlayerId());
+        if (player == null)
+            throw new HubException(PlayerNotFoundExceptionMessage + table.RoomCode);
+        return player;
+    }
+
+    private static bool CanReceiveState(IPlayer player) =>
+        !player.IsBot && !string.IsNullOrEmpty(player.ConnectionId) && player.ConnectionId != "NULL";
+
+    private static void InvokeGame(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            throw new HubException(ex.Message);
+        }
+    }
+
+    private async Task FinishTake(GameService table)
+    {
+        await PushState(table);
+        await Task.Delay(AfterTakeDelay);
+        if (table.CurrentPhase != GamePhase.ShowTable)
+            return;
+        table.CurrentPhase = GamePhase.Playing;
+        var summary = table.CompleteTake();
+        await NotifyUpdatedGameState(table);
+        if (summary != null)
+            await NotifyRoundSummary(table, summary);
     }
 
     private async Task NotifyUpdatedGameState(string roomCode)
@@ -728,10 +870,10 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         }
     }
 
-    private async Task NotifyUpdatedGameState(GameService gameService)
+    private async Task PushState(GameService gameService)
     {
         var gameContext = gameService.GetGameState();
-        foreach (var player in gameService.Players.Where(p => !p.IsBot))
+        foreach (var player in gameService.Players.Where(CanReceiveState))
         {
             await Clients.Client(player.ConnectionId).SendAsync(UpdateMethodName, new UpdateContext
             {
@@ -743,6 +885,11 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         await NotifyAdminSpectators(gameService);
         await NotifyPublicSpectators(gameService);
         gameManager.Save(gameService);
+    }
+
+    private async Task NotifyUpdatedGameState(GameService gameService)
+    {
+        await PushState(gameService);
 
         while (gameService.CurrentPhase is GamePhase.IncreaseBet or GamePhase.Playing or GamePhase.CardDistribution or GamePhase.Auction)
         {
@@ -753,25 +900,26 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
                 Log.Debug("[{RoomCode}] Processing turn for bot: {BotNickname} in phase {GamePhase}",
                     gameService.RoomCode, bot.Nickname, gameService.CurrentPhase);
 
-                AiService.ProcessTurn(gameService, bot, botPolicy);
-
                 await Task.Delay(BotTurnDelay);
 
-                var gameContextAfterBotMove = gameService.GetGameState();
-
-                foreach (var player in
-                         gameService.Players.Where(p => !p.IsBot && !string.IsNullOrEmpty(p.ConnectionId)))
+                try
                 {
-                    await Clients.Client(player.ConnectionId).SendAsync(UpdateMethodName, new UpdateContext
+                    AiService.ProcessTurn(gameService, bot, botPolicy);
+                    if (gameService.CurrentPhase == GamePhase.ShowTable)
                     {
-                        GameCtx = gameContextAfterBotMove,
-                        UserCtx = gameService.GetUserState(player)
-                    });
-                }
+                        await FinishTake(gameService);
+                        if (gameService.CurrentPhase == GamePhase.GameOver)
+                            break;
+                        continue;
+                    }
 
-                await NotifyAdminSpectators(gameService);
-                await NotifyPublicSpectators(gameService);
-                gameManager.Save(gameService);
+                    await PushState(gameService);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "[{RoomCode}] Bot {Bot} failed in {Phase}", gameService.RoomCode, bot.Nickname, gameService.CurrentPhase);
+                    break;
+                }
 
                 if (gameService.CurrentPhase == GamePhase.GameOver)
                 {

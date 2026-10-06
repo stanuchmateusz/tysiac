@@ -22,13 +22,21 @@ if (argsMap.ContainsKey("help"))
           --margin N           points an alternative must beat the heuristic by (default 10)
           --workers N          parallel games (default: processor count)
           --seed N             (default 1)
-          --model PATH         use this network to finish hypothetical rounds
+          --mode MODE          Siadany (default) or Standard (klasyczny) — train them separately
+          --players N          Standard only: 2 or 3 (default 3). Siadany is always 4
+          --model PATH         network for this mode, used to finish hypothetical rounds
           --search-phases LIST Auction,IncreaseBet,CardDistribution,Playing
           --eval               play the model against the heuristic instead of writing logs
+
+        Default --out is ./game-logs/siadany or ./game-logs/standard so the two rulesets stay apart.
         """);
     return 0;
 }
 
+var mode = ParseMode(argsMap.GetValueOrDefault("mode"));
+var players = IntArg(argsMap, "players", mode == GameMode.Siadany ? 4 : 3);
+if (mode == GameMode.Siadany)
+    players = 4;
 var games = IntArg(argsMap, "games", 10);
 var seed = IntArg(argsMap, "seed", 1);
 var rollouts = IntArg(argsMap, "rollouts", 4);
@@ -53,7 +61,7 @@ if (eval)
     }
 
     var clock = Stopwatch.StartNew();
-    var stats = SelfPlayRunner.Evaluate(games, model);
+    var stats = SelfPlayRunner.Evaluate(games, model, mode, players);
     var played = Math.Max(1, stats.Games - stats.Failed);
     Console.WriteLine(
         $"games={stats.Games} modelWins={stats.ModelWins} heuristicWins={stats.HeuristicWins} " +
@@ -63,7 +71,9 @@ if (eval)
     return stats.Failed == stats.Games ? 1 : 0;
 }
 
-var outDir = argsMap.TryGetValue("out", out var dir) ? dir : Path.Combine(Directory.GetCurrentDirectory(), "game-logs");
+var outDir = argsMap.TryGetValue("out", out var dir)
+    ? dir
+    : Path.Combine(Directory.GetCurrentDirectory(), "game-logs", mode == GameMode.Siadany ? "siadany" : "standard");
 var logger = new GameTrajectoryLogger(outDir);
 var options = new SelfPlayOptions
 {
@@ -75,7 +85,7 @@ var options = new SelfPlayOptions
 };
 
 Console.WriteLine(
-    $"Self-play: games={games} rollouts={rollouts} candidates={options.MaxCandidates} " +
+    $"Self-play: mode={mode} players={players} games={games} rollouts={rollouts} candidates={options.MaxCandidates} " +
     $"margin={margin} workers={workers} out={outDir}");
 
 var finished = 0;
@@ -85,7 +95,7 @@ var gate = new object();
 
 Parallel.For(0, games, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, workers) }, i =>
 {
-    var game = SelfPlayRunner.CreateSiadany($"sp-{i}", logger);
+    var game = SelfPlayRunner.Create(mode, players, $"sp-{i}", logger);
     var result = SelfPlayRunner.PlaySearchGame(game, options, new Random(seed + i * 997));
     lock (gate)
     {
@@ -103,7 +113,7 @@ Parallel.For(0, games, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1
 });
 
 Console.WriteLine($"done finished={finished} failed={failed} elapsed={clockAll.Elapsed} logs={outDir}");
-Console.WriteLine("Train with: make train ARGS=\"--include-bots --source search\"");
+Console.WriteLine($"Train with: python train.py --logs {outDir} --include-bots --source search --mode {mode}");
 return failed == games ? 1 : 0;
 
 static Dictionary<string, string> ParseArgs(string[] argv)
@@ -127,6 +137,15 @@ static int IntArg(Dictionary<string, string> map, string key, int fallback) =>
 
 static double DoubleArg(Dictionary<string, string> map, string key, double fallback) =>
     map.TryGetValue(key, out var raw) && double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : fallback;
+
+static GameMode ParseMode(string? raw)
+{
+    if (string.IsNullOrWhiteSpace(raw) || raw.Equals("Siadany", StringComparison.OrdinalIgnoreCase))
+        return GameMode.Siadany;
+    if (raw.Equals("Standard", StringComparison.OrdinalIgnoreCase) || raw.Equals("klasyczny", StringComparison.OrdinalIgnoreCase))
+        return GameMode.Standard;
+    throw new ArgumentException($"Unknown --mode '{raw}'. Use Siadany or Standard.");
+}
 
 static HashSet<GamePhase> ParsePhases(string? raw)
 {

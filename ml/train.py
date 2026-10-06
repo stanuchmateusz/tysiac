@@ -68,6 +68,15 @@ def evaluate(model: PolicyNet, samples: list[Sample], tensors) -> dict:
     return report
 
 
+def parse_mode(raw: str) -> str:
+    key = raw.strip().lower()
+    if key == "siadany":
+        return "Siadany"
+    if key in ("standard", "klasyczny"):
+        return "Standard"
+    raise argparse.ArgumentTypeError("mode must be Siadany or Standard")
+
+
 def main() -> None:
     here = os.path.dirname(os.path.abspath(__file__))
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -78,6 +87,8 @@ def main() -> None:
     p.add_argument("--source", default=None,
                    help="keep only decisions with this source, e.g. search (self-play teacher). "
                         "Events with no source are dropped when this is set")
+    p.add_argument("--mode", default=None, type=parse_mode,
+                   help="Siadany or Standard. Writes models/bot-siadany.json or bot-standard.json unless --out is set")
     p.add_argument("--phases", default="Auction,IncreaseBet,CardDistribution,Playing")
     p.add_argument("--hidden", default="256,256", help="comma separated hidden layer sizes")
     p.add_argument("--dropout", type=float, default=0.3)
@@ -89,18 +100,23 @@ def main() -> None:
     p.add_argument("--val-frac", type=float, default=0.15, help="fraction of whole games held out")
     p.add_argument("--seed", type=int, default=42)
     args = p.parse_args()
+    default_out = os.path.join(here, "models", "bot.json")
+    if args.mode and os.path.abspath(args.out) == os.path.abspath(default_out):
+        args.out = os.path.join(here, "models", f"bot-{args.mode.lower()}.json")
 
     torch.manual_seed(args.seed)
     phases = set(args.phases.split(","))
 
     samples = [s for s in load_samples(args.logs)
                if s.phase in phases and (args.include_bots or not s.is_bot)
-               and (args.source is None or s.source == args.source)]
+               and (args.source is None or s.source == args.source)
+               and (args.mode is None or s.game_mode == args.mode)]
     if not samples:
         raise SystemExit(f"No samples found in {args.logs}")
     train, val = split_by_game(samples, args.val_frac, args.seed)
+    mode_note = f" mode={args.mode}" if args.mode else ""
     print(f"samples: {len(samples)} (train {len(train)}, val {len(val)}) "
-          f"from {len({s.game_id for s in samples})} games")
+          f"from {len({s.game_id for s in samples})} games{mode_note}")
 
     train_t = to_tensors(train)
     val_t = to_tensors(val)

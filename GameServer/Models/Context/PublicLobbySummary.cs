@@ -13,4 +13,5 @@ public class PublicLobbySummary
     public bool UnlimitedWin { get; set; }
     public int Team1Count { get; set; }
     public int Team2Count { get; set; }
+    public bool HasPassword { get; set; }
 }

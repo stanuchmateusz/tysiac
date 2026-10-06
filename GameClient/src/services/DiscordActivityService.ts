@@ -1,4 +1,5 @@
 import { DiscordSDK } from "@discord/embedded-app-sdk";
+import AccountService, { notifyAuthChanged } from "./AccountService";
 
 const clientId = import.meta.env.VITE_DISCORD_CLIENT_ID as string | undefined;
 const backendUrl = import.meta.env.VITE_BACKEND_URL as string | undefined;
@@ -56,8 +57,11 @@ const getState = () => {
     return Math.random().toString(36).slice(2);
 };
 
+const hasDiscordFrame = (): boolean =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("frame_id");
+
 export const DiscordActivityService = {
-    isAvailable: (): boolean => !!clientId,
+    isAvailable: (): boolean => !!clientId && hasDiscordFrame(),
 
     isEmbedded: (): boolean => embedded,
 
@@ -67,8 +71,7 @@ export const DiscordActivityService = {
         }
 
         initPromise = (async () => {
-            if (!clientId) {
-                console.warn("VITE_DISCORD_CLIENT_ID is not defined, skipping Discord Activity initialization");
+            if (!clientId || !hasDiscordFrame()) {
                 return null;
             }
 
@@ -91,6 +94,13 @@ export const DiscordActivityService = {
 
             const tokenResponse = await exchangeCodeForToken(code);
             cachedToken = tokenResponse.access_token;
+
+            try {
+                await AccountService.loginDiscord(tokenResponse.access_token);
+                notifyAuthChanged();
+            } catch (error) {
+                console.error("Discord account login failed:", error);
+            }
 
             const auth = await sdk.commands.authenticate({
                 access_token: tokenResponse.access_token

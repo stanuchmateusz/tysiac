@@ -11,10 +11,33 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://0.0.0.0:5000
       GAME_STATE_DIR: /data/game-state
+      DATA_PROTECTION_DIR: /data/keys
+      ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-tysiac};Username=${POSTGRES_USER:-tysiac};Password=${POSTGRES_PASSWORD:-tysiac}
     volumes:
       - ${GAME_LOG_HOST_DIR:-./game-logs}:/data/game-logs
       - ${GAME_STATE_HOST_DIR:-./game-state}:/data/game-state
       - ${AI_MODEL_HOST_DIR:-./ml/models}:/data/ai-models:ro
+      - ${DATA_PROTECTION_HOST_DIR:-./data-protection}:/data/keys
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tysiac}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tysiac}
+      POSTGRES_DB: ${POSTGRES_DB:-tysiac}
+    volumes:
+      - ${POSTGRES_DATA_DIR:-./pgdata}:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tysiac} -d ${POSTGRES_DB:-tysiac}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     restart: unless-stopped
 
   frontend:

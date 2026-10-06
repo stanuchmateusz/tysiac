@@ -25,3 +25,5 @@
 # ML / trajectory dumps
 game-logs/
 game-state/
+pgdata/
+data-protection/
