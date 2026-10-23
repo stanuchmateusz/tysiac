@@ -72,7 +72,13 @@ public class PasskeyService(AppDbContext db, IMemoryCache cache, WebAuthnFactory
             AttestationResponse = attestation,
             OriginalOptions = ceremony.Options,
             IsCredentialIdUniqueToUserCallback = async (args, token) =>
-                !await db.PasskeyCredentials.AnyAsync(c => c.CredentialId == args.CredentialId, token)
+            {
+                var candidates = await db.PasskeyCredentials.AsNoTracking().ToListAsync(token);
+                var match = candidates.FirstOrDefault(c => c.CredentialId.SequenceEqual(args.CredentialId));
+                if (match == null)
+                    return true;
+                return ceremony.ExistingUser && match.UserId == ceremony.UserId;
+            }
         }, ct);
 
         UserAccount user;
@@ -92,16 +98,30 @@ public class PasskeyService(AppDbContext db, IMemoryCache cache, WebAuthnFactory
             db.Users.Add(user);
         }
 
-        user.Passkeys.Add(new PasskeyCredential
+        var existingKey = user.Passkeys.FirstOrDefault(p => p.CredentialId.SequenceEqual(created.Id));
+        if (existingKey != null)
         {
-            Id = Guid.NewGuid(),
-            UserId = user.Id,
-            CredentialId = created.Id,
-            PublicKey = created.PublicKey,
-            SignCount = created.SignCount,
-            Transports = created.Transports == null ? null : string.Join(',', created.Transports),
-            CreatedAt = DateTimeOffset.UtcNow
-        });
+            existingKey.PublicKey = created.PublicKey;
+            existingKey.SignCount = created.SignCount;
+            if (created.AaGuid != Guid.Empty)
+                existingKey.AaGuid = created.AaGuid;
+            if (created.Transports != null)
+                existingKey.Transports = string.Join(',', created.Transports);
+        }
+        else
+        {
+            user.Passkeys.Add(new PasskeyCredential
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                CredentialId = created.Id,
+                PublicKey = created.PublicKey,
+                SignCount = created.SignCount,
+                AaGuid = created.AaGuid == Guid.Empty ? null : created.AaGuid,
+                Transports = created.Transports == null ? null : string.Join(',', created.Transports),
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+        }
         await db.SaveChangesAsync(ct);
         return user;
     }

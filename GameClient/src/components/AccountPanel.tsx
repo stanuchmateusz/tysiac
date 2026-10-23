@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AccountService, { authChangedEvent, type Profile } from "../services/AccountService";
 import { useDiscordLayout } from "../hooks/useDiscordLayout";
+import AuthModal from "./modals/AuthModal";
 
 type AccountPanelProps = {
     nickname: string;
@@ -13,6 +14,8 @@ const AccountPanel = ({ nickname, onNicknameChange }: AccountPanelProps) => {
     const [profile, setProfile] = useState<Profile | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [authModalOpen, setAuthModalOpen] = useState(false);
+    const [authModalMode, setAuthModalMode] = useState<"login" | "register">("login");
 
     useEffect(() => {
         let cancelled = false;
@@ -43,28 +46,35 @@ const AccountPanel = ({ nickname, onNicknameChange }: AccountPanelProps) => {
         try {
             await action();
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Nie udało się zalogować");
+            setError(err instanceof Error ? err.message : "Błąd autoryzacji");
         } finally {
             setBusy(false);
         }
     };
 
-    const passkeysAvailable = typeof window.PublicKeyCredential !== "undefined";
-
     return (
         <div className="w-full flex flex-col gap-3">
             {profile ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span className="text-ink">
-                        Zalogowano jako <span className="font-semibold">{profile.displayName}</span>
+                    <span className="text-ink flex items-center gap-2">
+                        {profile.avatar && (
+                            <img
+                                src={profile.avatar}
+                                alt=""
+                                className="w-6 h-6 rounded-full border border-paper-edge object-cover"
+                            />
+                        )}
+                        <span>
+                            Zalogowano jako <span className="font-semibold">{profile.displayName}</span>
+                        </span>
                     </span>
-                    <span className="flex gap-3">
+                    <span className="flex gap-3 items-center">
                         <Link to="/profile" className="link">Profil</Link>
                         <Link to="/ranking" className="link">Ranking</Link>
                         {!isEmbedded && (
                             <button
                                 type="button"
-                                className="link"
+                                className="link text-wine"
                                 disabled={busy}
                                 onClick={() => run(async () => {
                                     await AccountService.logout();
@@ -80,28 +90,28 @@ const AccountPanel = ({ nickname, onNicknameChange }: AccountPanelProps) => {
             ) : (
                 <div className="flex flex-col gap-2">
                     {!isEmbedded && (
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-2 items-center">
                             <button
                                 type="button"
-                                className="btn btn-secondary btn-sm"
-                                disabled={busy || !passkeysAvailable || nickname.trim().length < 3}
-                                onClick={() => run(async () => {
-                                    await AccountService.registerPasskey(nickname.trim());
-                                    window.location.reload();
-                                })}
+                                className="btn btn-primary btn-sm"
+                                disabled={busy}
+                                onClick={() => {
+                                    setAuthModalMode("login");
+                                    setAuthModalOpen(true);
+                                }}
                             >
-                                Załóż konto
+                                Zaloguj się
                             </button>
                             <button
                                 type="button"
                                 className="btn btn-secondary btn-sm"
-                                disabled={busy || !passkeysAvailable}
-                                onClick={() => run(async () => {
-                                    await AccountService.loginPasskey();
-                                    window.location.reload();
-                                })}
+                                disabled={busy}
+                                onClick={() => {
+                                    setAuthModalMode("register");
+                                    setAuthModalOpen(true);
+                                }}
                             >
-                                Zaloguj passkey
+                                Załóż konto
                             </button>
                             <Link to="/ranking" className="btn btn-ghost btn-sm">Ranking</Link>
                         </div>
@@ -111,12 +121,22 @@ const AccountPanel = ({ nickname, onNicknameChange }: AccountPanelProps) => {
                             <Link to="/ranking" className="link text-sm">Ranking</Link>
                         </div>
                     )}
-                    {!isEmbedded && !passkeysAvailable && (
-                        <p className="text-sm text-ink-muted">Ta przeglądarka nie obsługuje kluczy dostępu.</p>
-                    )}
                 </div>
             )}
             {error && <p className="text-sm text-wine">{error}</p>}
+
+            <AuthModal
+                isOpen={authModalOpen}
+                initialMode={authModalMode}
+                initialNickname={nickname}
+                onClose={() => setAuthModalOpen(false)}
+                onSuccess={() => {
+                    AccountService.getMe().then((me) => {
+                        setProfile(me);
+                        if (me?.displayName) onNicknameChange(me.displayName);
+                    });
+                }}
+            />
         </div>
     );
 };

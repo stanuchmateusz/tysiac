@@ -110,11 +110,15 @@ builder.Services.AddSingleton<LobbyManager>();
 builder.Services.AddSingleton<AdminAuthService>();
 builder.Services.AddSingleton<SkinCodesService>();
 builder.Services.AddSingleton<DiscordLobbyBridge>();
+builder.Services.AddSingleton<PasswordService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<PasskeyService>();
 builder.Services.AddScoped<DiscordAccountLinker>();
 builder.Services.AddScoped<DiscordLogin>();
 builder.Services.AddHttpClient<DiscordUserClient>();
+builder.Services.AddScoped<GoogleAccountLinker>();
+builder.Services.AddScoped<GoogleLogin>();
+builder.Services.AddHttpClient<GoogleUserClient>();
 builder.Services.AddSingleton<MatchHistoryService>();
 builder.Services.AddHostedService<DiscordBotService>();
 
@@ -125,6 +129,16 @@ await using (var scope = app.Services.CreateAsyncScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
 }
+
+var forwardedHeadersOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                     | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto
+                     | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedHost
+};
+forwardedHeadersOptions.KnownIPNetworks.Clear();
+forwardedHeadersOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeadersOptions);
 
 app.UseCors("AllowFrontend");
 app.UseAuthentication();

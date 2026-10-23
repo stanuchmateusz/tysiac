@@ -42,7 +42,7 @@ public class RematchAndShuffleTests
 
         var setCookies = context.Response.Headers.SetCookie.ToArray();
         Assert.NotEmpty(setCookies);
-        Assert.Contains(setCookies, sc => sc.Contains("tysiac_auth=") && sc.Contains("expires="));
+        Assert.Contains(setCookies, sc => sc != null && sc.Contains("tysiac_auth=") && sc.Contains("expires="));
     }
 
     [Fact]

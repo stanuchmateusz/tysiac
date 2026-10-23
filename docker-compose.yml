@@ -50,6 +50,7 @@ services:
         VITE_ASSETS_PATH: ${VITE_ASSETS_PATH:-/assets/}
         VITE_DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
         VITE_DISCORD_REDIRECT_URI: ${DISCORD_REDIRECT_URI:-}
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports:
       - "${FRONTEND_PORT:-5173}:80"
     volumes:

@@ -14,6 +14,7 @@ import AdminReplay from './pages/AdminReplay';
 import Replay from './pages/Replay';
 import Ranking from './pages/Ranking';
 import Profile from './pages/Profile';
+import GoogleCallback from './pages/GoogleCallback';
 import Watch from './pages/Watch';
 import { NotificationProvider } from './utils/NotificationContext';
 import Notifications from './components/modals/Notifications';
@@ -33,6 +34,7 @@ function AppShell() {
           <Route path="/replay/:gameId" element={<Replay />} />
           <Route path="/ranking" element={<Ranking />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/auth/google/callback" element={<GoogleCallback />} />
           <Route path="/watch/:gameCode" element={<Watch />} />
           <Route path="/sys/panel" element={<Admin />} />
           <Route path="/sys/panel/spectate/:gameCode" element={<AdminSpectate />} />
