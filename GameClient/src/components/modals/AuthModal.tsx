@@ -451,6 +451,13 @@ const AuthModal: React.FC<AuthModalProps> = ({
                             </span>
                         </button>
                     )}
+
+                    <p className="text-[11px] text-center text-ink-muted mt-3">
+                        Rejestrując się lub logując akceptujesz{" "}
+                        <a href="/terms" target="_blank" rel="noopener noreferrer" className="link">Regulamin</a>
+                        {" "}oraz{" "}
+                        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="link">Politykę prywatności</a>.
+                    </p>
                 </div>
             </div>
         </div>

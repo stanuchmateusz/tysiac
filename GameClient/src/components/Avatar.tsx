@@ -16,6 +16,15 @@ type AvatarProps = {
 };
 
 const Avatar = ({ avatar, seed, size = "md", className = "" }: AvatarProps) => {
+    const isUrl = typeof avatar === "string" && (avatar.startsWith("http://") || avatar.startsWith("https://") || avatar.startsWith("/"));
+    if (isUrl) {
+        return (
+            <span className={`avatar ${SIZES[size]} ${className} overflow-hidden rounded-full inline-flex items-center justify-center`}>
+                <img src={avatar} alt="" draggable={false} className="w-full h-full object-cover rounded-full" />
+            </span>
+        );
+    }
+
     const id = resolveAvatar(avatar, seed);
     const label = AVATARS.find(a => a.id === id)?.label ?? "";
     return (

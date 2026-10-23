@@ -371,6 +371,41 @@ export const AccountService = {
         return profile;
     },
 
+    updateAvatar: async (avatar: string | null): Promise<Profile> => {
+        const response = await send("/api/me", {
+            method: "PATCH",
+            body: JSON.stringify({ avatar, clearAvatar: avatar === null })
+        });
+        if (!response.ok) {
+            throw new Error(await readError(response));
+        }
+        const profile = await response.json() as Profile;
+        notifyAuthChanged();
+        return profile;
+    },
+
+    deleteAvatar: async (): Promise<Profile> => {
+        const response = await send("/api/me/avatar", {
+            method: "DELETE"
+        });
+        if (!response.ok) {
+            throw new Error(await readError(response));
+        }
+        const profile = await response.json() as Profile;
+        notifyAuthChanged();
+        return profile;
+    },
+
+    deleteAccount: async (): Promise<void> => {
+        const response = await send("/api/me", {
+            method: "DELETE"
+        });
+        if (!response.ok) {
+            throw new Error(await readError(response));
+        }
+        notifyAuthChanged();
+    },
+
     logout: async (): Promise<void> => {
         const response = await send("/api/auth/logout", { method: "POST" });
         if (!response.ok) {

@@ -1,8 +1,23 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FaGoogle, FaDiscord, FaKey, FaLock, FaUser, FaEnvelope, FaCheckCircle } from "react-icons/fa";
+import {
+    FaGoogle,
+    FaDiscord,
+    FaKey,
+    FaLock,
+    FaUser,
+    FaEnvelope,
+    FaCheckCircle,
+    FaTrash,
+    FaExclamationTriangle,
+    FaPaw,
+    FaTimes
+} from "react-icons/fa";
 import AccountService, { type MyMatch, type Profile, type AuthConfig } from "../services/AccountService";
 import MusicService from "../services/MusicService";
+import Avatar from "../components/Avatar";
+import AvatarPicker from "../components/AvatarPicker";
+import { AVATARS, isKnownAvatar, setSelectedAvatar } from "../utils/Avatars";
 
 const ProfilePage = () => {
     const navigate = useNavigate();
@@ -12,11 +27,18 @@ const ProfilePage = () => {
     const [email, setEmail] = useState("");
     const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
 
+    // Avatar state
+    const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+
     // Password management state
     const [showPasswordForm, setShowPasswordForm] = useState(false);
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
     const [newPasswordRepeat, setNewPasswordRepeat] = useState("");
+
+    // Delete account state
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [deleteConfirmNick, setDeleteConfirmNick] = useState("");
 
     const [statusMessage, setStatusMessage] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -86,6 +108,41 @@ const ProfilePage = () => {
             }
         } catch (err) {
             setError(err instanceof Error ? err.message : "Nie udało się zapisać danych");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleDeleteAvatar = async () => {
+        setBusy(true);
+        setError(null);
+        setStatusMessage(null);
+        try {
+            const updated = await AccountService.deleteAvatar();
+            setProfile(updated);
+            setStatusMessage("Awatar został pomyślnie usunięty.");
+            MusicService.playClick();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Nie udało się usunąć awatara");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleSelectAnimalAvatar = async (animalId: string) => {
+        setBusy(true);
+        setError(null);
+        setStatusMessage(null);
+        try {
+            setSelectedAvatar(animalId);
+            const updated = await AccountService.updateAvatar(animalId);
+            setProfile(updated);
+            setShowAvatarPicker(false);
+            const label = AVATARS.find((a) => a.id === animalId)?.label ?? animalId;
+            setStatusMessage(`Ustawiono awatar: ${label}.`);
+            MusicService.playClick();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Nie udało się zapisać awatara");
         } finally {
             setBusy(false);
         }
@@ -161,6 +218,25 @@ const ProfilePage = () => {
         }
     };
 
+    const handleDeleteAccount = async () => {
+        if (!profile || deleteConfirmNick.trim() !== profile.displayName) {
+            setError("Wpisz poprawny pseudonim, aby potwierdzić usunięcie konta");
+            return;
+        }
+        setBusy(true);
+        setError(null);
+        try {
+            await AccountService.deleteAccount();
+            MusicService.playClick();
+            navigate("/", { replace: true });
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Nie udało się usunąć konta");
+            setShowDeleteModal(false);
+        } finally {
+            setBusy(false);
+        }
+    };
+
     if (!profile && !error) {
         return <p className="text-ink-soft p-6">Wczytywanie…</p>;
     }
@@ -190,19 +266,82 @@ const ProfilePage = () => {
                     </button>
                 </div>
 
-                <div className="flex items-center gap-4 mt-6">
-                    {profile?.avatar ? (
-                        <img src={profile.avatar} alt="" className="h-16 w-16 rounded-full border border-paper-edge object-cover" />
-                    ) : (
-                        <div className="h-16 w-16 rounded-full bg-paper-edge/50 flex items-center justify-center text-ink-muted">
-                            <FaUser size={28} />
+                {/* Sekcja profilu i awatara */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-6 p-4 rounded-lg bg-paper-2 border border-paper-edge/60">
+                    <div className="flex items-center gap-4">
+                        {profile?.avatar ? (
+                            profile.avatar.startsWith("http://") || profile.avatar.startsWith("https://") ? (
+                                <img
+                                    src={profile.avatar}
+                                    alt="Awatar"
+                                    className="h-16 w-16 rounded-full border-2 border-brass/60 object-cover shadow-sm"
+                                />
+                            ) : (
+                                <Avatar avatar={profile.avatar} seed={profile.id} size="xl" className="border-2 border-brass/60 rounded-full shadow-sm" />
+                            )
+                        ) : (
+                            <div className="h-16 w-16 rounded-full bg-paper-edge/50 flex items-center justify-center text-ink-muted border border-paper-edge">
+                                <FaUser size={28} />
+                            </div>
+                        )}
+                        <div>
+                            <h1 className="title text-2xl sm:text-3xl text-ink leading-tight">{profile?.displayName}</h1>
+                            <p className="text-xs sm:text-sm text-ink-muted mt-0.5">
+                                {profile?.avatar ? (
+                                    profile.avatar.startsWith("http://") || profile.avatar.startsWith("https://")
+                                        ? (profile.googleLinked ? "Awatar z konta Google" : profile.discordLinked ? "Awatar z konta Discord" : "Awatar zewnętrzny")
+                                        : `Wybrany zwierzak: ${AVATARS.find((a) => a.id === profile.avatar)?.label ?? profile.avatar}`
+                                ) : (
+                                    "Brak ustawionego awatara"
+                                )}
+                            </p>
+                            {profile?.email && <p className="text-xs text-ink-soft mt-0.5">{profile.email}</p>}
                         </div>
-                    )}
-                    <div>
-                        <h1 className="title text-3xl sm:text-4xl text-ink leading-tight">{profile?.displayName}</h1>
-                        {profile?.email && <p className="text-sm text-ink-muted">{profile.email}</p>}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                        <button
+                            type="button"
+                            className="btn btn-secondary btn-sm flex items-center gap-1.5"
+                            onClick={() => setShowAvatarPicker((prev) => !prev)}
+                            disabled={busy}
+                        >
+                            <FaPaw size={13} className="text-brass-dark" />
+                            <span>{showAvatarPicker ? "Ukryj zwierzaki" : "Wybierz zwierzaka"}</span>
+                        </button>
+                        {profile?.avatar && (
+                            <button
+                                type="button"
+                                className="btn btn-secondary btn-sm text-wine hover:border-wine/50 flex items-center gap-1.5"
+                                onClick={handleDeleteAvatar}
+                                disabled={busy}
+                                title="Usuń awatar"
+                            >
+                                <FaTrash size={12} />
+                                <span>Usuń awatar</span>
+                            </button>
+                        )}
                     </div>
                 </div>
+
+                {showAvatarPicker && (
+                    <div className="mt-3 p-4 rounded-lg bg-paper-2 border border-brass/40 shadow-inner animate-fade-in-fast">
+                        <div className="flex items-center justify-between mb-3">
+                            <span className="text-sm font-semibold text-ink">Wybierz zwierzaka jako swój awatar:</span>
+                            <button
+                                type="button"
+                                className="text-xs link cursor-pointer"
+                                onClick={() => setShowAvatarPicker(false)}
+                            >
+                                Zamknij
+                            </button>
+                        </div>
+                        <AvatarPicker
+                            value={profile?.avatar && isKnownAvatar(profile.avatar) ? profile.avatar : "fox"}
+                            onChange={handleSelectAnimalAvatar}
+                        />
+                    </div>
+                )}
 
                 {statusMessage && (
                     <div className="mt-4 p-3 rounded bg-felt-500/10 border border-felt-500/30 text-felt-400 text-sm flex items-center gap-2">
@@ -370,6 +509,33 @@ const ProfilePage = () => {
                                 </button>
                             </div>
                         </div>
+
+                        {/* Strefa niebezpieczna - Usuwanie konta */}
+                        <hr className="rule my-8" />
+                        <div className="p-4 sm:p-5 rounded-lg border border-wine/40 bg-wine/5 flex flex-col gap-3">
+                            <div className="flex items-center gap-2 text-wine font-semibold text-lg">
+                                <FaExclamationTriangle />
+                                <span>Strefa niebezpieczna — Usuwanie konta</span>
+                            </div>
+                            <p className="text-sm text-ink-soft leading-relaxed">
+                                Trwałe usunięcie konta spowoduje bezpowrotne skasowanie Twojego profilu, adresu e-mail, hasła, kluczy dostępu (Passkeys) oraz odłączenie kont zewnętrznych (Google, Discord). Twoja historia rozgrywek zostanie trwale zanonimizowana zgodnie z art. 17 RODO (prawo do bycia zapomnianym). Tej operacji nie można cofnąć.
+                            </p>
+                            <div className="pt-2">
+                                <button
+                                    type="button"
+                                    className="btn btn-sm bg-wine text-white hover:bg-wine/90 border-transparent flex items-center gap-2 font-medium"
+                                    disabled={busy}
+                                    onClick={() => {
+                                        setDeleteConfirmNick("");
+                                        setShowDeleteModal(true);
+                                        MusicService.playClick();
+                                    }}
+                                >
+                                    <FaTrash size={13} />
+                                    <span>Usuń konto</span>
+                                </button>
+                            </div>
+                        </div>
                     </>
                 )}
 
@@ -390,6 +556,69 @@ const ProfilePage = () => {
                     ))}
                 </ul>
             </article>
+
+            {/* Modal potwierdzenia usunięcia konta */}
+            {showDeleteModal && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs animate-fade-in"
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget && !busy) setShowDeleteModal(false);
+                    }}
+                >
+                    <div className="panel panel-framed w-full max-w-md p-6 sm:p-8 relative shadow-2xl animate-fade-in-fast border-2 border-wine">
+                        <button
+                            type="button"
+                            className="absolute top-4 right-4 text-ink-muted hover:text-ink transition-colors p-1"
+                            onClick={() => {
+                                if (!busy) setShowDeleteModal(false);
+                            }}
+                            aria-label="Zamknij"
+                        >
+                            <FaTimes size={16} />
+                        </button>
+
+                        <div className="flex items-center gap-3 text-wine mb-3">
+                            <FaExclamationTriangle size={24} />
+                            <h2 className="text-xl font-bold text-ink">Potwierdź usunięcie konta</h2>
+                        </div>
+                        <p className="text-sm text-ink-soft leading-relaxed mb-4">
+                            Czy na pewno chcesz bezpowrotnie usunąć konto <strong className="text-ink">{profile?.displayName}</strong>?
+                            Wszystkie Twoje poświadczenia, klucze dostępu i powiązania zostaną trwale skasowane.
+                        </p>
+                        <div className="mb-4">
+                            <label className="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1.5">
+                                Wpisz swój pseudonim (<span className="text-wine font-bold select-all">{profile?.displayName}</span>), aby potwierdzić:
+                            </label>
+                            <input
+                                className="field"
+                                value={deleteConfirmNick}
+                                onChange={(e) => setDeleteConfirmNick(e.target.value)}
+                                placeholder={profile?.displayName}
+                                autoFocus
+                            />
+                        </div>
+                        <div className="flex justify-end gap-3 pt-2">
+                            <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                disabled={busy}
+                                onClick={() => setShowDeleteModal(false)}
+                            >
+                                Anuluj
+                            </button>
+                            <button
+                                type="button"
+                                className="btn btn-sm bg-wine text-white hover:bg-wine/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+                                disabled={busy || deleteConfirmNick.trim() !== profile?.displayName}
+                                onClick={handleDeleteAccount}
+                            >
+                                <FaTrash size={12} />
+                                <span>{busy ? "Usuwanie..." : "Trwale usuń konto"}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

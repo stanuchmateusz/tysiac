@@ -63,6 +63,7 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
 
     private async Task<HumanPlayer> CreateHuman(string nickname, string? avatar)
     {
+        var cleanAvatar = SanitizeAvatar(avatar);
         var accountId = GetAccountId();
         if (accountId != null)
         {
@@ -70,11 +71,12 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
             if (account != null)
             {
                 await accountService.UpdateDisplayNameAsync(account, nickname);
-                return new HumanPlayer(Context.ConnectionId, nickname, account.Id.ToString(), SanitizeAvatar(avatar));
+                var effectiveAvatar = cleanAvatar ?? SanitizeAvatar(account.Avatar);
+                return new HumanPlayer(Context.ConnectionId, nickname, account.Id.ToString(), effectiveAvatar);
             }
         }
 
-        return new HumanPlayer(Context.ConnectionId, nickname, GetGuestQueryId(), SanitizeAvatar(avatar));
+        return new HumanPlayer(Context.ConnectionId, nickname, GetGuestQueryId(), cleanAvatar);
     }
 
     public override async Task OnConnectedAsync()
@@ -796,7 +798,15 @@ public class GameHub(GameManager gameManager, LobbyManager lobbyManager, AdminAu
         if (string.IsNullOrWhiteSpace(avatar))
             return null;
 
-        return Regex.IsMatch(avatar, "^[a-z0-9-]{1,32}$") ? avatar : null;
+        var trimmed = avatar.Trim();
+        if (Regex.IsMatch(trimmed, "^[a-z0-9-]{1,32}$"))
+            return trimmed;
+
+        if (trimmed.Length <= 256 && Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            return trimmed;
+
+        return null;
     }
 
     private GameService RequireTable(string roomCode) =>

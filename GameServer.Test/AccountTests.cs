@@ -256,6 +256,81 @@ public class PasswordAuthTests : IDisposable
         Assert.Equal("piotr@test.com", u2.Email);
     }
 
+    [Fact]
+    public async Task AccountService_UpdateAvatar_SetsAndClearsAvatar()
+    {
+        var accountService = new AccountService(_db);
+        var user = new UserAccount { Id = Guid.NewGuid(), DisplayName = "Anna", CreatedAt = DateTimeOffset.UtcNow };
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
+
+        var setSuccess = await accountService.UpdateAvatarAsync(user, "fox");
+        Assert.True(setSuccess);
+        Assert.Equal("fox", user.Avatar);
+
+        var clearSuccess = await accountService.UpdateAvatarAsync(user, null);
+        Assert.True(clearSuccess);
+        Assert.Null(user.Avatar);
+
+        var whitespaceClear = await accountService.UpdateAvatarAsync(user, "   ");
+        Assert.True(whitespaceClear);
+        Assert.Null(user.Avatar);
+    }
+
+    [Fact]
+    public async Task AccountService_DeleteAccount_RemovesUserPasskeysAndAnonymizesSeats()
+    {
+        var accountService = new AccountService(_db);
+        var user = new UserAccount { Id = Guid.NewGuid(), DisplayName = "Tomek", CreatedAt = DateTimeOffset.UtcNow };
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
+
+        var passkey = new PasskeyCredential
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            CredentialId = [1, 2, 3],
+            PublicKey = [4, 5, 6],
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        _db.PasskeyCredentials.Add(passkey);
+
+        var game = new FinishedGame
+        {
+            Id = Guid.NewGuid(),
+            GameId = "game-delete-test",
+            RoomCode = "DEL1",
+            GameMode = "Siadany",
+            EndedAt = DateTimeOffset.UtcNow
+        };
+        _db.FinishedGames.Add(game);
+
+        var seat = new FinishedGameSeat
+        {
+            Id = Guid.NewGuid(),
+            FinishedGameId = game.Id,
+            PlayerId = user.Id.ToString(),
+            Nickname = "Tomek",
+            Team = "Team1",
+            FinalScore = 1000,
+            IsWinner = true,
+            IsBot = false,
+            Seat = 0,
+            UserId = user.Id
+        };
+        _db.FinishedGameSeats.Add(seat);
+        await _db.SaveChangesAsync();
+
+        await accountService.DeleteAccountAsync(user);
+
+        Assert.Null(await _db.Users.FindAsync(user.Id));
+        Assert.Empty(await _db.PasskeyCredentials.Where(p => p.UserId == user.Id).ToListAsync());
+        var updatedSeat = await _db.FinishedGameSeats.FindAsync(seat.Id);
+        Assert.NotNull(updatedSeat);
+        Assert.Null(updatedSeat.UserId);
+        Assert.Equal("Tomek", updatedSeat.Nickname);
+    }
+
     public void Dispose()
     {
         _db.Dispose();

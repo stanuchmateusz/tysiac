@@ -1,5 +1,7 @@
 using GameServer.Services;
 using GameServer.Services.Auth;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -50,6 +52,15 @@ public class ProfileController(AccountService accounts, PasswordService password
                 return BadRequest(new { error = "Nieprawidłowy lub zajęty adres e-mail" });
         }
 
+        if (request.ClearAvatar == true)
+        {
+            await accounts.UpdateAvatarAsync(user, null, ct);
+        }
+        else if (request.Avatar != null)
+        {
+            await accounts.UpdateAvatarAsync(user, request.Avatar, ct);
+        }
+
         await AuthSession.SignInAsync(HttpContext, user);
         var profile = await accounts.GetProfileAsync(user.Id, ct);
         return Ok(profile);
@@ -90,6 +101,49 @@ public class ProfileController(AccountService accounts, PasswordService password
         return Ok(await matches.GetMatchesAsync(userId.Value, ct));
     }
 
+    [Authorize]
+    [HttpDelete("me/avatar")]
+    public async Task<IActionResult> DeleteAvatar(CancellationToken ct)
+    {
+        var userId = AuthSession.CurrentUserId(User);
+        if (userId == null)
+            return Unauthorized();
+        var user = await accounts.FindAsync(userId.Value, ct);
+        if (user == null)
+            return Unauthorized();
+
+        await accounts.UpdateAvatarAsync(user, null, ct);
+        await AuthSession.SignInAsync(HttpContext, user);
+        var profile = await accounts.GetProfileAsync(user.Id, ct);
+        return Ok(profile);
+    }
+
+    [Authorize]
+    [HttpDelete("me")]
+    public async Task<IActionResult> DeleteAccount(CancellationToken ct)
+    {
+        var userId = AuthSession.CurrentUserId(User);
+        if (userId == null)
+            return Unauthorized();
+        var user = await accounts.FindAsync(userId.Value, ct);
+        if (user == null)
+            return Unauthorized();
+
+        await accounts.DeleteAccountAsync(user, ct);
+
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        Response.Cookies.Delete("tysiac_auth", new CookieOptions { Path = "/", SameSite = SameSiteMode.Lax, HttpOnly = true });
+        Response.Cookies.Delete("tysiac_auth", new CookieOptions { Path = "/", SameSite = SameSiteMode.None, Secure = true, HttpOnly = true });
+        var partOpt = new CookieOptions { Path = "/", SameSite = SameSiteMode.None, Secure = true, HttpOnly = true };
+        partOpt.Extensions.Add("Partitioned");
+        Response.Cookies.Delete("tysiac_auth", partOpt);
+
+        Response.Headers.CacheControl = "no-store, no-cache, must-revalidate, max-age=0";
+        Response.Headers.Pragma = "no-cache";
+
+        return Ok(new { success = true });
+    }
+
     [HttpGet("ranking")]
     public async Task<IActionResult> Ranking(CancellationToken ct) =>
         Ok(await matches.GetRankingAsync(ct));
@@ -98,6 +152,8 @@ public class ProfileController(AccountService accounts, PasswordService password
     {
         public string? DisplayName { get; set; }
         public string? Email { get; set; }
+        public string? Avatar { get; set; }
+        public bool? ClearAvatar { get; set; }
     }
 
     public sealed class SetPasswordRequest

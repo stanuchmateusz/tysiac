@@ -52,6 +52,37 @@ public class AccountService(AppDbContext db)
         return true;
     }
 
+    public async Task<bool> UpdateAvatarAsync(UserAccount user, string? avatar, CancellationToken ct = default)
+    {
+        string? clean = null;
+        if (!string.IsNullOrWhiteSpace(avatar))
+        {
+            var trimmed = avatar.Trim();
+            if (trimmed.Length > 256)
+                return false;
+            clean = trimmed;
+        }
+
+        user.Avatar = clean;
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task DeleteAccountAsync(UserAccount user, CancellationToken ct = default)
+    {
+        var seats = await db.FinishedGameSeats.Where(s => s.UserId == user.Id).ToListAsync(ct);
+        foreach (var seat in seats)
+        {
+            seat.UserId = null;
+        }
+
+        var passkeys = await db.PasskeyCredentials.Where(p => p.UserId == user.Id).ToListAsync(ct);
+        db.PasskeyCredentials.RemoveRange(passkeys);
+
+        db.Users.Remove(user);
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task<ProfileDto?> GetProfileAsync(Guid id, CancellationToken ct = default)
     {
         var user = await db.Users
