@@ -141,15 +141,23 @@ async fn migrations_continue_where_the_old_server_stopped() {
 async fn an_account_from_registration_to_removal() {
     let server = server!();
     assert_eq!(server.get("/api/me").await.0, 401);
-    let register = |name: &str, password: &str, email: &str| {
-        json!({"displayName": name, "password": password, "email": email})
-    };
+    let register =
+        |name: &str, password: &str, email: &str| json!({"displayName": name, "password": password, "email": email});
     let path = "/api/auth/register/password";
     assert_eq!(server.post(path, register("a!", "tajne1", "")).await.0, 400);
-    assert_eq!(server.post(path, register("Ala", "krót", "")).await, error(400, "Hasło musi mieć co najmniej 6 znaków"));
-    assert_eq!(server.post(path, register("Ala", "tajne1", "x")).await, error(400, "Nieprawidłowy format adresu e-mail"));
+    assert_eq!(
+        server.post(path, register("Ala", "krót", "")).await,
+        error(400, "Hasło musi mieć co najmniej 6 znaków")
+    );
+    assert_eq!(
+        server.post(path, register("Ala", "tajne1", "x")).await,
+        error(400, "Nieprawidłowy format adresu e-mail")
+    );
     let (status, profile) = server.post(path, register(" Ala ", "tajne1", "Ala@Example.com")).await;
-    assert_eq!((status, &profile["displayName"], &profile["email"]), (StatusCode::OK, &json!("Ala"), &json!("ala@example.com")));
+    assert_eq!(
+        (status, &profile["displayName"], &profile["email"]),
+        (StatusCode::OK, &json!("Ala"), &json!("ala@example.com"))
+    );
     assert_eq!((&profile["hasPassword"], &profile["hasPasskey"]), (&json!(true), &json!(false)));
     assert_eq!(server.get("/api/me").await, (StatusCode::OK, profile.clone()));
     assert_eq!(server.post(path, register("Ola", "tajne1", "")).await, error(409, "already_signed_in"));
@@ -164,7 +172,10 @@ async fn an_account_from_registration_to_removal() {
     let patch = |body| server.call(Method::PATCH, "/api/me", body);
     assert_eq!(patch(json!({"displayName": "oLa"})).await, error(409, "Pseudonim jest już zajęty"));
     let (_, changed) = patch(json!({"displayName": "ALA", "avatar": "cat", "email": ""})).await;
-    assert_eq!((&changed["displayName"], &changed["avatar"], &changed["email"]), (&json!("ALA"), &json!("cat"), &Value::Null));
+    assert_eq!(
+        (&changed["displayName"], &changed["avatar"], &changed["email"]),
+        (&json!("ALA"), &json!("cat"), &Value::Null)
+    );
     assert_eq!(server.call(Method::DELETE, "/api/me/avatar", Value::Null).await.1["avatar"], Value::Null);
 
     let passwords = |current: &str, new: &str| json!({"currentPassword": current, "newPassword": new});
@@ -186,7 +197,8 @@ async fn an_account_from_registration_to_removal() {
 #[tokio::test]
 async fn small_endpoints() {
     let server = server!();
-    let config = json!({"googleClientId": "g-id", "discordClientId": null, "googleEnabled": true, "discordEnabled": false});
+    let config =
+        json!({"googleClientId": "g-id", "discordClientId": null, "googleEnabled": true, "discordEnabled": false});
     assert_eq!(server.get("/api/auth/config").await.1, config);
     let skins = json!({"skins": [{"id": "default", "locked": false}, {"id": "cats", "locked": true}]});
     assert_eq!(server.get("/api/GameData/skins").await.1, skins);
@@ -245,7 +257,10 @@ async fn ranking_and_history() {
     let matches = server.get("/api/me/matches").await.1;
     let ids: Vec<&Value> = matches.as_array().unwrap().iter().map(|m| &m["gameId"]).collect();
     assert_eq!(ids, ["g2", "g1"]);
-    assert_eq!((&matches[1]["won"], &matches[1]["finalScore"], &matches[1]["team"]), (&json!(true), &json!(1000), &json!("Team1")));
+    assert_eq!(
+        (&matches[1]["won"], &matches[1]["finalScore"], &matches[1]["team"]),
+        (&json!(true), &json!(1000), &json!("Team1"))
+    );
     let names: Vec<&Value> = matches[1]["seats"].as_array().unwrap().iter().map(|s| &s["nickname"]).collect();
     assert_eq!(names, ["Ala", "Gosc", "BOT Ewa"]);
 
@@ -253,7 +268,8 @@ async fn ranking_and_history() {
     server.call(Method::DELETE, "/api/me", Value::Null).await;
     assert_eq!(server.get("/api/ranking").await.1, json!([]));
     let mut raw = server.options.connect().await.unwrap();
-    let seats: i64 = sqlx::query_scalar(r#"SELECT count(*) FROM "FinishedGameSeats""#).fetch_one(&mut raw).await.unwrap();
+    let seats: i64 =
+        sqlx::query_scalar(r#"SELECT count(*) FROM "FinishedGameSeats""#).fetch_one(&mut raw).await.unwrap();
     assert_eq!(seats, 6);
 }
 
@@ -289,7 +305,8 @@ async fn google_and_discord_accounts() {
     let linked = user(link_google(db, person("g2", "x", Some("j@x.pl"), None), Some(first.id)).await.unwrap());
     assert_eq!((linked.google_subject_id.as_deref(), linked.email), (Some("g2"), None));
 
-    let local = NewUser { id: Uuid::new_v4(), display_name: "Ewa".into(), email: Some("e@x.pl".into()), ..Default::default() };
+    let local =
+        NewUser { id: Uuid::new_v4(), display_name: "Ewa".into(), email: Some("e@x.pl".into()), ..Default::default() };
     db.add_user(&local, None).await.unwrap();
     assert_eq!(user(link_google(db, person("g3", "E", Some("e@x.pl"), None), None).await.unwrap()).id, local.id);
 }

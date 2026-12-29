@@ -337,9 +337,7 @@ impl PublicKey {
     fn verify(&self, message: &[u8], signature: &[u8]) -> Checked<()> {
         match self {
             PublicKey::Single(algorithm, key) => UnparsedPublicKey::new(*algorithm, key).verify(message, signature),
-            PublicKey::Rsa(parameters, n, e) => {
-                RsaPublicKeyComponents { n, e }.verify(parameters, message, signature)
-            }
+            PublicKey::Rsa(parameters, n, e) => RsaPublicKeyComponents { n, e }.verify(parameters, message, signature),
         }
         .map_err(|_| "Błąd weryfikacji kryptograficznej klucza")
     }
@@ -419,7 +417,8 @@ mod tests {
             data.extend(b"cred");
             ciborium::into_writer(&cose, &mut data).unwrap();
             let mut object = Vec::new();
-            let fields = [("fmt", Cbor::Text("none".into())), ("attStmt", Cbor::Map(vec![])), ("authData", Cbor::Bytes(data))];
+            let fields =
+                [("fmt", Cbor::Text("none".into())), ("attStmt", Cbor::Map(vec![])), ("authData", Cbor::Bytes(data))];
             let fields = fields.map(|(k, v)| (Cbor::Text(k.into()), v)).to_vec();
             ciborium::into_writer(&Cbor::Map(fields), &mut object).unwrap();
             serde_json::from_value(json!({"response": {

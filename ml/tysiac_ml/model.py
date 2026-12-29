@@ -34,7 +34,7 @@ def masked_logits(logits: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
 
 
 def export_json(model: PolicyNet, path: str, meta: dict) -> None:
-    """Writes weights in the format read by GameServer/Services/Bot/NeuralBotModel.cs."""
+    """Writes weights in the format read by GameServer/src/bot/model.rs."""
     linears = model.linear_layers()
     layers = []
     for i, lin in enumerate(linears):

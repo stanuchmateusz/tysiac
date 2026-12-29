@@ -22,7 +22,7 @@ export const CARD_RANKS: Record<number, string> = {
     6: '9'
 };
 
-export const CARD_SVG_PATH = import.meta.env.VITE_ASSETS_PATH || "/assets/default/";
+
 
 /** Hearts, Diamonds, Clubs, Spades — matches server SortCards. */
 export const DEFAULT_SUIT_ORDER = [3, 4, 2, 1];
@@ -110,23 +110,21 @@ export const canPlayCard = (card: Card, gameCtx: GameContext, gameUserCtx: GameU
     const minReqPoint = Math.max(...gameCtx.cardsOnTable.filter(c => c.suit == firstCardInTake.suit).map(o => o.points)) ?? firstCardInTake.points;
 
     if (card.suit === firstCardInTake.suit && (card.points > minReqPoint || !(handWithoutPlayedCard.find(c => (c.suit == card.suit && c.points > minReqPoint))))) { //i nie moze przebić inną 
-        console.debug("Same color - can play", card.shortName);
         return true;
     };
 
     if (card.suit === trumpSuit && !handWithoutPlayedCard.find(c => c.suit == firstCardInTake.suit)) { //player has trump card and no same color cards
-        console.debug("Trump card - can play", card.shortName, trumpSuit);
         return true;
     }
 
     const hasStackColor = hand.every(c => c.suit !== firstCardInTake.suit);
     // If the player has no cards of the leading suit and there is a trump suit ...
     if (hasStackColor && trumpSuit != null) {
-        var highestTrumpOnTable = gameCtx.cardsOnTable
+        const highestTrumpOnTable = gameCtx.cardsOnTable
             .filter(c => c.suit == trumpSuit)
             .sort((a, b) => b.points - a.points)[0] || null;
 
-        var myBestTrump = hand
+        const myBestTrump = hand
             .filter(c => c.suit === trumpSuit)
             .sort((a, b) => b.points - a.points)[0] || null;
 
@@ -135,7 +133,16 @@ export const canPlayCard = (card: Card, gameCtx: GameContext, gameUserCtx: GameU
             return true;
         }
     }
-    const hasTrump = hand.every(c => c.suit !== trumpSuit);
-    console.debug("No same color or trump - can play any card", card.shortName, hasStackColor, hasTrump);
-    return (hasStackColor && hasTrump) // nothing to play - can play any card
+    // nothing to play - can play any card
+    return hasStackColor && hand.every(c => c.suit !== trumpSuit);
 }
+
+const seen = new Map<string, Card>();
+
+/** Always the same object for the same card, so lists keep their DOM nodes between updates. */
+export const sameCards = (cards: Card[]): Card[] =>
+    cards.map((card) => {
+        const known = seen.get(card.shortName);
+        if (!known) seen.set(card.shortName, card);
+        return known ?? card;
+    });

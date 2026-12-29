@@ -1,10 +1,10 @@
-import { IoSettingsSharp } from "react-icons/io5";
+import { IoSettingsSharp } from "./icons";
 
-const OptionsButton = ({ showOptions }: { showOptions: () => void }) => {
-    return <div className="fixed bottom-4 right-4 z-50" >
+const OptionsButton = (props: { showOptions: () => void }) => {
+    return <div class="fixed bottom-4 right-4 z-50" >
         <button
-            onClick={showOptions}
-            className="btn btn-ghost btn-icon rounded-full w-11 h-11 shadow-lg"
+            onClick={props.showOptions}
+            class="btn btn-ghost btn-icon rounded-full w-11 h-11 shadow-lg"
             aria-label="Ustawienia"
             title="Ustawienia"
         >

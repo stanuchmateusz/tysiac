@@ -25,7 +25,8 @@ fn act_as_human(game: &mut Game, seat: Seat) {
 
 fn cards_in_play(game: &Game) -> Vec<Card> {
     let round = &game.core.round;
-    let mut cards: Vec<Card> = game.core.hands.iter().flatten().chain(&round.musik).chain(&round.table).copied().collect();
+    let mut cards: Vec<Card> =
+        game.core.hands.iter().flatten().chain(&round.musik).chain(&round.table).copied().collect();
     cards.sort_by_key(|c| c.index());
     cards
 }

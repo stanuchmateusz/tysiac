@@ -26,9 +26,8 @@ pub fn clean_avatar(avatar: Option<&str>) -> Option<String> {
     let avatar = avatar?.trim();
     let built_in = (1..=32).contains(&avatar.len())
         && avatar.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
-    let is_link = || {
-        avatar.len() <= 256 && url::Url::parse(avatar).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
-    };
+    let is_link =
+        || avatar.len() <= 256 && url::Url::parse(avatar).is_ok_and(|url| matches!(url.scheme(), "http" | "https"));
     (built_in || is_link()).then(|| avatar.to_owned())
 }
 

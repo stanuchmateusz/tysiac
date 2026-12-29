@@ -8,8 +8,7 @@ services:
     env_file:
       - .env
     environment:
-      ASPNETCORE_ENVIRONMENT: Production
-      ASPNETCORE_URLS: http://0.0.0.0:5000
+      BIND_ADDR: 0.0.0.0:5000
       GAME_STATE_DIR: /data/game-state
       DATA_PROTECTION_DIR: /data/keys
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-tysiac};Username=${POSTGRES_USER:-tysiac};Password=${POSTGRES_PASSWORD:-tysiac}

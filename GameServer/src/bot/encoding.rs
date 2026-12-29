@@ -112,8 +112,9 @@ pub fn action_index(action: Action, seat: Seat, seats: usize) -> Option<usize> {
             Some(GIVE_OFFSET + card.index() * MAX_SEATS + relative)
         }
         Action::Pass => Some(BID_OFFSET),
-        Action::Bid(bid) => (bid > MIN_BID && bid <= MAX_BID && bid % 10 == 0)
-            .then(|| BID_OFFSET + ((bid - MIN_BID) / 10) as usize),
+        Action::Bid(bid) => {
+            (bid > MIN_BID && bid <= MAX_BID && bid % 10 == 0).then(|| BID_OFFSET + ((bid - MIN_BID) / 10) as usize)
+        }
     }
 }
 
@@ -167,7 +168,8 @@ pub fn encode(obs: &Observation) -> Vec<f32> {
     out.hot(MAX_SEATS + 1, [obs.bid_winner_seat.map_or(MAX_SEATS, |s| obs.relative(s))]);
 
     let mine = |points: &PerTeam<i32>| team.and_then(|t| points.get(t)).unwrap_or(0) as f64;
-    let rivals = |points: PerTeam<i32>| points.iter().filter(|(t, _)| Some(*t) != team).map(|(_, v)| v).collect::<Vec<_>>();
+    let rivals =
+        |points: PerTeam<i32>| points.iter().filter(|(t, _)| Some(*t) != team).map(|(_, v)| v).collect::<Vec<_>>();
     let bet = obs.current_bet as f64;
     out.push(bet / MAX_BID as f64);
     out.push((bet - MIN_BID as f64) / (MAX_BID - MIN_BID) as f64);

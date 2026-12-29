@@ -1,5 +1,5 @@
 import DocPage from "../components/DocPage";
-import { Link } from "react-router-dom";
+import { A } from "@solidjs/router";
 
 const Terms = () => {
     return (
@@ -60,9 +60,9 @@ const Terms = () => {
                 Użytkownik może w każdej chwili, bez podawania przyczyny i bez ponoszenia jakichkolwiek opłat, usunąć swoje konto.
             </p>
             <p>
-                Opcja trwałego usunięcia konta jest dostępna bezpośrednio w panelu użytkownika (<Link to="/profile" className="link">Profil gracza</Link>).
+                Opcja trwałego usunięcia konta jest dostępna bezpośrednio w panelu użytkownika (<A href="/profile" class="link">Profil gracza</A>).
                 Usunięcie konta skutkuje natychmiastowym i bezpowrotnym skasowaniem profilu, danych logowania, powiązań z dostawcami zewnętrznymi
-                oraz zanonimizowaniem wpisów użytkownika w historii rozgrywek (zgodnie z postanowieniami <Link to="/privacy" className="link">Polityki prywatności</Link>).
+                oraz zanonimizowaniem wpisów użytkownika w historii rozgrywek (zgodnie z postanowieniami <A href="/privacy" class="link">Polityki prywatności</A>).
             </p>
 
             <h2>6. Odpowiedzialność Administratora</h2>

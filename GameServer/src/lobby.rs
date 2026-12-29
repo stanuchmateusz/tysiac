@@ -339,7 +339,12 @@ impl DiscordLobbies {
             return Err(existing.room_code.clone());
         }
         let invited = HashSet::from([host.to_owned()]);
-        let lobby = DiscordLobby { room_code: code, host: host.to_owned(), invited, created_at: chrono::Utc::now().timestamp() };
+        let lobby = DiscordLobby {
+            room_code: code,
+            host: host.to_owned(),
+            invited,
+            created_at: chrono::Utc::now().timestamp(),
+        };
         self.by_channel.insert(channel.to_owned(), lobby);
         Ok(())
     }

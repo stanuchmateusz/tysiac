@@ -4,7 +4,7 @@ import DocPage from "../components/DocPage";
 const Rules = () => {
     return (
         <DocPage title="Zasady">
-            <p className="text-lg text-ink">
+            <p class="text-lg text-ink">
                 "Tysiąc siadnay" to gra karciana dla 4 graczy, rozdzielnych na dwie równe drużyny.
                 Celem jest zdobycie <strong>1000 punktów</strong> przez jedną z drużyn.
             </p>
@@ -23,41 +23,41 @@ const Rules = () => {
             </p>
             <p><strong>Podliczanie punktów: </strong>Po zakończeniu rundy, podliczne są punkty dla obu drużyn. Jeśli drużyna która wygrała licytację, nie zdobyła zakładanej ilości punktów, otrzynują karę w postaci ujemnych punktów równą zakładanej wartości. Punktowanie przebiega wedle poniższej skali.</p>
 
-            <div id="wintakerules" className="grid grid-cols-1 sm:grid-cols-2 gap-6 !mt-6">
+            <div id="wintakerules" class="grid grid-cols-1 sm:grid-cols-2 gap-6 !mt-6">
                 <div>
-                    <h2 className="!mt-0 mb-2">Wartość kart</h2>
-                    <table className="data-table panel-section overflow-hidden text-ink">
+                    <h2 class="!mt-0 mb-2">Wartość kart</h2>
+                    <table class="data-table panel-section overflow-hidden text-ink">
                         <thead>
                             <tr>
-                                <th className="text-left">Karta</th>
-                                <th className="text-right">Wartość</th>
+                                <th class="text-left">Karta</th>
+                                <th class="text-right">Wartość</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr><td>As</td><td className="text-right">11</td></tr>
-                            <tr><td>10</td><td className="text-right">10</td></tr>
-                            <tr><td>Król</td><td className="text-right">4</td></tr>
-                            <tr><td>Dama</td><td className="text-right">3</td></tr>
-                            <tr><td>Walet</td><td className="text-right">2</td></tr>
-                            <tr><td>9</td><td className="text-right">0</td></tr>
+                            <tr><td>As</td><td class="text-right">11</td></tr>
+                            <tr><td>10</td><td class="text-right">10</td></tr>
+                            <tr><td>Król</td><td class="text-right">4</td></tr>
+                            <tr><td>Dama</td><td class="text-right">3</td></tr>
+                            <tr><td>Walet</td><td class="text-right">2</td></tr>
+                            <tr><td>9</td><td class="text-right">0</td></tr>
                         </tbody>
                     </table>
                 </div>
 
                 <div>
-                    <h2 className="!mt-0 mb-2">Meldunki</h2>
-                    <table className="data-table panel-section overflow-hidden text-ink">
+                    <h2 class="!mt-0 mb-2">Meldunki</h2>
+                    <table class="data-table panel-section overflow-hidden text-ink">
                         <thead>
                             <tr>
-                                <th className="text-left">Kolor</th>
-                                <th className="text-right">Wartość</th>
+                                <th class="text-left">Kolor</th>
+                                <th class="text-right">Wartość</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr><td><span className="text-wine">{SUIT_ICONS[3]}</span> Kier</td><td className="text-right">100</td></tr>
-                            <tr><td><span className="text-wine">{SUIT_ICONS[4]}</span> Karo</td><td className="text-right">80</td></tr>
-                            <tr><td>{SUIT_ICONS[2]} Trefl</td><td className="text-right">60</td></tr>
-                            <tr><td>{SUIT_ICONS[1]} Pik</td><td className="text-right">40</td></tr>
+                            <tr><td><span class="text-wine">{SUIT_ICONS[3]}</span> Kier</td><td class="text-right">100</td></tr>
+                            <tr><td><span class="text-wine">{SUIT_ICONS[4]}</span> Karo</td><td class="text-right">80</td></tr>
+                            <tr><td>{SUIT_ICONS[2]} Trefl</td><td class="text-right">60</td></tr>
+                            <tr><td>{SUIT_ICONS[1]} Pik</td><td class="text-right">40</td></tr>
                         </tbody>
                     </table>
                 </div>

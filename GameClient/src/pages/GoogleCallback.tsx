@@ -1,15 +1,15 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { createSignal, onMount } from "solid-js";
+import { useNavigate, useSearchParams } from "@solidjs/router";
 import AccountService from "../services/AccountService";
 
 const GoogleCallback = () => {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = createSignal<string | null>(null);
 
-    useEffect(() => {
-        const code = searchParams.get("code");
-        const urlError = searchParams.get("error");
+    onMount(() => {
+        const code = searchParams.code as string | undefined;
+        const urlError = searchParams.error as string | undefined;
 
         if (urlError) {
             setError(`Logowanie przez Google zostało przerwane: ${urlError}`);
@@ -45,18 +45,18 @@ const GoogleCallback = () => {
             .catch((err: unknown) => {
                 setError(err instanceof Error ? err.message : "Nie udało się dokończyć logowania przez Google");
             });
-    }, [searchParams, navigate]);
+    });
 
     return (
-        <div className="flex items-center justify-center min-h-[60vh] p-4">
-            <div className="panel panel-framed p-8 max-w-md w-full text-center">
-                {error ? (
+        <div class="flex items-center justify-center min-h-[60vh] p-4">
+            <div class="panel panel-framed p-8 max-w-md w-full text-center">
+                {error() ? (
                     <>
-                        <h2 className="title text-2xl text-wine mb-3">Błąd logowania</h2>
-                        <p className="text-ink-soft mb-6">{error}</p>
+                        <h2 class="title text-2xl text-wine mb-3">Błąd logowania</h2>
+                        <p class="text-ink-soft mb-6">{error()}</p>
                         <button
                             type="button"
-                            className="btn btn-primary btn-sm"
+                            class="btn btn-primary btn-sm"
                             onClick={() => navigate("/", { replace: true })}
                         >
                             Wróć do strony głównej
@@ -64,8 +64,8 @@ const GoogleCallback = () => {
                     </>
                 ) : (
                     <>
-                        <h2 className="title text-2xl text-ink mb-3">Logowanie przez Google…</h2>
-                        <p className="text-ink-soft">Trwa autoryzacja konta, proszę czekać.</p>
+                        <h2 class="title text-2xl text-ink mb-3">Logowanie przez Google…</h2>
+                        <p class="text-ink-soft">Trwa autoryzacja konta, proszę czekać.</p>
                     </>
                 )}
             </div>

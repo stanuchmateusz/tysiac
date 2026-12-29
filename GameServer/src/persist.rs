@@ -180,11 +180,7 @@ impl PersistedTable {
             .map(|seat| Player {
                 id: seat.player_id.clone(),
                 avatar: seat.avatar.clone(),
-                ..if seat.is_bot {
-                    Player::bot(&*seat.nickname)
-                } else {
-                    Player::human("", &*seat.nickname, None)
-                }
+                ..if seat.is_bot { Player::bot(&*seat.nickname) } else { Player::human("", &*seat.nickname, None) }
             })
             .collect();
         let mut game = Game::new(self.room_code, players, settings, self.is_public, logger)?;
@@ -285,10 +281,12 @@ impl TableStore {
             .map(|entry| entry.path())
             .filter(|path| path.extension().is_some_and(|e| e == "json"))
             .filter_map(|path| {
-                let table = std::fs::read(&path).map_err(anyhow::Error::from).and_then(|raw| {
-                    Ok(serde_json::from_slice::<PersistedTable>(&raw)?)
-                });
-                table.map_err(|error| tracing::warn!(path = %path.display(), %error, "Skipping an unreadable table")).ok()
+                let table = std::fs::read(&path)
+                    .map_err(anyhow::Error::from)
+                    .and_then(|raw| Ok(serde_json::from_slice::<PersistedTable>(&raw)?));
+                table
+                    .map_err(|error| tracing::warn!(path = %path.display(), %error, "Skipping an unreadable table"))
+                    .ok()
             })
             .filter(|table| !table.room_code.trim().is_empty())
             .collect()

@@ -1,20 +1,21 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { watch } from "../utils/watch";
+import { createSignal, onCleanup } from "solid-js";
+import { A, useNavigate, useParams } from "@solidjs/router";
 import AdminService from "../services/AdminService";
 import type { AdminSpectatorContext } from "./Models";
 import { adminTokenCookieName, getCookie } from "../utils/Cookies";
+import { createLeader } from "../components/table/TableCards";
 import SpectatorTable from "../components/table/SpectatorTable";
 
 const AdminSpectate = () => {
     const navigate = useNavigate();
-    const { gameCode } = useParams<{ gameCode: string }>();
-    const [spectatorCtx, setSpectatorCtx] = useState<AdminSpectatorContext | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    const firstPlayerInCurrentTake = useRef<string | null>(null);
+    const params = useParams<{ gameCode: string }>();
+    const [spectatorCtx, setSpectatorCtx] = createSignal<AdminSpectatorContext | null>(null);
+    const [error, setError] = createSignal<string | null>(null);
 
-    useEffect(() => {
+    watch(() => [params.gameCode], () => {
         const token = getCookie(adminTokenCookieName);
-        if (!token || !gameCode) {
+        if (!token || !params.gameCode) {
             navigate("/403", { replace: true });
             return;
         }
@@ -31,7 +32,7 @@ const AdminSpectate = () => {
                     return;
                 }
                 AdminService.onSpectatorUpdate(handleUpdate);
-                await AdminService.spectateGame(token, gameCode);
+                await AdminService.spectateGame(token, params.gameCode);
             } catch {
                 setError("Failed to connect as spectator");
             }
@@ -39,41 +40,37 @@ const AdminSpectate = () => {
 
         init();
 
-        return () => {
+        onCleanup(() => {
             AdminService.offSpectatorUpdate(handleUpdate);
-            AdminService.stopSpectating(token, gameCode).catch(() => undefined);
-        };
-    }, [gameCode, navigate]);
+            AdminService.stopSpectating(token, params.gameCode).catch(() => undefined);
+        });
+    });
 
-    const gameCtx = spectatorCtx?.gameCtx;
+    const gameCtx = () => spectatorCtx()?.gameCtx;
 
-    useEffect(() => {
-        if (gameCtx && gameCtx.cardsOnTable?.length === 0 && gameCtx.currentPlayer) {
-            firstPlayerInCurrentTake.current = gameCtx.currentPlayer.connectionId;
-        }
-    }, [gameCtx?.cardsOnTable, gameCtx?.currentPlayer]);
+    const leader = createLeader(gameCtx);
 
     return (
-        <div className="h-screen w-full flex flex-col p-2 sm:p-3 gap-2 sm:gap-3">
-            <div className="hud px-4 py-2 text-center text-sm font-medium text-brass-light">
-                Admin spectate (hidden) — <span className="font-mono">{gameCode}</span>
-                <Link to="/sys/panel" className="ml-4 text-paper underline underline-offset-2 hover:text-brass-light">
+        <div class="h-screen w-full flex flex-col p-2 sm:p-3 gap-2 sm:gap-3">
+            <div class="hud px-4 py-2 text-center text-sm font-medium text-brass-light">
+                Admin spectate (hidden) — <span class="font-mono">{params.gameCode}</span>
+                <A href="/sys/panel" class="ml-4 text-paper underline underline-offset-2 hover:text-brass-light">
                     Back to panel
-                </Link>
+                </A>
             </div>
 
-            {error && (
-                <p className="text-wine-light text-center py-4">{error}</p>
+            {error() && (
+                <p class="text-wine-light text-center py-4">{error()}</p>
             )}
 
-            {!spectatorCtx && !error && (
-                <p className="text-paper/70 text-center py-8">Connecting...</p>
+            {!spectatorCtx() && !error() && (
+                <p class="text-paper/70 text-center py-8">Connecting...</p>
             )}
 
-            {spectatorCtx && gameCtx && (
+            {spectatorCtx() && gameCtx() && (
                 <SpectatorTable
-                    spectatorCtx={spectatorCtx}
-                    firstPlayerInCurrentTake={firstPlayerInCurrentTake}
+                    spectatorCtx={spectatorCtx()!}
+                    leaderId={leader()}
                 />
             )}
         </div>

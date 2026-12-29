@@ -1,15 +1,15 @@
-# Dockerfile for .NET Backend
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
-WORKDIR /app
+# syntax=docker/dockerfile:1
+FROM rust:1-slim-bookworm AS build
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
+# The cache mounts keep compiled dependencies between builds.
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target \
+    cargo build --release --locked --bin tysiac-server && cp target/release/tysiac-server /tysiac-server
+
+FROM gcr.io/distroless/cc-debian12
+COPY --from=build /tysiac-server /tysiac-server
+ENV BIND_ADDR=0.0.0.0:5000
 EXPOSE 5000
-
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-WORKDIR /src
-COPY . .
-WORKDIR /src
-RUN dotnet publish GameServer.csproj -c Release -o /app/publish
-
-FROM base AS final
-WORKDIR /app
-COPY --from=build /app/publish .
-ENTRYPOINT ["dotnet", "GameServer.dll"]
+ENTRYPOINT ["/tysiac-server"]

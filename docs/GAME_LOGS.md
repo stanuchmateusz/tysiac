@@ -36,5 +36,5 @@ Live games leave `source` empty. Train Siadany and Standard separately:
 
 - Oracle view is for supervised cloning / offline RL; at inference the agent should only see its own hand + public info.
 - Filter `actor.isBot == false` if you want human demonstrations only.
-- Schema version: `schemaVersion: 1` (`GameServer/Models/Telemetry/GameLogEvents.cs`).
+- Schema version: `schemaVersion: 1` (`GameServer/src/telemetry.rs`).
 - Training pipeline and serving the resulting bot: `ml/README.md`.

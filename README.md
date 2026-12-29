@@ -2,9 +2,10 @@
 **Zmodyfikowana wersja znanej gry w Tysiąca**
 
 ## Stack
-* React + Tailwind for the client
-* .NET for the server
-* SignalR for realtime
+* SolidJS + Tailwind for the client
+* Rust (axum + tokio) for the server
+* Plain WebSocket with JSON messages for realtime
+* PostgreSQL for accounts and match history
 
 ## Deploy (Docker) — one config file
 
@@ -65,8 +66,19 @@ Frontend Vite vars are derived from the same `.env` at image build time (`VITE_D
 ### API
 * `POST /api/token` — Discord OAuth2 code → access token
 
-## Non-Docker frontend
-Use `GameClient/.env.development` with `npm run dev`. Backend still needs the Discord env vars.
+## Without Docker
+```bash
+docker compose up -d db              # or any PostgreSQL
+cd GameServer && cargo run           # http://localhost:5224
+```
+
+```bash
+cd GameClient && npm install && npm run dev   # http://localhost:5173
+```
+
+The client reads `GameClient/.env.development`. The server reads environment variables; without any it uses the local `tysiac` database and the admin token `dev-admin-token` (debug builds only).
+
+`make test` runs the server tests and type-checks the client.
 
 ## Default Assets
 [Sounds](https://pixabay.com) · [Cards](https://www.me.uk/cards/)

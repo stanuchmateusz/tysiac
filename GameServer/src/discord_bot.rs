@@ -126,9 +126,7 @@ impl Bot {
     }
 
     async fn register_commands(&self, app: &str) -> anyhow::Result<()> {
-        let sub = |name: &str, description: &str, options: Value| {
-            json!({"type": 1, "name": name, "description": description, "options": options})
-        };
+        let sub = |name: &str, description: &str, options: Value| json!({"type": 1, "name": name, "description": description, "options": options});
         let user = json!([{
             "type": 6, "name": "user", "description": "Użytkownik do zaproszenia", "required": false
         }]);
@@ -151,7 +149,8 @@ impl Bot {
             return Ok(());
         }
         let say = answer(&self.hub, interaction);
-        let (id, token) = (interaction["id"].as_str().context("no id")?, interaction["token"].as_str().context("no token")?);
+        let (id, token) =
+            (interaction["id"].as_str().context("no id")?, interaction["token"].as_str().context("no token")?);
         let flags = if say.private { EPHEMERAL } else { 0 };
         let body = json!({"type": 4, "data": {"content": say.text, "flags": flags}});
         self.post(&format!("/interactions/{id}/{token}/callback"), &body).await

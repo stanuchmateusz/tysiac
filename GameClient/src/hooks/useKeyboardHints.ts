@@ -1,89 +1,61 @@
-import { useEffect, useRef, useState } from "react";
+import { createSignal, onCleanup } from "solid-js";
+import { watch } from "../utils/watch";
 
 const HINT_MS = 4000;
 
 export function isTypingTarget(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) return false;
-    const tag = target.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-    return target.isContentEditable;
+    return ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable;
 }
 
 /**
  * While `sticky` is on (your turn), hints stay visible until a click, wheel or touch.
- * Otherwise a keypress shows them briefly. `pointerTick` increments on that pointer
- * use so the caller can drop keyboard selection.
+ * Otherwise a keypress shows them briefly. `onPointerUse` runs on that pointer use, so the
+ * caller can drop its keyboard selection.
  */
-export function useKeyboardHints(enabled: boolean, sticky: boolean) {
-    const [hintsVisible, setHintsVisible] = useState(false);
-    const [pointerTick, setPointerTick] = useState(0);
-    const visibleRef = useRef(false);
-    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const dismissedRef = useRef(false);
+export function useKeyboardHints(enabled: () => boolean, sticky: () => boolean, onPointerUse: () => void) {
+    const [hintsVisible, setHintsVisible] = createSignal(false);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let dismissed = false;
 
-    useEffect(() => {
-        const clearTimer = () => {
-            if (timerRef.current) {
-                clearTimeout(timerRef.current);
-                timerRef.current = null;
-            }
-        };
+    const hide = () => {
+        clearTimeout(timer);
+        setHintsVisible(false);
+    };
+    const show = (persistent: boolean) => {
+        clearTimeout(timer);
+        setHintsVisible(true);
+        if (!persistent) timer = setTimeout(hide, HINT_MS);
+    };
 
-        const hide = () => {
-            clearTimer();
-            if (!visibleRef.current) return;
-            visibleRef.current = false;
-            setHintsVisible(false);
-        };
-
-        const show = (persistent: boolean) => {
-            clearTimer();
-            if (!visibleRef.current) {
-                visibleRef.current = true;
-                setHintsVisible(true);
-            }
-            if (!persistent) {
-                timerRef.current = setTimeout(() => {
-                    visibleRef.current = false;
-                    setHintsVisible(false);
-                }, HINT_MS);
-            }
-        };
-
-        if (!enabled) {
-            hide();
-            return;
-        }
-
-        if (!sticky) dismissedRef.current = false;
-        if (sticky && !dismissedRef.current) show(true);
+    watch(() => [enabled(), sticky()], () => {
+        if (!enabled()) return hide();
+        if (!sticky()) dismissed = false;
+        else if (!dismissed) show(true);
 
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.ctrlKey || event.metaKey || event.altKey) return;
-            if (isTypingTarget(event.target)) return;
-            dismissedRef.current = false;
-            show(sticky);
+            if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
+            dismissed = false;
+            show(sticky());
         };
-
-        const onPointerUse = () => {
-            dismissedRef.current = true;
+        const onPointer = () => {
+            dismissed = true;
             hide();
-            setPointerTick((tick) => tick + 1);
+            onPointerUse();
         };
-
+        const passive = { passive: true };
         window.addEventListener("keydown", onKeyDown);
-        window.addEventListener("mousedown", onPointerUse);
-        window.addEventListener("wheel", onPointerUse, { passive: true });
-        window.addEventListener("touchstart", onPointerUse, { passive: true });
-
-        return () => {
-            clearTimer();
+        window.addEventListener("mousedown", onPointer);
+        window.addEventListener("wheel", onPointer, passive);
+        window.addEventListener("touchstart", onPointer, passive);
+        onCleanup(() => {
+            clearTimeout(timer);
             window.removeEventListener("keydown", onKeyDown);
-            window.removeEventListener("mousedown", onPointerUse);
-            window.removeEventListener("wheel", onPointerUse);
-            window.removeEventListener("touchstart", onPointerUse);
-        };
-    }, [enabled, sticky]);
+            window.removeEventListener("mousedown", onPointer);
+            window.removeEventListener("wheel", onPointer);
+            window.removeEventListener("touchstart", onPointer);
+        });
+    });
 
-    return { hintsVisible, pointerTick };
+    return hintsVisible;
 }

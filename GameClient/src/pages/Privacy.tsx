@@ -1,5 +1,5 @@
 import DocPage from "../components/DocPage";
-import { Link } from "react-router-dom";
+import { A } from "@solidjs/router";
 
 const Privacy = () => {
     return (
@@ -26,7 +26,7 @@ const Privacy = () => {
             <ul>
                 <li>Pseudonim tymczasowy podany przed dołączeniem do stołu,</li>
                 <li>Lokalne pliki cookies i pamięć przeglądarki (localStorage) służące do zapamiętania preferencji (głośność, wielkość kart, wybrany zwierzak awatara, odblokowane skórki kart),</li>
-                <li>Tymczasowy identyfikator sesji i połączenia SignalR oraz adres IP (do celów technicznych i sieciowych).</li>
+                <li>Tymczasowy identyfikator sesji i połączenia z serwerem gry oraz adres IP (do celów technicznych i sieciowych).</li>
             </ul>
             <h3>B. Zarejestrowane konto użytkownika:</h3>
             <ul>
@@ -51,7 +51,7 @@ const Privacy = () => {
 
             <h2>4. Zarządzanie awatarem i wizerunkiem w Grze</h2>
             <p>
-                Użytkownik ma pełną swobodę decydowania o swoim awatarze. W panelu <Link to="/profile" className="link">Profilu</Link> można w każdej chwili:
+                Użytkownik ma pełną swobodę decydowania o swoim awatarze. W panelu <A href="/profile" class="link">Profilu</A> można w każdej chwili:
             </p>
             <ul>
                 <li>Zastąpić awatar z Google lub Discorda wybranym zwierzakiem z dostępnej galerii,</li>
@@ -66,7 +66,7 @@ const Privacy = () => {
                 Wdrożyliśmy zautomatyzowaną, natychmiastową procedurę usunięcia konta:
             </p>
             <ul>
-                <li>W zakładce <Link to="/profile" className="link">Profil gracza</Link> dostępna jest dedykowana sekcja <em>"Strefa niebezpieczna — Usuwanie konta"</em>.</li>
+                <li>W zakładce <A href="/profile" class="link">Profil gracza</A> dostępna jest dedykowana sekcja <em>"Strefa niebezpieczna — Usuwanie konta"</em>.</li>
                 <li>Kliknięcie przycisku <strong>Usuń konto</strong> i potwierdzenie decyzji powoduje natychmiastowe i bezpowrotne skasowanie Twojego konta z bazy danych serwera.</li>
                 <li>Wraz z kontem bezpowrotnie kasowane są: adres e-mail, hasło, klucze passkey, powiązania z Google i Discordem oraz awatar.</li>
                 <li>Wpisy dotyczące Twojego udziału w historycznych meczach zostają trwale zanonimizowane (identyfikator konta zostaje usunięty), co pozwala zachować spójność historii rozgrywek dla pozostałych uczestników stołu bez powiązania z Twoją tożsamością.</li>

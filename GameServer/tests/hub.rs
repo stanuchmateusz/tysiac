@@ -176,7 +176,10 @@ async fn lobby_rules() {
     assert_eq!(ala.ok("GetLobbyPassword", json!([code])).await, "tajne");
 
     let listed = ola.ok("GetPublicLobbies", json!([])).await;
-    assert_eq!((&listed[0]["code"], &listed[0]["hasPassword"], listed[0].get("players")), (&json!(code), &json!(true), None));
+    assert_eq!(
+        (&listed[0]["code"], &listed[0]["hasPassword"], listed[0].get("players")),
+        (&json!(code), &json!(true), None)
+    );
     let join = |password: Value| json!([code, "Ola", null, password]);
     assert_eq!(ola.call("JoinRoom", join(Value::Null)).await, Err("Room requires a password".into()));
     assert_eq!(ola.call("JoinRoom", join(json!("x"))).await, Err("Invalid room password".into()));

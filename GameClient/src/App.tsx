@@ -1,63 +1,64 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import './App.css'
-import Home from './pages/Home';
-import Forbidden from './pages/errors/Forbidden';
-import NotFound from './pages/errors/NotFound';
-import Rules from './pages/Rules';
-import Terms from './pages/Terms';
-import Privacy from './pages/Privacy';
-import Lobby from './pages/Lobby';
-import Table from './pages/Table';
-import Admin from './pages/Admin';
-import AdminSpectate from './pages/AdminSpectate';
-import AdminReplay from './pages/AdminReplay';
-import Replay from './pages/Replay';
-import Ranking from './pages/Ranking';
-import Profile from './pages/Profile';
-import GoogleCallback from './pages/GoogleCallback';
-import Watch from './pages/Watch';
-import { NotificationProvider } from './utils/NotificationContext';
-import Notifications from './components/modals/Notifications';
-import { useDiscordLayout } from './hooks/useDiscordLayout';
+import { Route, Router, type RouteSectionProps } from "@solidjs/router";
+import { lazy, Suspense } from "solid-js";
+import Notifications from "./components/modals/Notifications";
+import { useDiscordLayout } from "./hooks/useDiscordLayout";
+import Home from "./pages/Home";
 
-function AppShell() {
-  const { isEmbedded } = useDiscordLayout();
+const Lobby = lazy(() => import("./pages/Lobby"));
+const Table = lazy(() => import("./pages/Table"));
+const Replay = lazy(() => import("./pages/Replay"));
+const Ranking = lazy(() => import("./pages/Ranking"));
+const Profile = lazy(() => import("./pages/Profile"));
+const GoogleCallback = lazy(() => import("./pages/GoogleCallback"));
+const Watch = lazy(() => import("./pages/Watch"));
+const Admin = lazy(() => import("./pages/Admin"));
+const AdminSpectate = lazy(() => import("./pages/AdminSpectate"));
+const AdminReplay = lazy(() => import("./pages/AdminReplay"));
+const Rules = lazy(() => import("./pages/Rules"));
+const Terms = lazy(() => import("./pages/Terms"));
+const Privacy = lazy(() => import("./pages/Privacy"));
+const Forbidden = lazy(() => import("./pages/errors/Forbidden"));
+const NotFound = lazy(() => import("./pages/errors/NotFound"));
 
-  return (
-    <div className={`felt-bg flex flex-col items-center justify-center ${isEmbedded ? "min-h-0 h-full overflow-auto" : "min-h-screen"}`}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/join/:joinCode?" element={<Home />} />
-          <Route path="/lobby/:gameCode" element={<Lobby />} />
-          <Route path="/game/:gameCode" element={<Table />} />
-          <Route path="/replay/:gameId" element={<Replay />} />
-          <Route path="/ranking" element={<Ranking />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/auth/google/callback" element={<GoogleCallback />} />
-          <Route path="/watch/:gameCode" element={<Watch />} />
-          <Route path="/sys/panel" element={<Admin />} />
-          <Route path="/sys/panel/spectate/:gameCode" element={<AdminSpectate />} />
-          <Route path="/sys/panel/replay/:gameId" element={<AdminReplay />} />
-          <Route path='/rules' element={<Rules />} />
-          <Route path="/terms" element={<Terms />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="/403" element={<Forbidden />} />
-          <Route path="/404" element={<NotFound />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </div>
-  );
-}
+/** Loads the next screens while the player is still in the menu, so the game opens at once. */
+const preloadGame = () => {
+    void Lobby.preload();
+    void Table.preload();
+};
+if ("requestIdleCallback" in window) window.requestIdleCallback(preloadGame, { timeout: 3000 });
+else setTimeout(preloadGame, 1500);
 
-function App() {
-  return (
-    <NotificationProvider>
-      <Notifications />
-      <AppShell />
-    </NotificationProvider>
-  )
-}
+const Shell = (props: RouteSectionProps) => {
+    const { isEmbedded } = useDiscordLayout();
+    return (
+        <>
+            <Notifications />
+            <div class={`felt-bg flex flex-col items-center justify-center ${isEmbedded() ? "min-h-0 h-full overflow-auto" : "min-h-screen"}`}>
+                <Suspense>{props.children}</Suspense>
+            </div>
+        </>
+    );
+};
 
-export default App
+const App = () => (
+    <Router root={Shell}>
+        <Route path={["/", "/join/:joinCode?"]} component={Home} />
+        <Route path="/lobby/:gameCode" component={Lobby} />
+        <Route path="/game/:gameCode" component={Table} />
+        <Route path="/replay/:gameId" component={Replay} />
+        <Route path="/ranking" component={Ranking} />
+        <Route path="/profile" component={Profile} />
+        <Route path="/auth/google/callback" component={GoogleCallback} />
+        <Route path="/watch/:gameCode" component={Watch} />
+        <Route path="/sys/panel" component={Admin} />
+        <Route path="/sys/panel/spectate/:gameCode" component={AdminSpectate} />
+        <Route path="/sys/panel/replay/:gameId" component={AdminReplay} />
+        <Route path="/rules" component={Rules} />
+        <Route path="/terms" component={Terms} />
+        <Route path="/privacy" component={Privacy} />
+        <Route path="/403" component={Forbidden} />
+        <Route path="*" component={NotFound} />
+    </Router>
+);
+
+export default App;

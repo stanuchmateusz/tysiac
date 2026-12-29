@@ -5,7 +5,7 @@ use serde_json::value::RawValue;
 use tysiac::action::Action;
 use tysiac::bot::{Model, Observation, Policy, action_index, encode};
 use tysiac::card::GameMode;
-use tysiac::selfplay::{evaluate, new_game, play_search_game, Search};
+use tysiac::selfplay::{Search, evaluate, new_game, play_search_game};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

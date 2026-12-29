@@ -10,8 +10,8 @@ pub use heuristic::{choose_card, suggest};
 pub use model::Model;
 pub use policy::{Policy, parse_phases};
 
-use crate::game::{Core, Game, RuleError, Seat};
 use crate::action::Action;
+use crate::game::{Core, Game, RuleError, Seat};
 
 /// What the bot at `seat` does now: the network's choice when it covers this phase, else the heuristic's.
 pub fn decide(core: &Core, seat: Seat, policy: Option<&Policy>, rng: &mut fastrand::Rng) -> Option<Action> {

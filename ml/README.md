@@ -12,7 +12,7 @@ from the backend in place of the hardcoded `AiService` heuristic.
    151 outputs (24 plays, 24×4 gives, pass, 30 bid levels).
 3. `train.py` trains an MLP with cross-entropy over **legal actions only**, holding out whole games for
    validation, and exports weights as JSON.
-4. The server (`GameServer/Services/Bot/`) builds the same observation live, runs the forward pass in plain C#
+4. The server (`GameServer/src/bot/`) builds the same observation live, runs the forward pass in plain Rust
    and plays the best legal action. Any failure falls back to the heuristic bot.
 
 ## Generate games
@@ -28,10 +28,10 @@ teaches the wrong seat count, partners, and meld rules. Self-play writes to `gam
 
 ```bash
 # Siadany (4 players, teams)
-dotnet run --project GameServer.SelfPlay -c Release -- --mode Siadany --games 200 --rollouts 4 --workers 8
+cargo run --release --manifest-path GameServer/Cargo.toml --bin selfplay -- --mode Siadany --games 200 --rollouts 4 --workers 8
 
 # Klasyczny (2 or 3 solo players)
-dotnet run --project GameServer.SelfPlay -c Release -- --mode Standard --players 3 --games 200 --rollouts 4 --workers 8
+cargo run --release --manifest-path GameServer/Cargo.toml --bin selfplay -- --mode Standard --players 3 --games 200 --rollouts 4 --workers 8
 ```
 
 `--rollouts 0` logs the heuristic itself. Do not train on that if the goal is a stronger bot.
@@ -71,8 +71,8 @@ Standard net. A missing file for one mode leaves that mode on the heuristic.
 
 ## Changing features
 
-`encoding.py` and `GameServer/Services/Bot/BotEncoding.cs` must stay identical. After changing either:
+`encoding.py` and `GameServer/src/bot/encoding.rs` must stay identical. After changing either:
 
 1. bump `FEATURE_VERSION` in both (the server rejects models with a different version),
 2. run `PYTHONPATH=.pydeps python3 export_fixtures.py` to regenerate `fixtures/bot_parity.json`,
-3. run `dotnet test GameServer.Test` — `NeuralBotTests` compares C# features, logits and chosen actions with Python.
+3. run `cargo test --test bots` in `GameServer` — it compares Rust features, logits and chosen actions with Python.

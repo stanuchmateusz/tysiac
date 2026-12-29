@@ -1,113 +1,44 @@
-# AI Agent Operations Guide
+# Architecture
 
-This guide is optimized for AI agents working on this repository. It explains how to run the project, where to look first, and how to reason about the realtime game flow.
-
-## Where to Look First
-
-If you are new to the repo, read these files in order:
-1. `GameServer/Program.cs` (startup, DI, CORS, SignalR)
-2. `GameServer/GameHub.cs` (realtime API and orchestration)
-3. `GameServer/Services/GameService.cs` (core game rules and phases)
-4. `GameClient/src/services/GameService.tsx` (SignalR client wrapper)
-5. `GameClient/src/App.tsx` (routes and page flow)
-6. `GameServer/Controllers/DiscordAuthController.cs` (Discord OAuth token exchange)
-7. `GameClient/src/services/DiscordActivityService.ts` (Discord embedded auth)
-
-## Quick Run
-
-### Development
+How to run the project and where things are: see [AGENTS.md](../AGENTS.md).
 
 ```
-make dev
+browser (SolidJS) ── nginx ─┬─ static files
+                            └─ /api/* ── server (Rust) ── PostgreSQL (accounts, match history)
+                                              └─ files: game state, game logs, session key
 ```
 
-- Frontend: http://localhost:5173
-- Backend: http://localhost:5224
+## Server
 
-### Production
+One process keeps every room and table in memory.
 
-```
-make prod
-```
+- **Hub** (`hub.rs`) maps connections to their send queues and room codes to tables. A client that does not keep up with its queue is disconnected and can come back.
+- **Table** is a `Game` behind a mutex. Requests lock it, change it, send the new state and let go. Nothing awaits while holding the lock.
+- **`run_table`** is a task per table that makes everything happen that no request causes: bot turns, collecting a trick after a pause. It sleeps while a human is to move or nobody is connected.
+- **Checkpoints** (`persist.rs`) store every table in `GAME_STATE_DIR` after a change, so games survive a restart.
+- **Logs** (`telemetry.rs`) append decisions to daily JSONL files on a separate thread. `replay.rs` reads them for replays and the admin panel.
+- **Bots** (`bot/`) use a heuristic, or a neural network when a model is configured.
 
-- Frontend (Nginx): http://localhost:5173
-- Backend (Nginx proxied): http://localhost:5173/api/
+Database migrations run at startup and accept a database made by the earlier .NET server. So do passwords and passkeys; its sign-in cookies are not accepted.
 
-## Environment Variables
+## Realtime protocol
 
-Set these in Compose if you need Discord OAuth working:
-- `DISCORD_CLIENT_ID`
-- `DISCORD_CLIENT_SECRET`
-- `DISCORD_REDIRECT_URI`
+A WebSocket at `/gameHub?userId=<guest id>` with JSON text messages:
 
-Frontend uses `VITE_BACKEND_URL` plus `VITE_DISCORD_CLIENT_ID` and `VITE_DISCORD_REDIRECT_URI` from the `.env.*` file selected by the Docker build arg.
+| Message | Direction | Meaning |
+|---|---|---|
+| `{"c": "<id>"}` | to client | first message: id of this connection |
+| `{"i": 1, "m": "PlayCard", "a": ["CODE", "AS"]}` | to server | call a method |
+| `{"i": 1, "r": <value>}` | to client | its result |
+| `{"i": 1, "x": "<text>"}` | to client | its failure, to be shown to the player |
+| `{"e": "UpdateContext", "a": [<value>]}` | to client | event |
+| `{}` | to client | heartbeat every 15 s |
 
-## Realtime API Contract (SignalR)
+Events caused by a call arrive before its result. The client reconnects by itself; the server recognises the player by the session cookie or `userId` and sends `ReconnectState`.
 
-### Client -> Server
-- Lobby: `CreateRoom`, `JoinRoom`, `JoinTeam`, `LeaveTeam`, `AddBots`, `KickPlayer`, `UpdateRoomSettings`, `StartRoom`, `GetLobbyContext`, `SendMessage`, `SetLobbyPassword`, `GetLobbyPassword`, `ShuffleTeams`
-- Game: `StartGame`, `GetGameContext`, `PlaceBid`, `PassBid`, `GiveCard`, `PlayCard`, `LeaveGame`, `Rematch`, `VoteRematch`, `CancelRematchVote`, `GetRematchVote`
+## Client
 
-### Server -> Client
-- Lobby: `RoomCreated`, `RoomJoined`, `LobbyUpdate`, `Kicked`
-- Game: `GameCreated`, `GameStarted`, `UpdateContext`, `RoundSummary`, `ReconnectState`, `LeaveGame`, `RematchReady`, `RematchVoteUpdate`
-- Chat: `MessageRecieve`
-
-## HTTP API (REST)
-
-- `POST /api/token` exchanges a Discord OAuth code for an access token.
-- `POST /api/auth/register/password` registers a new account with username and password.
-- `POST /api/auth/login/password` logs in with username or email and password.
-- `POST /api/auth/google` authenticates using Google OAuth (code, idToken, or accessToken).
-- `GET /api/auth/config` returns public OAuth configuration.
-- `GET /api/GameData/skins` lists available card deck skins.
-
-## Core Game Phases
-
-`GameService` drives phases:
-- `Start` -> `Auction` -> `IncreaseBet` (optional, when `allowRaise` is on) -> `CardDistribution` -> `Playing` -> `ShowTable` -> `GameOver`
-
-AI agents should treat these as authoritative. UI logic should follow `GameContext.gamePhase`.
-
-## Common Workflows
-
-### Create and Start a Game
-1. `CreateRoom(nickname)`
-2. `JoinTeam(roomCode, isTeam1)` for all players
-3. `StartRoom(roomCode)`
-4. `GameCreated` event arrives, then `GameStarted`
-5. Client receives `UpdateContext`
-
-### Reconnect to an Active Game
-- Client sends `userId` query param in SignalR URL.
-- Hub calls `TryToRestoreConnection` and, if successful, emits `ReconnectState`.
-- Client should call `GetGameContext` after reconnect to refresh UI.
-
-### Bidding and Play
-- Auction winner can optionally raise (if `GameSettings.allowRaise`).
-- Auction winner distributes extra cards to other players.
-- Once all players have 6 cards, phase switches to `Playing`.
-- Four cards -> `ShowTable`, then `CompleteTake()` runs on the server.
-
-## Diagnostics
-
-- Serilog writes to console by default.
-- Backend is the source of truth; always validate UI behavior against `GameContext`.
-- If the game seems stuck, check `Round.TurnQueue` and `GamePhase` transitions in `GameService`.
-
-## Tests
-
-Backend tests are limited to card rule validation:
-- `GameServer.Test/CardUtilsTests.cs`
-
-## Safe Areas for Extension
-
-- UI: new pages or UI components can be added without touching backend logic.
-- Backend: new hub methods should coordinate with `GameService` and return only minimal DTOs.
-- Bots: improve `AiService` heuristics without changing protocol.
-
-## Known Risks
-
-- The hub can run multiple bot turns in a tight loop; avoid long CPU work in hub context.
-- Removing all human players removes the game room; reconnection only works if a room still exists.
-- Player count is enforced per game mode (Siadany requires 4; Standard allows 2-3).
+- `services/Connection.ts` implements the protocol, `services/GameService.ts` wraps the methods.
+- Pages load on demand; the lobby and the table are fetched while the menu is idle.
+- `sameCards` in `utils/CardUtils.ts` returns the same object for the same card, so updates from the server touch only what changed on screen.
+- Card dragging (`utils/drag.ts`), icons and charts are small own modules instead of libraries.

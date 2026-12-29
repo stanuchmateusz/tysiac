@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { IoMdClose } from "react-icons/io";
-import { FiMinus, FiPlus } from "react-icons/fi";
+import { createSignal, type JSX, onCleanup, onMount } from "solid-js";
+import { Portal } from "solid-js/web";
+import { FiMinus, FiPlus, IoMdClose } from "./icons";
 
 type Anchor = "center" | "top-left" | "top-right" | "bottom-center" | "left-center";
 
 type FloatingWindowProps = {
-    title: ReactNode;
-    children: ReactNode;
+    title: JSX.Element;
+    children: JSX.Element;
     onClose?: () => void;
     /** Where the window appears the first time it is opened. */
     anchor?: Anchor;
@@ -15,7 +14,7 @@ type FloatingWindowProps = {
     storageKey?: string;
     width?: number;
     collapsible?: boolean;
-    bodyClassName?: string;
+    bodyClass?: string;
 };
 
 type Point = { x: number; y: number };
@@ -57,109 +56,94 @@ const readStored = (key?: string): Point | null => {
     }
 };
 
-const FloatingWindow = ({
-    title,
-    children,
-    onClose,
-    anchor = "center",
-    storageKey,
-    width = 420,
-    collapsible = true,
-    bodyClassName = "",
-}: FloatingWindowProps) => {
-    const ref = useRef<HTMLDivElement>(null);
-    const drag = useRef<{ dx: number; dy: number; id: number } | null>(null);
-    const [pos, setPos] = useState<Point | null>(null);
-    const [z, setZ] = useState(() => ++topZ);
-    const [collapsed, setCollapsed] = useState(false);
+const FloatingWindow = (props: FloatingWindowProps) => {
+    let ref!: HTMLDivElement;
+    let drag: { dx: number; dy: number; id: number } | null = null;
+    const [pos, setPos] = createSignal<Point | null>(null);
+    const [z, setZ] = createSignal(++topZ);
+    const [collapsed, setCollapsed] = createSignal(false);
 
-    useLayoutEffect(() => {
-        const el = ref.current;
-        if (!el) return;
-        const { width: w, height: h } = el.getBoundingClientRect();
-        const start = readStored(storageKey) ?? anchorPosition(anchor, w, h);
-        setPos(clamp(start, w, h));
-    }, []);
+    onMount(() => {
+        const { width: w, height: h } = ref.getBoundingClientRect();
+        setPos(clamp(readStored(props.storageKey) ?? anchorPosition(props.anchor ?? "center", w, h), w, h));
+    });
 
-    useEffect(() => {
+    onMount(() => {
         const onResize = () => {
-            const el = ref.current;
-            if (!el) return;
-            const { width: w, height: h } = el.getBoundingClientRect();
+            const { width: w, height: h } = ref.getBoundingClientRect();
             setPos(p => (p ? clamp(p, w, h) : p));
         };
         window.addEventListener("resize", onResize);
-        return () => window.removeEventListener("resize", onResize);
-    }, []);
+        onCleanup(() => window.removeEventListener("resize", onResize));
+    });
 
-    const bringToFront = useCallback(() => {
-        if (z !== topZ) setZ(++topZ);
-    }, [z]);
+    const bringToFront = () => {
+        if (z() !== topZ) setZ(++topZ);
+    };
 
-    const onPointerDown = (e: React.PointerEvent) => {
-        if ((e.target as HTMLElement).closest("button") || !ref.current || !pos) return;
-        drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y, id: e.pointerId };
+    const onPointerDown = (e: PointerEvent) => {
+        const at = pos();
+        if ((e.target as HTMLElement).closest("button") || !at) return;
+        drag = { dx: e.clientX - at.x, dy: e.clientY - at.y, id: e.pointerId };
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     };
 
-    const onPointerMove = (e: React.PointerEvent) => {
-        const d = drag.current;
-        const el = ref.current;
-        if (!d || d.id !== e.pointerId || !el) return;
-        const { width: w, height: h } = el.getBoundingClientRect();
+    const onPointerMove = (e: PointerEvent) => {
+        const d = drag;
+        if (!d || d.id !== e.pointerId) return;
+        const { width: w, height: h } = ref.getBoundingClientRect();
         setPos(clamp({ x: e.clientX - d.dx, y: e.clientY - d.dy }, w, h));
     };
 
-    const onPointerUp = (e: React.PointerEvent) => {
-        if (!drag.current || drag.current.id !== e.pointerId) return;
-        drag.current = null;
-        if (storageKey && pos) sessionStorage.setItem("window:" + storageKey, JSON.stringify(pos));
+    const onPointerUp = (e: PointerEvent) => {
+        if (drag?.id !== e.pointerId) return;
+        drag = null;
+        if (props.storageKey && pos()) sessionStorage.setItem("window:" + props.storageKey, JSON.stringify(pos()));
     };
 
-    return createPortal(
+    return <Portal>
         <div
             ref={ref}
-            className="window animate-fade-in"
+            class="window animate-fade-in"
             style={{
-                width,
-                left: pos?.x ?? 0,
-                top: pos?.y ?? 0,
-                zIndex: z,
-                visibility: pos ? "visible" : "hidden",
+                width: `${props.width ?? 420}px`,
+                left: `${pos()?.x ?? 0}px`,
+                top: `${pos()?.y ?? 0}px`,
+                "z-index": z(),
+                visibility: pos() ? "visible" : "hidden",
             }}
-            onPointerDownCapture={bringToFront}
+            on:pointerdown={{ handleEvent: bringToFront, capture: true }}
             role="dialog"
         >
             <div
-                className="window-header"
+                class="window-header"
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerUp}
-                onDoubleClick={() => collapsible && setCollapsed(c => !c)}
+                onDblClick={() => (props.collapsible ?? true) && setCollapsed(c => !c)}
             >
-                <div className="window-title">{title}</div>
-                {collapsible && (
+                <div class="window-title">{props.title}</div>
+                {(props.collapsible ?? true) && (
                     <button
                         type="button"
-                        className="window-control"
+                        class="window-control"
                         onClick={() => setCollapsed(c => !c)}
-                        aria-label={collapsed ? "Rozwiń" : "Zwiń"}
-                        title={collapsed ? "Rozwiń" : "Zwiń"}
+                        aria-label={collapsed() ? "Rozwiń" : "Zwiń"}
+                        title={collapsed() ? "Rozwiń" : "Zwiń"}
                     >
-                        {collapsed ? <FiPlus /> : <FiMinus />}
+                        {collapsed() ? <FiPlus /> : <FiMinus />}
                     </button>
                 )}
-                {onClose && (
-                    <button type="button" className="window-control" onClick={onClose} aria-label="Zamknij" title="Zamknij">
+                {props.onClose && (
+                    <button type="button" class="window-control" onClick={props.onClose} aria-label="Zamknij" title="Zamknij">
                         <IoMdClose size={18} />
                     </button>
                 )}
             </div>
-            {!collapsed && <div className={`window-body ${bodyClassName}`}>{children}</div>}
-        </div>,
-        document.body
-    );
+            {!collapsed() && <div class={`window-body ${(props.bodyClass ?? "")}`}>{props.children}</div>}
+        </div>
+    </Portal>;
 };
 
 export default FloatingWindow;

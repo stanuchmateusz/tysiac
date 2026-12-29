@@ -32,7 +32,8 @@ async fn main() -> anyhow::Result<()> {
     let database = database.context("ConnectionStrings__Default is required")?;
     let db = Db::connect(parse_connection_string(database)?).await.context("connecting to PostgreSQL")?;
 
-    let logger = Arc::new(TrajectoryLogger::new(config.dir("GAME_LOG_DIR", "game-logs"), config.flag("GAME_LOG_ENABLED"))?);
+    let logger =
+        Arc::new(TrajectoryLogger::new(config.dir("GAME_LOG_DIR", "game-logs"), config.flag("GAME_LOG_ENABLED"))?);
     let http = reqwest::Client::builder().timeout(Duration::from_secs(15)).build()?;
     let hub = Hub::new(Services {
         db: Some(db.clone()),

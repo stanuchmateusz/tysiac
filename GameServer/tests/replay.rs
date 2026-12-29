@@ -32,7 +32,7 @@ impl Drop for TempDir {
 
 fn event(kind: &str, ts: &str, phase: &str, extra: Value) -> Value {
     let seat = |i: u8, name: Option<&str>, hand: &[&str]| {
-        json!({"seat": i, "playerId": format!("p{i}"), "nickname": name, "team": if i % 2 == 0 { "Team1" } else { "Team2" },
+        json!({"seat": i, "playerId": format!("p{i}"), "nickname": name, "team": if i.is_multiple_of(2) { "Team1" } else { "Team2" },
                "isBot": i == 3, "hand": hand})
     };
     let mut event = json!({
@@ -113,7 +113,8 @@ fn a_game_is_followed_across_files_and_while_it_grows() {
     assert!(reader.replay("other").is_none());
     let replay = replay(&reader, "abc123");
     let captions: Vec<_> = replay["frames"].as_array().unwrap().iter().map(|f| f["caption"].clone()).collect();
-    let expected = ["Game start", "Celina plays AH", "Celina takes the trick (+15)", "Round over", "Round over", "Game over"];
+    let expected =
+        ["Game start", "Celina plays AH", "Celina takes the trick (+15)", "Round over", "Round over", "Game over"];
     assert_eq!(captions, expected);
     let play = &replay["frames"][1];
     assert_eq!(play["leaderConnectionId"], "seat-0");

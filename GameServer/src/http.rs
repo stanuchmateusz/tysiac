@@ -351,9 +351,7 @@ async fn login_google(
     };
     match external::link_google(&app.db, identity, visitor.id()).await? {
         Linked::User(user) => Ok(signed_in(&app, &headers, &user)),
-        Linked::Conflict => {
-            Err(refuse(StatusCode::CONFLICT, "To konto Google jest już powiązane z innym profilem"))
-        }
+        Linked::Conflict => Err(refuse(StatusCode::CONFLICT, "To konto Google jest już powiązane z innym profilem")),
         Linked::NoAccount => unauthorized("Nie udało się zweryfikować konta Google"),
     }
 }
@@ -397,8 +395,7 @@ async fn register_options(
     if !nickname::is_valid(&request.display_name) {
         return Err(bad_request("Nieprawidłowy pseudonim"));
     }
-    let registration =
-        Registration { user: Uuid::new_v4(), display_name: request.display_name, existing_user: false };
+    let registration = Registration { user: Uuid::new_v4(), display_name: request.display_name, existing_user: false };
     let site = Site::of(&app.config, &headers);
     Ok(Json(app.ceremonies.begin_registration(site, registration, &[])).into_response())
 }
@@ -416,8 +413,7 @@ async fn finish_passkey(app: &App, answer: RegisterAnswer) -> Result<User, ApiEr
     let added = if registration.existing_user {
         app.db.add_passkey(registration.user, &passkey).await
     } else {
-        let user =
-            NewUser { id: registration.user, display_name: registration.display_name, ..Default::default() };
+        let user = NewUser { id: registration.user, display_name: registration.display_name, ..Default::default() };
         app.db.add_user(&user, Some(&passkey)).await
     };
     match added {
@@ -447,10 +443,8 @@ async fn login(State(app): Shared, headers: HeaderMap, Body(answer): Body<LoginA
     let credential = Ceremonies::credential_id(&answer.assertion).map_err(bad_request)?;
     let passkey = app.db.passkey(&credential).await?.ok_or_else(|| bad_request("Nieznany klucz"))?;
     let (user, key, count) = (passkey.user_id, &passkey.public_key, passkey.sign_count);
-    let count = app
-        .ceremonies
-        .finish_login(&answer.request_id, &answer.assertion, user, key, count)
-        .map_err(bad_request)?;
+    let count =
+        app.ceremonies.finish_login(&answer.request_id, &answer.assertion, user, key, count).map_err(bad_request)?;
     app.db.set_sign_count(passkey.id, count).await?;
     let user = app.db.user(user).await?.ok_or_else(|| bad_request("Brak konta"))?;
     Ok(signed_in(&app, &headers, &user))

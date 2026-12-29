@@ -667,8 +667,7 @@ impl Hub {
 
     fn open_table(self: &Arc<Self>, game: Game) -> Arc<Table> {
         let code = game.code.clone();
-        let table =
-            Arc::new(Table { game: Mutex::new(game), changed: Notify::new(), removed: AtomicBool::new(false) });
+        let table = Arc::new(Table { game: Mutex::new(game), changed: Notify::new(), removed: AtomicBool::new(false) });
         self.tables.write().insert(code, table.clone());
         tokio::spawn(self.clone().run_table(table.clone()));
         table
