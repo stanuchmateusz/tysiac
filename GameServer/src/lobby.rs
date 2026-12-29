@@ -61,16 +61,16 @@ pub struct LobbyContext<'a> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LobbySummary {
-    code: String,
+    pub code: String,
     host_nickname: String,
     pub player_count: usize,
-    max_players: usize,
-    game_mode: u8,
+    pub max_players: usize,
+    pub game_mode: u8,
     allow_raise: bool,
     unlimited_win: bool,
     team1_count: usize,
     team2_count: usize,
-    has_password: bool,
+    pub has_password: bool,
     #[serde(flatten)]
     admin: Option<AdminDetails>,
 }
@@ -323,6 +323,7 @@ pub struct DiscordLobby {
     pub room_code: String,
     pub host: String,
     pub invited: HashSet<String>,
+    pub created_at: i64,
 }
 
 impl DiscordLobby {
@@ -338,7 +339,7 @@ impl DiscordLobbies {
             return Err(existing.room_code.clone());
         }
         let invited = HashSet::from([host.to_owned()]);
-        let lobby = DiscordLobby { room_code: code, host: host.to_owned(), invited };
+        let lobby = DiscordLobby { room_code: code, host: host.to_owned(), invited, created_at: chrono::Utc::now().timestamp() };
         self.by_channel.insert(channel.to_owned(), lobby);
         Ok(())
     }
