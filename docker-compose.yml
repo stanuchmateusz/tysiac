@@ -31,7 +31,8 @@ services:
     volumes:
       - ${POSTGRES_DATA_DIR:-./pgdata}:/var/lib/postgresql/data
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # Only from this machine: Docker opens published ports past the firewall.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tysiac} -d ${POSTGRES_DB:-tysiac}"]
       interval: 5s
