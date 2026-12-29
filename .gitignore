@@ -27,3 +27,6 @@ game-logs/
 game-state/
 pgdata/
 data-protection/
+
+# Rust build output
+target/
