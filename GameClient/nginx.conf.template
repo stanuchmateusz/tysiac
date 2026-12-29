@@ -17,7 +17,7 @@ server {
     }
 
     # Built files carry a hash of their content in the name.
-    location ~ "^/assets/[^/]+-[A-Za-z0-9_-]{8}\.(js|css|woff2?)$" {
+    location ~ "^/assets/[^/]+-[A-Za-z0-9_-]{8}\.(js|css|woff2?|svg)$" {
         add_header Cache-Control "public, max-age=31536000, immutable";
         try_files $uri =404;
     }
@@ -27,7 +27,7 @@ server {
         try_files $uri =404;
     }
 
-    # Cards, avatars and sounds.
+    # Custom decks, avatars and sounds.
     location ~ ^/(assets|avatars)/ {
         add_header Cache-Control "public, max-age=86400, stale-while-revalidate=604800";
         try_files $uri =404;

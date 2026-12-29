@@ -3,7 +3,10 @@ import { cardSizeCookieName, deckSkinCookieName, getCookie } from "../utils/Cook
 import { CARD_RANKS, SUIT_ICONS } from "../utils/CardUtils";
 import type { Card } from "../pages/Models";
 
-const CARD_SVG_PATH = import.meta.env.VITE_ASSETS_PATH || "/assets/default/";
+const CUSTOM_DECKS_PATH = `${import.meta.env.VITE_ASSETS_PATH || "/assets/"}custom/`;
+
+/** Built files have a hash in the name, so browsers keep them for good. */
+const DEFAULT_DECK = import.meta.glob<string>("../assets/cards/*.svg", { eager: true, query: "?url", import: "default" });
 
 const CARD_SIZE: Record<string, string> = {
     xs: "w-12 h-17",
@@ -30,8 +33,7 @@ export const cardSize = () => getCookie(cardSizeCookieName) || "m";
 
 const cardPath = (shortName: string) => {
     const skin = getCookie(deckSkinCookieName) || "default";
-    // `v` makes the browser reload the picture when the deck changes.
-    return `${CARD_SVG_PATH}${skin !== "default" ? "custom/" : ""}${skin}/${shortName}.svg?v=${skin}`;
+    return skin === "default" ? DEFAULT_DECK[`../assets/cards/${shortName}.svg`] : `${CUSTOM_DECKS_PATH}${skin}/${shortName}.svg`;
 };
 
 /** Fetches the whole deck ahead of time, so cards never appear blank. */

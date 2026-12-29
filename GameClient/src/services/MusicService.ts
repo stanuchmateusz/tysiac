@@ -1,4 +1,4 @@
-import { getCookie, soundMutedCookieName, soundVolumeCookieName } from "../utils/Cookies";
+import { getCookie, musicMutedCookieName, musicVolumeCookieName, soundMutedCookieName, soundVolumeCookieName } from "../utils/Cookies";
 
 const assetsPath = import.meta.env.VITE_ASSETS_PATH || "/assets/";
 export const SOUNDS_PATH = `${assetsPath}sounds/`;
@@ -70,18 +70,23 @@ const click = new Effect("click.mp3");
 const placeCard = new Effect("place_card.mp3");
 const meld = new Effect("meld.mp3");
 
-/** Background music is streamed, and only when someone turns it on. */
+/** Background music is streamed, and only when it can be heard. */
 let music: HTMLAudioElement | null = null;
 let musicGain: GainNode | null = null;
 let musicVolume: number | null = null;
 let musicWanted = false;
 
-const currentMusicVolume = () => musicVolume ?? cookieVolume("musicVolume", DEFAULT_MUSIC_VOLUME);
+const currentMusicVolume = () =>
+    musicVolume ??
+    (getCookie(musicMutedCookieName) === "true" ? 0 : cookieVolume(musicVolumeCookieName, DEFAULT_MUSIC_VOLUME));
 
 const startMusic = () => {
-    if (!context || !musicWanted) return;
+    if (!context || !musicWanted || currentMusicVolume() === 0) return;
     if (!music) {
-        music = new Audio(SOUNDS_PATH + "background.mp3");
+        music = new Audio();
+        // Safari before 18.4 cannot play Opus in an Ogg file.
+        const opus = music.canPlayType('audio/ogg; codecs="opus"');
+        music.src = SOUNDS_PATH + (opus ? "background.ogg" : "background.m4a");
         music.loop = true;
         // iPhones ignore the element's own volume, so it goes through a gain node.
         musicGain = context.createGain();
@@ -117,7 +122,8 @@ const MusicService = {
     },
     setBackgroundMusicVolume(volumePercent: number) {
         musicVolume = volumePercent / 100;
-        if (musicGain) musicGain.gain.value = musicVolume;
+        if (musicVolume === 0) music?.pause();
+        else startMusic();
     },
     playBell() {
         bell.stop();
