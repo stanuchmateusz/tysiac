@@ -1,5 +1,6 @@
 import { FaMinus, FaPlus } from "react-icons/fa";
 import FloatingWindow from "../FloatingWindow";
+import Kbd from "../Kbd";
 
 interface IncreaseBetModalProps {
     open: boolean;
@@ -11,10 +12,11 @@ interface IncreaseBetModalProps {
     disabled?: boolean;
     minBet: number;
     maxBet: number;
+    hintsVisible?: boolean;
 }
 
 const IncreaseBetModal: React.FC<IncreaseBetModalProps> = (
-    { open, currentBet, onRaise, onLower, onPass, onAccept, disabled = false, minBet, maxBet }
+    { open, currentBet, onRaise, onLower, onPass, onAccept, disabled = false, minBet, maxBet, hintsVisible = false }
 ) => {
     if (!open) return null;
     return (
@@ -40,6 +42,7 @@ const IncreaseBetModal: React.FC<IncreaseBetModalProps> = (
                         title="Obniż o 10"
                     >
                         <FaMinus /> 10
+                        {hintsVisible && <Kbd>←</Kbd>}
                     </button>
                     <button
                         className="btn btn-secondary flex-1"
@@ -48,15 +51,18 @@ const IncreaseBetModal: React.FC<IncreaseBetModalProps> = (
                         title="Podbij o 10"
                     >
                         <FaPlus /> 10
+                        {hintsVisible && <Kbd>→</Kbd>}
                     </button>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 mt-2 w-full">
                     <button className="btn btn-secondary" onClick={onPass} disabled={disabled} title="Zostań">
                         Zostań
+                        {hintsVisible && <Kbd>Esc</Kbd>}
                     </button>
                     <button className="btn btn-primary" onClick={onAccept} disabled={disabled} title="Podbij">
                         Podbij
+                        {hintsVisible && <Kbd>Enter</Kbd>}
                     </button>
                 </div>
             </div>

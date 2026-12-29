@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from "react-router-dom";
 import GameService from "../services/GameService";
 import { useState, useRef, useEffect } from "react";
+import { cardSortCookieName, getCookie } from "../utils/Cookies";
 import type { Card, Player, RematchVoteState, RoundSummary, UpdateContext } from "./Models";
 import BetModal from "../components/modals/BetModal";
 import IncreaseBetModal from "../components/modals/IncreaseBetModal";
@@ -9,7 +10,7 @@ import CardHand from "../components/table/CardHand";
 import Options from "../components/Options";
 import MusicService from "../services/MusicService";
 
-import { canPlayCard } from "../utils/CardUtils";
+import { canPlayCard, parseCardSort, sortHand } from "../utils/CardUtils";
 import TrumpModal from "../components/modals/TrumpModal";
 import EndGameModal from "../components/modals/EndGameModal";
 import ScoreModal from "../components/modals/ScoreModal";
@@ -25,7 +26,21 @@ import TableCardsDropZone from "../components/table/TableCardsDropZone";
 import TableHeader from "../components/table/TableHeader";
 import RoundSummaryModal from "../components/modals/RoundSummaryModal";
 import { useDiscordLayout } from "../hooks/useDiscordLayout";
+import { isTypingTarget, useKeyboardHints } from "../hooks/useKeyboardHints";
 
+
+function navigableCards(
+    hand: Card[],
+    phase: number | undefined,
+    playable: Map<string, boolean>,
+    trumpSuit: number | null | undefined,
+    onlyPlayable: boolean,
+): Card[] {
+    const sorted = sortHand(hand, parseCardSort(getCookie(cardSortCookieName)), trumpSuit);
+    if (phase !== 1 && phase !== 2 && phase !== 3 && phase !== 5 && phase !== 6) return [];
+    if (onlyPlayable) return sorted.filter((card) => playable.get(card.shortName));
+    return sorted;
+}
 
 const GAME_STAGES: Record<number, string> = {
     0: "Start",
@@ -173,8 +188,8 @@ const Table = () => {
     // END: Modal for showing trump suit
 
     // Functions to raise or lower the bet
-    const handleRaise = () => setBet(bet + 10);
-    const handleLower = () => setBet(bet > minBet ? bet - 10 : bet);
+    const handleRaise = () => setBet((current) => Math.min(maxBet, current + 10));
+    const handleLower = () => setBet((current) => (current - 10 >= minBet ? current - 10 : current));
 
     // Function to pass the current bid
     const handlePass = () => {
@@ -313,6 +328,179 @@ const Table = () => {
 
     // Modal for disconnected players
     const showDisconnectedModal = !!(gameCtx && gameCtx.disconnectedPlayers?.length > 0);
+    const keyboardActive = !showOptions
+        && !showScoreModal
+        && !showEndGameModal
+        && !showDisconnectedModal;
+    const { hintsVisible, pointerTick } = useKeyboardHints(keyboardActive, isCurrentPlayer);
+    const [selectedShortName, setSelectedShortName] = useState<string | null>(null);
+    const selectedRef = useRef<string | null>(null);
+    const selectedIndexRef = useRef(0);
+    const actionsRef = useRef({
+        dropTable: handleDropOnTable,
+        dropPlayer: handleDropOnPlayer,
+        raise: handleRaise,
+        lower: handleLower,
+        accept: handleAccept,
+        pass: handlePass,
+    });
+    actionsRef.current = {
+        dropTable: handleDropOnTable,
+        dropPlayer: handleDropOnPlayer,
+        raise: handleRaise,
+        lower: handleLower,
+        accept: handleAccept,
+        pass: handlePass,
+    };
+    const tableRef = useRef({
+        phase: gameCtx?.gamePhase as number | undefined,
+        hand: gameUserCtx?.hand ?? [] as Card[],
+        trumpSuit: gameCtx?.trumpSuit as number | null | undefined,
+        playable: canPlayCardMap,
+        otherPlayers,
+        playersGivenCard,
+        isCurrentPlayer,
+    });
+    tableRef.current = {
+        phase: gameCtx?.gamePhase,
+        hand: gameUserCtx?.hand ?? [],
+        trumpSuit: gameCtx?.trumpSuit,
+        playable: canPlayCardMap,
+        otherPlayers,
+        playersGivenCard,
+        isCurrentPlayer,
+    };
+
+    useEffect(() => {
+        if (pointerTick === 0) return;
+        selectedRef.current = null;
+        setSelectedShortName(null);
+    }, [pointerTick]);
+
+    useEffect(() => {
+        const current = selectedRef.current;
+        if (!current) return;
+        const onlyPlayable = gameCtx?.gamePhase === 3 && isCurrentPlayer;
+        const pool = navigableCards(
+            gameUserCtx?.hand ?? [],
+            gameCtx?.gamePhase,
+            canPlayCardMap,
+            gameCtx?.trumpSuit,
+            onlyPlayable,
+        );
+        if (pool.length === 0) {
+            selectedRef.current = null;
+            setSelectedShortName(null);
+            return;
+        }
+        const idx = pool.findIndex((card) => card.shortName === current);
+        if (idx >= 0) {
+            selectedIndexRef.current = idx;
+            return;
+        }
+        const nextIdx = Math.min(selectedIndexRef.current, pool.length - 1);
+        selectedRef.current = pool[nextIdx].shortName;
+        selectedIndexRef.current = nextIdx;
+        setSelectedShortName(pool[nextIdx].shortName);
+    }, [gameUserCtx?.hand, canPlayCardMap, gameCtx?.gamePhase, gameCtx?.trumpSuit, isCurrentPlayer]);
+
+    useEffect(() => {
+        if (!keyboardActive) return;
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
+            if (isTypingTarget(event.target)) return;
+            const onHandCard = event.target instanceof HTMLElement && !!event.target.closest("[data-hand-card]");
+            if (
+                event.target instanceof HTMLButtonElement
+                && !onHandCard
+                && (event.key === "Enter" || event.key === " ")
+            ) {
+                return;
+            }
+
+            const state = tableRef.current;
+            const actions = actionsRef.current;
+            const phase = state.phase;
+            const canAct = state.isCurrentPlayer;
+
+            if (canAct && (phase === 1 || phase === 6)) {
+                if (event.key === "ArrowLeft") {
+                    event.preventDefault();
+                    actions.lower();
+                } else if (event.key === "ArrowRight") {
+                    event.preventDefault();
+                    actions.raise();
+                } else if (event.key === "Enter" && !event.repeat) {
+                    event.preventDefault();
+                    actions.accept();
+                } else if (event.key === "Escape" && !event.repeat) {
+                    event.preventDefault();
+                    actions.pass();
+                }
+                return;
+            }
+
+            if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                const pool = navigableCards(
+                    state.hand,
+                    phase,
+                    state.playable,
+                    state.trumpSuit,
+                    phase === 3 && canAct,
+                );
+                if (pool.length === 0) return;
+                event.preventDefault();
+                const current = selectedRef.current;
+                let nextIdx = 0;
+                if (current) {
+                    const idx = pool.findIndex((card) => card.shortName === current);
+                    const dir = event.key === "ArrowRight" ? 1 : -1;
+                    nextIdx = idx === -1 ? 0 : (idx + dir + pool.length) % pool.length;
+                }
+                selectedIndexRef.current = nextIdx;
+                selectedRef.current = pool[nextIdx].shortName;
+                setSelectedShortName(pool[nextIdx].shortName);
+                return;
+            }
+
+            if (!canAct) return;
+
+            if ((event.key === "Enter" || event.key === " ") && phase === 3 && !event.repeat) {
+                const card = state.hand.find((item) => item.shortName === selectedRef.current);
+                if (!card || !state.playable.get(card.shortName)) return;
+                event.preventDefault();
+                actions.dropTable(card);
+                return;
+            }
+
+            if (phase === 2 && !event.repeat && (event.key === "1" || event.key === "2" || event.key === "3")) {
+                const cardName = selectedRef.current;
+                if (!cardName) return;
+                const eligible = state.otherPlayers.filter(
+                    (player) => !state.playersGivenCard.includes(player.connectionId),
+                );
+                const target = eligible[Number(event.key) - 1];
+                if (!target) return;
+                event.preventDefault();
+                actions.dropPlayer(target.connectionId, cardName);
+            }
+        };
+
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [keyboardActive]);
+
+    const receiverHints = new Map<string, string>();
+    if (gameCtx?.gamePhase === 2 && isCurrentPlayer && hintsVisible) {
+        let receiverNumber = 0;
+        for (const player of otherPlayers) {
+            if (!playersGivenCard.includes(player.connectionId)) {
+                receiverNumber += 1;
+                receiverHints.set(player.connectionId, String(receiverNumber));
+            }
+        }
+    }
 
     return (
         <>
@@ -364,6 +552,7 @@ const Table = () => {
                 onAccept={handleAccept}
                 minBet={minBet}
                 maxBet={maxBet}
+                hintsVisible={hintsVisible}
             />
             <IncreaseBetModal
                 open={gameCtx?.gamePhase === 6 && isCurrentPlayer}
@@ -374,6 +563,7 @@ const Table = () => {
                 minBet={minBet}
                 maxBet={maxBet}
                 onAccept={handleAccept}
+                hintsVisible={hintsVisible}
             />
             <TrumpModal
                 open={showTrumpModal}
@@ -437,6 +627,7 @@ const Table = () => {
                                                 hasPassed={gameCtx?.gamePhase === 1 && !!gameCtx?.passedPlayers?.find(p => p.connectionId === player.connectionId)}
                                                 isTakeWinner={gameCtx?.gamePhase === 5 && gameCtx?.takeWinner?.connectionId === player.connectionId}
                                                 isDropTargetActive={gameCtx?.gamePhase === 2 && isCurrentPlayer && !playersGivenCard.includes(player.connectionId)}
+                                                hintKey={receiverHints.get(player.connectionId)}
                                             />
                                         );
                                     });
@@ -457,6 +648,10 @@ const Table = () => {
                                         disabled={!isCurrentPlayer || ![1, 2, 3, 5].includes(gameCtx?.gamePhase ?? -1) || gameCtx?.gamePhase === 5}
                                         playableCards={canPlayCardMap}
                                         trumpSuit={gameCtx?.trumpSuit}
+                                        selectedShortName={selectedShortName}
+                                        hintsVisible={hintsVisible && !(isCurrentPlayer && (gameCtx?.gamePhase === 1 || gameCtx?.gamePhase === 6))}
+                                        confirmHint={gameCtx?.gamePhase === 3 && isCurrentPlayer}
+                                        statusHint={hintsVisible && !isCurrentPlayer ? "Strzałki wybierają kartę. Zagrywasz w swojej turze." : undefined}
                                         onCardClick={(card: Card | null) => {
                                             if (card && gameCtx?.gamePhase === 3) {
                                                 setCardInQueue(card);

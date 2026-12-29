@@ -5,6 +5,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { DnDTypes } from "../../utils/DndTypes";
 import CardComponent from "../CardComponent";
 import Avatar from "../Avatar";
+import Kbd from "../Kbd";
 
 export interface PlayerPositionProps {
     player?: Player,
@@ -16,6 +17,7 @@ export interface PlayerPositionProps {
     hasPassed?: boolean,
     isTakeWinner?: boolean,
     isDropTargetActive?: boolean;
+    hintKey?: string;
 }
 
 const PlayerPosition: React.FC<PlayerPositionProps> = ({
@@ -27,7 +29,8 @@ const PlayerPosition: React.FC<PlayerPositionProps> = ({
     highlightGold,
     isTakeWinner,
     hasPassed,
-    isDropTargetActive
+    isDropTargetActive,
+    hintKey,
 }) => {
     const { active, isOver, setNodeRef } = useDroppable({
         id: DnDTypes.TABLE_PLAYER + player?.connectionId,
@@ -87,6 +90,7 @@ const PlayerPosition: React.FC<PlayerPositionProps> = ({
             }}
         >
             <div className="flex flex-row items-center gap-1 mb-2">
+                {hintKey && <Kbd>{hintKey}</Kbd>}
                 <div className={playerInfoClass}>
                     <Avatar avatar={player.avatar} seed={player.id || player.nickname} size="sm" />
                     <span className="max-w-[9rem] truncate">{player.nickname}</span>
