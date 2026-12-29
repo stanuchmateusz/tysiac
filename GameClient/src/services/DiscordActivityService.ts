@@ -3,7 +3,7 @@ import AccountService, { notifyAuthChanged } from "./AccountService";
 
 const clientId = import.meta.env.VITE_DISCORD_CLIENT_ID as string | undefined;
 const backendUrl = import.meta.env.VITE_BACKEND_URL as string | undefined;
-const redirectUri = (import.meta.env.VITE_DISCORD_REDIRECT_URI as string | undefined) ?? window.location.origin;
+const redirectUri = (import.meta.env.VITE_DISCORD_REDIRECT_URI as string | undefined) || window.location.origin;
 
 type DiscordAuthResponse = {
     access_token: string;

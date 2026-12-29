@@ -17,12 +17,12 @@ The server is Rust (axum, tokio, sqlx), the client is SolidJS (Vite, Tailwind). 
 
 ## Quick Run
 
-Single config file: copy `.env.example` → `.env`, then:
+```
+cp .env.example .env
+docker compose up -d
+```
 
-```
-make prod   # detached
-make dev    # foreground
-```
+`up` rebuilds what changed. `make dev` shows the logs in the foreground.
 
 - Frontend (Nginx): http://localhost:5173
 - Backend (Nginx proxied): http://localhost:5173/api/
@@ -32,32 +32,27 @@ Without Docker: `cargo run` in `GameServer` (needs PostgreSQL) and `npm run dev`
 
 ## Environment Variables
 
-All deploy settings live in the **repository root `.env`** (gitignored). Compose and frontend build args read from it.
+All deploy settings live in the **repository root `.env`** (gitignored). None is required; `docker-compose.yml` has the defaults.
 
-Required for Discord OAuth:
-- `DISCORD_CLIENT_ID`
-- `DISCORD_CLIENT_SECRET`
-- `DISCORD_REDIRECT_URI`
+In `.env.example`:
+- `ADMIN_TOKEN` — admin panel password; empty turns the panel off
+- `DOMAIN` — public address without `https://`; the Discord redirect address follows from it
+- `COMPOSE_PROFILES=https` — also runs Caddy, which gets a certificate for `DOMAIN`
+- `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — empty turns the feature off
+- `FRONTEND_PORT` (5173)
+- `SKIN_CODES` — `skinId:code,skinId:code`; listed custom decks stay hidden in settings until the shared code is entered (validated by backend, codes stored in browser localStorage)
+- `GAME_LOG_ENABLED` — JSONL trajectory dumps (oracle state + decisions) for replays, statistics and ML training
+- `AI_MODEL_ENABLED` — neural bots per game mode (`ml/README.md`); falls back to the heuristic bot
 
-Optional Google OAuth:
-- `GOOGLE_CLIENT_ID`
-- `GOOGLE_CLIENT_SECRET`
-- `GOOGLE_REDIRECT_URI`
+Rarely needed:
+- `DISCORD_REDIRECT_URI` (default `https://DOMAIN/`), `DISCORD_GUILD_ID` (registers slash commands faster in dev), `GOOGLE_REDIRECT_URI`
+- `BACKEND_PORT` (5224), `POSTGRES_PORT` (5432, localhost only), `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` (all `tysiac`; they count only when the database is first created)
+- `GAME_LOG_HOST_DIR`, `GAME_STATE_HOST_DIR`, `DATA_PROTECTION_HOST_DIR`, `POSTGRES_DATA_DIR`, `AI_MODEL_HOST_DIR` — host folders
+- `AI_MODEL_PATH_SIADANY`, `AI_MODEL_PATH_STANDARD`, `AI_MODEL_PATH`, `AI_MODEL_PHASES`
+- `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_NAME`, `WEBAUTHN_ORIGINS` — passkeys use the visited domain by default
+- `CORS_ORIGINS`, `AUTH_CROSS_SITE`, `RUST_LOG`, `BIND_ADDR`, `VITE_BACKEND_URL` (`/api`)
 
-Optional Discord bot (slash commands for channel lobbies):
-- `DISCORD_BOT_TOKEN` — if empty, the bot does not start
-- `DISCORD_GUILD_ID` — optional, speeds up slash command registration in dev
-
-Also:
-- `ADMIN_TOKEN`
-- `BIND_ADDR` (default `0.0.0.0:5224`; `0.0.0.0:5000` in the container), `CORS_ORIGINS` (comma separated), `RUST_LOG`
-- `VITE_BACKEND_URL` (default `/api` for Docker/nginx)
-- `BACKEND_PORT` / `FRONTEND_PORT`
-- `SKIN_CODES` — optional `skinId:code,skinId:code`; listed custom decks stay hidden in settings until the shared code is entered (validated by backend, codes stored in browser localStorage)
-- `GAME_LOG_ENABLED` / `GAME_LOG_DIR` / `GAME_LOG_HOST_DIR` — optional JSONL trajectory dumps (oracle state + decisions) for future ML training; volume mounted on backend
-- `AI_MODEL_ENABLED` / `AI_MODEL_PATH_SIADANY` / `AI_MODEL_PATH_STANDARD` / `AI_MODEL_PATH` / `AI_MODEL_HOST_DIR` / `AI_MODEL_PHASES` — optional neural bots per game mode (`ml/README.md`); falls back to the heuristic bot
-
-Frontend `VITE_DISCORD_CLIENT_ID` / `VITE_DISCORD_REDIRECT_URI` are filled from the Discord fields at image build time. If client id is empty, Discord Activity features are disabled in the browser.
+Frontend `VITE_DISCORD_CLIENT_ID` / `VITE_DISCORD_REDIRECT_URI` are filled from the Discord fields when the image is built (`docker compose up` does it after a change). If client id is empty, Discord Activity features are disabled in the browser.
 
 Custom decks: folders under `GameClient/customs/`; `skins.json` is regenerated on frontend container start.
 

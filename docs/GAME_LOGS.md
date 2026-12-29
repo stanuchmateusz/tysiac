@@ -8,11 +8,9 @@ In root `.env`:
 
 ```bash
 GAME_LOG_ENABLED=true
-GAME_LOG_DIR=/data/game-logs
-GAME_LOG_HOST_DIR=./game-logs
 ```
 
-Then `make prod`. Files appear on the host under `./game-logs/yyyy-MM-dd.jsonl`.
+Then `docker compose up -d`. Files appear on the host under `./game-logs/yyyy-MM-dd.jsonl`.
 
 ## Event types
 

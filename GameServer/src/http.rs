@@ -161,11 +161,20 @@ fn is_https(headers: &HeaderMap) -> bool {
     proto.is_some_and(|p| p.split(',').next().is_some_and(|p| p.trim().eq_ignore_ascii_case("https")))
 }
 
+/// Discord serves Activities in a frame, from its own domain.
+fn is_discord(headers: &HeaderMap) -> bool {
+    let page = headers.get(header::ORIGIN).or(headers.get(header::REFERER)).and_then(|v| v.to_str().ok());
+    let url = page.and_then(|page| url::Url::parse(page).ok());
+    url.is_some_and(|url| url.host_str().is_some_and(|host| host.ends_with(".discordsays.com")))
+}
+
 /// The profile together with a fresh login cookie.
 fn signed_in(app: &App, headers: &HeaderMap, user: &User) -> Response {
     let session = Session { user: user.id, discord_id: user.discord_user_id.clone(), issued: now() };
     let mut response = profile(user);
-    response.headers_mut().append(header::SET_COOKIE, app.sessions.cookie(&session, is_https(headers)));
+    response
+        .headers_mut()
+        .append(header::SET_COOKIE, app.sessions.cookie(&session, is_https(headers), is_discord(headers)));
     response
 }
 
@@ -220,7 +229,8 @@ pub fn router(app: Arc<App>) -> Router {
 
 /// Keeps answers out of caches and renews the cookie of people who keep coming back.
 async fn keep_private(State(app): Shared, request: Request, next: Next) -> Response {
-    let (session, https) = (session(&app, request.headers()), is_https(request.headers()));
+    let headers = request.headers();
+    let (session, https, embedded) = (session(&app, headers), is_https(headers), is_discord(headers));
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -229,7 +239,7 @@ async fn keep_private(State(app): Shared, request: Request, next: Next) -> Respo
         && !headers.contains_key(header::SET_COOKIE)
     {
         session.issued = now();
-        headers.append(header::SET_COOKIE, app.sessions.cookie(&session, https));
+        headers.append(header::SET_COOKIE, app.sessions.cookie(&session, https, embedded));
     }
     response
 }
@@ -654,8 +664,7 @@ fn is_our_page(config: &Config, headers: &HeaderMap) -> bool {
     let Some(host) = url::Url::parse(origin).ok().and_then(|url| url.host_str().map(str::to_owned)) else {
         return false;
     };
-    // Discord serves Activities from its own domain.
-    host.ends_with(".discordsays.com") || effective_host(headers).is_some_and(|h| h.eq_ignore_ascii_case(&host))
+    is_discord(headers) || effective_host(headers).is_some_and(|h| h.eq_ignore_ascii_case(&host))
 }
 
 async fn game_hub(

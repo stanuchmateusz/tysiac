@@ -7,24 +7,38 @@
 * Plain WebSocket with JSON messages for realtime
 * PostgreSQL for accounts and match history
 
-## Deploy (Docker) — one config file
+## Deploy
+
+All you need is Docker and one `.env` file:
 
 ```bash
-cp .env.example .env
-# edit .env (Discord, ports, admin token)
-make prod
+cp .env.example .env    # fill in what you use; empty works too
+docker compose up -d
 ```
 
-- Frontend: http://localhost:5173
-- API (via nginx): http://localhost:5173/api/
+The game is at http://localhost:5173.
 
-That root `.env` is the **only** file you need to configure. Secrets must not go into compose YAML.
+**Domain with HTTPS:** set `DOMAIN` in `.env` and uncomment `COMPOSE_PROFILES=https`. The certificate is fetched and renewed for you. The domain must point to the server, and ports 80 and 443 must be free. If you already run a proxy, point it at port 5173 instead.
+
+**After a change in `.env`:**
 
 ```bash
-make dev    # same stack, foreground logs
-make down   # stop
-make logs   # follow logs
+docker compose up -d
 ```
+
+**Update:**
+
+```bash
+git pull && docker compose up -d
+```
+
+**Database backup:**
+
+```bash
+docker compose exec -T db pg_dump -U tysiac tysiac > backup.sql
+```
+
+Data lives in `pgdata`, `game-state`, `data-protection` and `game-logs` next to `docker-compose.yml`. All settings are described in [AGENTS.md](AGENTS.md#environment-variables).
 
 ## Custom decks
 Put a folder with 24 SVGs in `GameClient/customs/` (see `custom1`).  
@@ -44,24 +58,18 @@ Set in root `.env`:
 
 ```bash
 GAME_LOG_ENABLED=true
-GAME_LOG_DIR=/data/game-logs
-GAME_LOG_HOST_DIR=./game-logs
 ```
 
 Backend appends JSONL events (`decision`, `trick_end`, `round_end`, `game_end`, …) with full oracle state (all hands, table, bids, legal actions). Host path is `./game-logs` by default — useful later for imitation learning / RL.
 
 ## Discord Activity
 Set in root `.env`:
-* `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_REDIRECT_URI`
-* optional: `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`
-* `ADMIN_TOKEN` for the hidden admin panel
-
-Frontend Vite vars are derived from the same `.env` at image build time (`VITE_DISCORD_*` ← Discord fields).
+* `DOMAIN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`
+* optional: `DISCORD_BOT_TOKEN`
 
 ### Discord developer portal
 * Embedded app URL: `https://your.domain.com`
-* OAuth2 redirect URL must match `DISCORD_REDIRECT_URI`
-* Allow the frontend origin in CORS
+* OAuth2 redirect URL: `https://your.domain.com/` (or your `DISCORD_REDIRECT_URI`)
 
 ### API
 * `POST /api/token` — Discord OAuth2 code → access token

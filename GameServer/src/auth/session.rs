@@ -78,8 +78,9 @@ impl Sessions {
         now > session.issued + LIFETIME / 2
     }
 
-    pub fn cookie(&self, session: &Session, https: bool) -> HeaderValue {
-        let scope = match (self.cross_site, https) {
+    /// `embedded`: the page runs in a frame on another site, as Discord Activities do.
+    pub fn cookie(&self, session: &Session, https: bool, embedded: bool) -> HeaderValue {
+        let scope = match (self.cross_site || embedded, https) {
             (true, _) => "; SameSite=None; Secure; Partitioned",
             (false, true) => "; SameSite=Lax; Secure",
             (false, false) => "; SameSite=Lax",
@@ -117,7 +118,9 @@ mod tests {
     fn only_untouched_and_fresh_cookies_count() {
         let sessions = Sessions::open(None, false).unwrap();
         let session = Session { user: Uuid::new_v4(), discord_id: Some("123".into()), issued: 1000 };
-        let cookie = sessions.cookie(&session, true);
+        let embedded = sessions.cookie(&session, true, true);
+        assert!(embedded.to_str().unwrap().contains("SameSite=None; Secure; Partitioned"));
+        let cookie = sessions.cookie(&session, true, false);
         let cookie = cookie.to_str().unwrap();
         assert!(cookie.contains("HttpOnly") && cookie.contains("Secure"));
         let sent = format!("a=b; {}", cookie.split(';').next().unwrap());
