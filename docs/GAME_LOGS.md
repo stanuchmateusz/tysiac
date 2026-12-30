@@ -8,11 +8,9 @@ In root `.env`:
 
 ```bash
 GAME_LOG_ENABLED=true
-GAME_LOG_DIR=/data/game-logs
-GAME_LOG_HOST_DIR=./game-logs
 ```
 
-Then `make prod`. Files appear on the host under `./game-logs/yyyy-MM-dd.jsonl`.
+Then `docker compose up -d`. Files appear on the host under `./game-logs/yyyy-MM-dd.jsonl`.
 
 ## Event types
 
@@ -36,5 +34,5 @@ Live games leave `source` empty. Train Siadany and Standard separately:
 
 - Oracle view is for supervised cloning / offline RL; at inference the agent should only see its own hand + public info.
 - Filter `actor.isBot == false` if you want human demonstrations only.
-- Schema version: `schemaVersion: 1` (`GameServer/Models/Telemetry/GameLogEvents.cs`).
+- Schema version: `schemaVersion: 1` (`GameServer/src/telemetry.rs`).
 - Training pipeline and serving the resulting bot: `ml/README.md`.

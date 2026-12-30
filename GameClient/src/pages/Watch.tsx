@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { watch } from "../utils/watch";
+import { createSignal, onCleanup } from "solid-js";
+import { A, useParams } from "@solidjs/router";
 import GameService from "../services/GameService";
 import type { AdminSpectatorContext } from "./Models";
+import { createLeader } from "../components/table/TableCards";
 import SpectatorTable from "../components/table/SpectatorTable";
 
 const Watch = () => {
-    const { gameCode } = useParams<{ gameCode: string }>();
-    const [spectatorCtx, setSpectatorCtx] = useState<AdminSpectatorContext | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    const firstPlayerInCurrentTake = useRef<string | null>(null);
+    const params = useParams<{ gameCode: string }>();
+    const [spectatorCtx, setSpectatorCtx] = createSignal<AdminSpectatorContext | null>(null);
+    const [error, setError] = createSignal<string | null>(null);
 
-    useEffect(() => {
-        if (!gameCode) return;
+    watch(() => [params.gameCode], () => {
+        if (!params.gameCode) return;
         let cancelled = false;
 
         const handleUpdate = (ctx: AdminSpectatorContext) => {
@@ -22,50 +23,46 @@ const Watch = () => {
             try {
                 await GameService.ensureStarted();
                 GameService.onPublicSpectatorUpdate(handleUpdate);
-                await GameService.watchGame(gameCode);
+                await GameService.watchGame(params.gameCode);
             } catch {
                 if (!cancelled) setError("Nie można oglądać tego stołu.");
             }
         };
 
         init();
-        return () => {
+        onCleanup(() => {
             cancelled = true;
             GameService.offPublicSpectatorUpdate(handleUpdate);
-            GameService.stopWatching(gameCode).catch(() => undefined);
-        };
-    }, [gameCode]);
+            GameService.stopWatching(params.gameCode).catch(() => undefined);
+        });
+    });
 
-    const gameCtx = spectatorCtx?.gameCtx;
+    const gameCtx = () => spectatorCtx()?.gameCtx;
 
-    useEffect(() => {
-        if (gameCtx && gameCtx.cardsOnTable?.length === 0 && gameCtx.currentPlayer) {
-            firstPlayerInCurrentTake.current = gameCtx.currentPlayer.connectionId;
-        }
-    }, [gameCtx?.cardsOnTable, gameCtx?.currentPlayer]);
+    const leader = createLeader(gameCtx);
 
     return (
-        <div className="h-screen w-full flex flex-col p-2 sm:p-3 gap-2 sm:gap-3">
-            <div className="hud px-4 py-2 text-center text-sm font-medium text-brass-light">
-                Oglądasz stół <span className="font-mono">{gameCode}</span>
-                <span className="ml-3 text-paper/70">karty graczy są zakryte</span>
-                <Link to="/" className="ml-4 text-paper underline underline-offset-2 hover:text-brass-light">
+        <div class="h-screen w-full flex flex-col p-2 sm:p-3 gap-2 sm:gap-3">
+            <div class="hud px-4 py-2 text-center text-sm font-medium text-brass-light">
+                Oglądasz stół <span class="font-mono">{params.gameCode}</span>
+                <span class="ml-3 text-paper/70">karty graczy są zakryte</span>
+                <A href="/" class="ml-4 text-paper underline underline-offset-2 hover:text-brass-light">
                     Wyjdź
-                </Link>
+                </A>
             </div>
 
-            {error && (
-                <p className="text-wine-light text-center py-4">{error}</p>
+            {error() && (
+                <p class="text-wine-light text-center py-4">{error()}</p>
             )}
 
-            {!spectatorCtx && !error && (
-                <p className="text-paper/70 text-center py-8">Łączenie...</p>
+            {!spectatorCtx() && !error() && (
+                <p class="text-paper/70 text-center py-8">Łączenie...</p>
             )}
 
-            {spectatorCtx && gameCtx && (
+            {spectatorCtx() && gameCtx() && (
                 <SpectatorTable
-                    spectatorCtx={spectatorCtx}
-                    firstPlayerInCurrentTake={firstPlayerInCurrentTake}
+                    spectatorCtx={spectatorCtx()!}
+                    leaderId={leader()}
                     hideHands
                 />
             )}

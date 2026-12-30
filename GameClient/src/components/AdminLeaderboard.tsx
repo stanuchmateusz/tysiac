@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { createMemo } from "solid-js";
 import type { AdminGameLogSummary } from "../pages/Models";
 
 type Row = {
@@ -24,10 +24,10 @@ function isHumanName(nickname: string): boolean {
     return trimmed.length > 0 && trimmed !== "Bot" && !trimmed.startsWith("Seat ");
 }
 
-const AdminLeaderboard = ({ games }: { games: AdminGameLogSummary[] }) => {
-    const rows = useMemo(() => {
+const AdminLeaderboard = (props: { games: AdminGameLogSummary[] }) => {
+    const rows = createMemo(() => {
         const byName = new Map<string, Row>();
-        for (const game of games) {
+        for (const game of props.games) {
             if (!game.finished) continue;
             const hasBot = game.players.some((player) => player.isBot);
             for (const player of game.players) {
@@ -55,51 +55,47 @@ const AdminLeaderboard = ({ games }: { games: AdminGameLogSummary[] }) => {
         return [...byName.values()].sort((a, b) =>
             b.wins - a.wins || (b.scoreSum / b.games) - (a.scoreSum / a.games) || b.games - a.games
         );
-    }, [games]);
+    });
 
-    if (rows.length === 0) {
-        return (
-            <div className="mb-4">
-                <h3 className="font-semibold text-ink mb-2">Leaderboard</h3>
-                <p className="text-ink-muted text-sm">No human players in finished games.</p>
+    return <>{rows().length === 0 ? (
+            <div class="mb-4">
+                <h3 class="font-semibold text-ink mb-2">Leaderboard</h3>
+                <p class="text-ink-muted text-sm">No human players in finished games.</p>
             </div>
-        );
-    }
-
-    return (
-        <div className="mb-4">
-            <h3 className="font-semibold text-ink mb-2">Leaderboard</h3>
-            <p className="text-ink-muted text-xs mb-2">Finished games only. Bots and unnamed seats are left out.</p>
-            <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+        ) : (
+        <div class="mb-4">
+            <h3 class="font-semibold text-ink mb-2">Leaderboard</h3>
+            <p class="text-ink-muted text-xs mb-2">Finished games only. Bots and unnamed seats are left out.</p>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
                     <thead>
-                        <tr className="text-left text-ink-muted">
-                            <th className="py-1 pr-3 font-medium">#</th>
-                            <th className="py-1 pr-3 font-medium">Player</th>
-                            <th className="py-1 pr-3 font-medium">Games</th>
-                            <th className="py-1 pr-3 font-medium">Wins</th>
-                            <th className="py-1 pr-3 font-medium">Avg score</th>
-                            <th className="py-1 pr-3 font-medium">Humans</th>
-                            <th className="py-1 pr-3 font-medium">With bots</th>
+                        <tr class="text-left text-ink-muted">
+                            <th class="py-1 pr-3 font-medium">#</th>
+                            <th class="py-1 pr-3 font-medium">Player</th>
+                            <th class="py-1 pr-3 font-medium">Games</th>
+                            <th class="py-1 pr-3 font-medium">Wins</th>
+                            <th class="py-1 pr-3 font-medium">Avg score</th>
+                            <th class="py-1 pr-3 font-medium">Humans</th>
+                            <th class="py-1 pr-3 font-medium">With bots</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {rows.slice(0, 20).map((row, index) => (
-                            <tr key={row.nickname} className="border-t border-paper-edge">
-                                <td className="py-1.5 pr-3 tabular-nums text-ink-muted">{index + 1}</td>
-                                <td className="py-1.5 pr-3 font-medium">{row.nickname}</td>
-                                <td className="py-1.5 pr-3 tabular-nums">{row.games}</td>
-                                <td className="py-1.5 pr-3 tabular-nums">{row.wins}</td>
-                                <td className="py-1.5 pr-3 tabular-nums">{(row.scoreSum / row.games).toFixed(0)}</td>
-                                <td className="py-1.5 pr-3 tabular-nums">{row.humanOnly}</td>
-                                <td className="py-1.5 pr-3 tabular-nums">{row.withBots}</td>
+                        {rows().slice(0, 20).map((row, index) => (
+                            <tr class="border-t border-paper-edge">
+                                <td class="py-1.5 pr-3 tabular-nums text-ink-muted">{index + 1}</td>
+                                <td class="py-1.5 pr-3 font-medium">{row.nickname}</td>
+                                <td class="py-1.5 pr-3 tabular-nums">{row.games}</td>
+                                <td class="py-1.5 pr-3 tabular-nums">{row.wins}</td>
+                                <td class="py-1.5 pr-3 tabular-nums">{(row.scoreSum / row.games).toFixed(0)}</td>
+                                <td class="py-1.5 pr-3 tabular-nums">{row.humanOnly}</td>
+                                <td class="py-1.5 pr-3 tabular-nums">{row.withBots}</td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
             </div>
         </div>
-    );
+    )}</>;
 };
 
 export default AdminLeaderboard;

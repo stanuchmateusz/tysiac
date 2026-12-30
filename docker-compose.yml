@@ -1,18 +1,25 @@
+# docker compose up -d
+#
+# Settings come from `.env` (see .env.example). Everything has a default, so it also runs without one.
+
 services:
   backend:
-    build:
-      context: ./GameServer
-      dockerfile: Dockerfile
+    build: ./GameServer
+    pull_policy: build # `up` always runs the current code; unchanged parts come from the cache.
     ports:
       - "${BACKEND_PORT:-5224}:5000"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
-      ASPNETCORE_ENVIRONMENT: Production
-      ASPNETCORE_URLS: http://0.0.0.0:5000
+      BIND_ADDR: 0.0.0.0:5000
+      ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-tysiac};Username=${POSTGRES_USER:-tysiac};Password=${POSTGRES_PASSWORD:-tysiac}
+      DISCORD_REDIRECT_URI: ${DISCORD_REDIRECT_URI:-${DOMAIN:+https://${DOMAIN}/}}
       GAME_STATE_DIR: /data/game-state
       DATA_PROTECTION_DIR: /data/keys
-      ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-tysiac};Username=${POSTGRES_USER:-tysiac};Password=${POSTGRES_PASSWORD:-tysiac}
+      GAME_LOG_DIR: ${GAME_LOG_DIR:-/data/game-logs}
+      AI_MODEL_PATH_SIADANY: ${AI_MODEL_PATH_SIADANY:-/data/ai-models/bot-siadany.json}
+      AI_MODEL_PATH_STANDARD: ${AI_MODEL_PATH_STANDARD:-/data/ai-models/bot-standard.json}
     volumes:
       - ${GAME_LOG_HOST_DIR:-./game-logs}:/data/game-logs
       - ${GAME_STATE_HOST_DIR:-./game-state}:/data/game-state
@@ -32,7 +39,8 @@ services:
     volumes:
       - ${POSTGRES_DATA_DIR:-./pgdata}:/var/lib/postgresql/data
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # Only from this machine: Docker opens published ports past the firewall.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tysiac} -d ${POSTGRES_DB:-tysiac}"]
       interval: 5s
@@ -43,14 +51,14 @@ services:
   frontend:
     build:
       context: ./GameClient
-      dockerfile: Dockerfile
       args:
         VITE_BASE_PATH: ${VITE_BASE_PATH:-/}
         VITE_BACKEND_URL: ${VITE_BACKEND_URL:-/api}
         VITE_ASSETS_PATH: ${VITE_ASSETS_PATH:-/assets/}
         VITE_DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
-        VITE_DISCORD_REDIRECT_URI: ${DISCORD_REDIRECT_URI:-}
+        VITE_DISCORD_REDIRECT_URI: ${DISCORD_REDIRECT_URI:-${DOMAIN:+https://${DOMAIN}/}}
         VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    pull_policy: build
     ports:
       - "${FRONTEND_PORT:-5173}:80"
     volumes:
@@ -58,3 +66,21 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+
+  # Runs only with COMPOSE_PROFILES=https in `.env`. Gets and renews the certificate of DOMAIN by itself.
+  https:
+    image: caddy:2-alpine
+    profiles: [https]
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to frontend:80
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy:/data
+    depends_on:
+      - frontend
+    restart: unless-stopped
+
+volumes:
+  caddy:

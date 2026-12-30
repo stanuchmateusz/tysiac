@@ -1,9 +1,9 @@
-import { DiscordSDK } from "@discord/embedded-app-sdk";
+import type { DiscordSDK } from "@discord/embedded-app-sdk";
 import AccountService, { notifyAuthChanged } from "./AccountService";
 
 const clientId = import.meta.env.VITE_DISCORD_CLIENT_ID as string | undefined;
 const backendUrl = import.meta.env.VITE_BACKEND_URL as string | undefined;
-const redirectUri = (import.meta.env.VITE_DISCORD_REDIRECT_URI as string | undefined) ?? window.location.origin;
+const redirectUri = (import.meta.env.VITE_DISCORD_REDIRECT_URI as string | undefined) || window.location.origin;
 
 type DiscordAuthResponse = {
     access_token: string;
@@ -76,6 +76,8 @@ export const DiscordActivityService = {
             }
 
             if (!sdk) {
+                // Large, and needed only inside Discord.
+                const { DiscordSDK } = await import("@discord/embedded-app-sdk");
                 sdk = new DiscordSDK(clientId);
             }
 
@@ -107,7 +109,6 @@ export const DiscordActivityService = {
             });
 
             cachedUser = auth.user as DiscordUser;
-            console.log("Discord user authenticated:", cachedUser);
             window.dispatchEvent(new Event("discord-layout-change"));
             return cachedUser;
         })().catch(error => {

@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
-import { FaLock } from "react-icons/fa";
+import { watch } from "../utils/watch";
+import { createSignal } from "solid-js";
+import { FaLock } from "./icons";
 import MusicService from "../services/MusicService";
 
 interface PasswordPromptModalProps {
@@ -11,33 +12,24 @@ interface PasswordPromptModalProps {
     onSubmit: (password: string) => Promise<void>;
 }
 
-const PasswordPromptModal: React.FC<PasswordPromptModalProps> = ({
-    isOpen,
-    roomCode,
-    hostNickname,
-    initialError,
-    onClose,
-    onSubmit,
-}) => {
-    const [password, setPassword] = useState("");
-    const [error, setError] = useState<string | null>(initialError ?? null);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const inputRef = useRef<HTMLInputElement>(null);
+const PasswordPromptModal = (props: PasswordPromptModalProps) => {
+    const [password, setPassword] = createSignal("");
+    const [error, setError] = createSignal<string | null>(props.initialError ?? null);
+    const [isSubmitting, setIsSubmitting] = createSignal(false);
+    let input: HTMLInputElement | undefined;
 
-    useEffect(() => {
-        if (isOpen) {
+    watch(() => [props.isOpen, props.initialError], () => {
+        if (props.isOpen) {
             setPassword("");
-            setError(initialError ?? null);
+            setError(props.initialError ?? null);
             setIsSubmitting(false);
-            setTimeout(() => inputRef.current?.focus(), 50);
+            setTimeout(() => input?.focus(), 50);
         }
-    }, [isOpen, initialError]);
+    });
 
-    if (!isOpen) return null;
-
-    const handleSubmit = async (e?: React.FormEvent) => {
+    const handleSubmit = async (e?: SubmitEvent) => {
         if (e) e.preventDefault();
-        if (!password.trim()) {
+        if (!password().trim()) {
             setError("Wprowadź hasło");
             return;
         }
@@ -46,88 +38,88 @@ const PasswordPromptModal: React.FC<PasswordPromptModalProps> = ({
         setError(null);
         MusicService.playClick();
         try {
-            await onSubmit(password.trim());
+            await props.onSubmit(password().trim());
         } catch (err: any) {
             setError(err?.message || "Błąd podczas dołączania");
             setIsSubmitting(false);
         }
     };
 
-    const handleKeyDown = (e: React.KeyboardEvent) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === "Escape") {
-            onClose();
+            props.onClose();
         }
     };
 
-    return (
+    return <>{!props.isOpen ? null : (
         <div
-            className="dialog-backdrop z-[200]"
+            class="dialog-backdrop z-[200]"
             onKeyDown={handleKeyDown}
             role="dialog"
             aria-modal="true"
             aria-labelledby="password-prompt-title"
         >
-            <div className="panel panel-framed px-6 sm:px-8 py-7 flex flex-col max-w-sm w-full animate-fade-in">
-                <div className="flex items-center gap-2 text-wine eyebrow mb-1">
+            <div class="panel panel-framed px-6 sm:px-8 py-7 flex flex-col max-w-sm w-full animate-fade-in">
+                <div class="flex items-center gap-2 text-wine eyebrow mb-1">
                     <FaLock size={12} />
                     <span>Wymagane hasło</span>
                 </div>
-                <h2 id="password-prompt-title" className="title text-2xl text-ink mb-2">
+                <h2 id="password-prompt-title" class="title text-2xl text-ink mb-2">
                     Hasło do pokoju
                 </h2>
-                <p className="text-sm text-ink-soft mb-5">
-                    {hostNickname ? (
-                        <>Pokój gracza <strong className="text-ink">{hostNickname}</strong> (<span className="font-mono">{roomCode}</span>) jest zabezpieczony hasłem.</>
+                <p class="text-sm text-ink-soft mb-5">
+                    {props.hostNickname ? (
+                        <>Pokój gracza <strong class="text-ink">{props.hostNickname}</strong> (<span class="font-mono">{props.roomCode}</span>) jest zabezpieczony hasłem.</>
                     ) : (
-                        <>Pokój <span className="font-mono">{roomCode}</span> wymaga hasła do dołączenia.</>
+                        <>Pokój <span class="font-mono">{props.roomCode}</span> wymaga hasła do dołączenia.</>
                     )}
                 </p>
 
-                <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+                <form onSubmit={handleSubmit} class="flex flex-col gap-3">
                     <input
-                        ref={inputRef}
+                        ref={input}
                         type="password"
                         placeholder="Hasło do pokoju"
-                        value={password}
-                        onChange={(e) => {
+                        value={password()}
+                        onInput={(e) => {
                             setPassword(e.target.value);
-                            if (error) setError(null);
+                            if (error()) setError(null);
                         }}
-                        maxLength={32}
-                        className="field text-base w-full"
-                        disabled={isSubmitting}
+                        maxlength={32}
+                        class="field text-base w-full"
+                        disabled={isSubmitting()}
                     />
 
-                    {error && (
-                        <p className="text-wine text-xs font-semibold animate-fade-in">
-                            {error}
+                    {error() && (
+                        <p class="text-wine text-xs font-semibold animate-fade-in">
+                            {error()}
                         </p>
                     )}
 
-                    <div className="flex gap-2.5 mt-2">
+                    <div class="flex gap-2.5 mt-2">
                         <button
                             type="button"
-                            className="btn btn-secondary flex-1"
+                            class="btn btn-secondary flex-1"
                             onClick={() => {
                                 MusicService.playClick();
-                                onClose();
+                                props.onClose();
                             }}
-                            disabled={isSubmitting}
+                            disabled={isSubmitting()}
                         >
                             Anuluj
                         </button>
                         <button
                             type="submit"
-                            className="btn btn-primary flex-1"
-                            disabled={isSubmitting || !password.trim()}
+                            class="btn btn-primary flex-1"
+                            disabled={isSubmitting() || !password().trim()}
                         >
-                            {isSubmitting ? "Dołączanie…" : "Dołącz"}
+                            {isSubmitting() ? "Dołączanie…" : "Dołącz"}
                         </button>
                     </div>
                 </form>
             </div>
         </div>
-    );
+    )}</>;
 };
 
 export default PasswordPromptModal;

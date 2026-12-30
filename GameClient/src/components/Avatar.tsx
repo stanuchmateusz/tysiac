@@ -12,26 +12,23 @@ type AvatarProps = {
     avatar?: string | null;
     seed: string;
     size?: keyof typeof SIZES;
-    className?: string;
+    class?: string;
 };
 
-const Avatar = ({ avatar, seed, size = "md", className = "" }: AvatarProps) => {
-    const isUrl = typeof avatar === "string" && (avatar.startsWith("http://") || avatar.startsWith("https://") || avatar.startsWith("/"));
-    if (isUrl) {
-        return (
-            <span className={`avatar ${SIZES[size]} ${className} overflow-hidden rounded-full inline-flex items-center justify-center`}>
-                <img src={avatar} alt="" draggable={false} className="w-full h-full object-cover rounded-full" />
-            </span>
-        );
-    }
+const Avatar = (props: AvatarProps) => {
+    const isUrl = () => typeof props.avatar === "string" && (props.avatar.startsWith("http://") || props.avatar.startsWith("https://") || props.avatar.startsWith("/"));
 
-    const id = resolveAvatar(avatar, seed);
-    const label = AVATARS.find(a => a.id === id)?.label ?? "";
-    return (
-        <span className={`avatar ${SIZES[size]} ${className}`} title={label}>
-            <img src={avatarUrl(id)} alt={label} draggable={false} />
+    const id = () => resolveAvatar(props.avatar, props.seed);
+    const label = () => AVATARS.find(a => a.id === id())?.label ?? "";
+    return <>{isUrl() ? (
+            <span class={`avatar ${SIZES[(props.size ?? "md")]} ${(props.class ?? "")} overflow-hidden rounded-full inline-flex items-center justify-center`}>
+                <img src={props.avatar ?? ""} alt="" draggable={false} class="w-full h-full object-cover rounded-full" />
+            </span>
+        ) : (
+        <span class={`avatar ${SIZES[(props.size ?? "md")]} ${(props.class ?? "")}`} title={label()}>
+            <img src={avatarUrl(id())} alt={label()} draggable={false} />
         </span>
-    );
+    )}</>;
 };
 
 export default Avatar;

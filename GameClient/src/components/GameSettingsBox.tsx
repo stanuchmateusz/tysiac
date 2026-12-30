@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import { watch } from "../utils/watch";
+import { createSignal } from "solid-js";
 import type { GameSettings } from "../pages/Models";
-import { FaInfinity, FaArrowUp, FaGlobe, FaLock, FaUnlock } from "react-icons/fa";
+import { FaInfinity, FaArrowUp, FaGlobe, FaLock, FaUnlock } from "./icons";
 import MusicService from "../services/MusicService";
 
 type GameSettingsBoxProps = {
@@ -14,38 +15,29 @@ type GameSettingsBoxProps = {
     onFetchPassword?: () => Promise<string | null>;
 };
 
-const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({
-    settings,
-    isHost = false,
-    isPublic = false,
-    hasPassword = false,
-    onChange,
-    onPublicChange,
-    onPasswordChange,
-    onFetchPassword,
-}) => {
+const GameSettingsBox = (props: GameSettingsBoxProps) => {
 
-    useEffect(() => {
-        setUnlimitedWin(settings.unlimitedWin);
-        setAllowRaise(settings.allowRaise);
-        setGameMode(settings.gameMode);
-    }, [settings]);
+    const [unlimitedWin, setUnlimitedWin] = createSignal(props.settings.unlimitedWin);
+    const [allowRaise, setAllowRaise] = createSignal(props.settings.allowRaise);
+    const [gameMode, setGameMode] = createSignal(props.settings.gameMode);
 
-    const [unlimitedWin, setUnlimitedWin] = useState(settings.unlimitedWin);
-    const [allowRaise, setAllowRaise] = useState(settings.allowRaise);
-    const [gameMode, setGameMode] = useState(settings.gameMode);
+    watch(() => [props.settings], () => {
+        setUnlimitedWin(props.settings.unlimitedWin);
+        setAllowRaise(props.settings.allowRaise);
+        setGameMode(props.settings.gameMode);
+    });
 
-    const [isEditingPassword, setIsEditingPassword] = useState(false);
-    const [passwordInput, setPasswordInput] = useState("");
-    const [passwordLoading, setPasswordLoading] = useState(false);
-    const [passwordError, setPasswordError] = useState<string | null>(null);
+    const [isEditingPassword, setIsEditingPassword] = createSignal(false);
+    const [passwordInput, setPasswordInput] = createSignal("");
+    const [passwordLoading, setPasswordLoading] = createSignal(false);
+    const [passwordError, setPasswordError] = createSignal<string | null>(null);
 
     const handleStartEditPassword = async () => {
         setPasswordError(null);
         setPasswordLoading(true);
         try {
-            if (hasPassword && onFetchPassword) {
-                const current = await onFetchPassword();
+            if ((props.hasPassword ?? false) && props.onFetchPassword) {
+                const current = await props.onFetchPassword();
                 setPasswordInput(current ?? "");
             } else {
                 setPasswordInput("");
@@ -60,18 +52,18 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({
     };
 
     const handleSavePassword = async () => {
-        if (!passwordInput.trim()) {
+        if (!passwordInput().trim()) {
             setPasswordError("Wprowadź hasło lub wybierz Usuń");
             return;
         }
-        if (passwordInput.trim().length > 32) {
+        if (passwordInput().trim().length > 32) {
             setPasswordError("Maksymalnie 32 znaki");
             return;
         }
         setPasswordLoading(true);
         setPasswordError(null);
         try {
-            await onPasswordChange?.(passwordInput.trim());
+            await props.onPasswordChange?.(passwordInput().trim());
             setIsEditingPassword(false);
             MusicService.playClick();
         } catch (err: any) {
@@ -85,7 +77,7 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({
         setPasswordLoading(true);
         setPasswordError(null);
         try {
-            await onPasswordChange?.(null);
+            await props.onPasswordChange?.(null);
             setIsEditingPassword(false);
             setPasswordInput("");
             MusicService.playClick();
@@ -97,195 +89,195 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({
     };
 
     const saveSettings = (nextSettings: GameSettings) => {
-        onChange(nextSettings);
+        props.onChange(nextSettings);
     };
 
     return (
-        <section className="panel p-4 sm:p-5 w-full flex flex-col">
-            <div className="flex items-baseline justify-between mb-3">
-                <h2 className="title text-xl text-ink">Zasady stołu</h2>
-                {!isHost && <span className="text-xs text-ink-muted italic">ustala gospodarz</span>}
+        <section class="panel p-4 sm:p-5 w-full flex flex-col">
+            <div class="flex items-baseline justify-between mb-3">
+                <h2 class="title text-xl text-ink">Zasady stołu</h2>
+                {!(props.isHost ?? false) && <span class="text-xs text-ink-muted italic">ustala gospodarz</span>}
             </div>
-            <div className="flex flex-col gap-4">
+            <div class="flex flex-col gap-4">
                 {/* Game Mode Option */}
                 <div>
-                    <div className="eyebrow mb-1.5">Tryb gry</div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div class="eyebrow mb-1.5">Tryb gry</div>
+                    <div class="grid grid-cols-2 gap-2">
                         <label
-                            data-active={gameMode === 0}
-                            className={`option-card ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                            data-active={gameMode() === 0}
+                            class={`option-card ${!(props.isHost ?? false) ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
                         >
                             <input
                                 type="radio"
                                 name="gameMode"
                                 value={0}
-                                checked={gameMode === 0}
+                                checked={gameMode() === 0}
                                 onChange={(e) => {
                                     const nextGameMode = Number(e.target.value);
                                     setGameMode(nextGameMode);
                                     saveSettings({
-                                        unlimitedWin,
-                                        allowRaise,
+                                        unlimitedWin: unlimitedWin(),
+                                        allowRaise: allowRaise(),
                                         gameMode: nextGameMode,
                                     });
                                     MusicService.playClick();
                                 }}
-                                disabled={!isHost}
-                                className="sr-only"
+                                disabled={!(props.isHost ?? false)}
+                                class="sr-only"
                             />
-                            <span className="option-dot" />
-                            <span className="leading-tight">
-                                <span className="block font-semibold text-ink">Siadany</span>
-                                <span className="block text-xs text-ink-muted">4 graczy, drużyny</span>
+                            <span class="option-dot" />
+                            <span class="leading-tight">
+                                <span class="block font-semibold text-ink">Siadany</span>
+                                <span class="block text-xs text-ink-muted">4 graczy, drużyny</span>
                             </span>
                         </label>
                         <label
-                            data-active={gameMode === 1}
-                            className={`option-card ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                            data-active={gameMode() === 1}
+                            class={`option-card ${!(props.isHost ?? false) ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
                         >
                             <input
                                 type="radio"
                                 name="gameMode"
                                 value={1}
-                                checked={gameMode === 1}
+                                checked={gameMode() === 1}
                                 onChange={(e) => {
                                     const nextGameMode = Number(e.target.value);
                                     setGameMode(nextGameMode);
                                     saveSettings({
-                                        unlimitedWin,
-                                        allowRaise,
+                                        unlimitedWin: unlimitedWin(),
+                                        allowRaise: allowRaise(),
                                         gameMode: nextGameMode,
                                     });
                                     MusicService.playClick();
                                 }}
-                                disabled={!isHost}
-                                className="sr-only"
+                                disabled={!(props.isHost ?? false)}
+                                class="sr-only"
                             />
-                            <span className="option-dot" />
-                            <span className="leading-tight">
-                                <span className="block font-semibold text-ink">Klasyczny</span>
-                                <span className="block text-xs text-ink-muted">2–3 graczy, solo</span>
+                            <span class="option-dot" />
+                            <span class="leading-tight">
+                                <span class="block font-semibold text-ink">Klasyczny</span>
+                                <span class="block text-xs text-ink-muted">2–3 graczy, solo</span>
                             </span>
                         </label>
                     </div>
                 </div>
 
-                <div className="eyebrow -mb-2">Opcje</div>
+                <div class="eyebrow -mb-2">Opcje</div>
                 {/* Unlimited Win Option */}
-                <label className={`flex items-start gap-3 ${!isHost ? "cursor-not-allowed" : "cursor-pointer"}`}>
-                    <FaInfinity className="text-ink-muted mt-1 shrink-0" />
-                    <div className="flex-1">
-                        <div className="font-semibold text-ink">Granie „ile ugrasz”</div>
-                        <div className="text-xs text-ink-muted">Licytacja nie limituje punktów po wygranej</div>
+                <label class={`flex items-start gap-3 ${!(props.isHost ?? false) ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                    <FaInfinity class="text-ink-muted mt-1 shrink-0" />
+                    <div class="flex-1">
+                        <div class="font-semibold text-ink">Granie „ile ugrasz”</div>
+                        <div class="text-xs text-ink-muted">Licytacja nie limituje punktów po wygranej</div>
                     </div>
                     <input
                         type="checkbox"
-                        className="check mt-1"
-                        checked={unlimitedWin}
+                        class="check mt-1"
+                        checked={unlimitedWin()}
                         onChange={(e) => {
                             const nextUnlimitedWin = e.target.checked;
-                            const nextAllowRaise = nextUnlimitedWin ? false : allowRaise;
+                            const nextAllowRaise = nextUnlimitedWin ? false : allowRaise();
 
                             setUnlimitedWin(nextUnlimitedWin);
                             setAllowRaise(nextAllowRaise);
                             saveSettings({
                                 unlimitedWin: nextUnlimitedWin,
                                 allowRaise: nextAllowRaise,
-                                gameMode,
+                                gameMode: gameMode(),
                             });
                             MusicService.playClick();
                         }}
-                        disabled={!isHost}
+                        disabled={!(props.isHost ?? false)}
                     />
                 </label>
                 {/* Allow Raise Option */}
-                <label className={`flex items-start gap-3 ${!isHost ? "cursor-not-allowed" : "cursor-pointer"}`}>
-                    <FaArrowUp className="text-ink-muted mt-1 shrink-0" />
-                    <div className="flex-1">
-                        <div className="font-semibold text-ink">Podbijanie zakładu</div>
-                        <div className="text-xs text-ink-muted">Zwycięzca licytacji może jeszcze podbić zakład</div>
+                <label class={`flex items-start gap-3 ${!(props.isHost ?? false) ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                    <FaArrowUp class="text-ink-muted mt-1 shrink-0" />
+                    <div class="flex-1">
+                        <div class="font-semibold text-ink">Podbijanie zakładu</div>
+                        <div class="text-xs text-ink-muted">Zwycięzca licytacji może jeszcze podbić zakład</div>
                     </div>
                     <input
                         type="checkbox"
-                        className="check mt-1"
-                        checked={allowRaise}
+                        class="check mt-1"
+                        checked={allowRaise()}
                         onChange={(e) => {
                             const nextAllowRaise = e.target.checked;
-                            const nextUnlimitedWin = nextAllowRaise ? false : unlimitedWin;
+                            const nextUnlimitedWin = nextAllowRaise ? false : unlimitedWin();
 
                             setAllowRaise(nextAllowRaise);
                             setUnlimitedWin(nextUnlimitedWin);
                             saveSettings({
                                 unlimitedWin: nextUnlimitedWin,
                                 allowRaise: nextAllowRaise,
-                                gameMode,
+                                gameMode: gameMode(),
                             });
                             MusicService.playClick();
                         }}
-                        disabled={!isHost}
+                        disabled={!(props.isHost ?? false)}
                     />
                 </label>
                 {/* Public lobby toggle */}
-                <label className={`flex items-start gap-3 ${!isHost ? "cursor-not-allowed" : "cursor-pointer"}`}>
-                    <FaGlobe className="text-ink-muted mt-1 shrink-0" />
-                    <div className="flex-1">
-                        <div className="font-semibold text-ink">Publiczny pokój</div>
-                        <div className="text-xs text-ink-muted">Widoczny na liście publicznych pokoi</div>
+                <label class={`flex items-start gap-3 ${!(props.isHost ?? false) ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                    <FaGlobe class="text-ink-muted mt-1 shrink-0" />
+                    <div class="flex-1">
+                        <div class="font-semibold text-ink">Publiczny pokój</div>
+                        <div class="text-xs text-ink-muted">Widoczny na liście publicznych pokoi</div>
                     </div>
                     <input
                         type="checkbox"
-                        className="check mt-1"
-                        checked={isPublic}
+                        class="check mt-1"
+                        checked={(props.isPublic ?? false)}
                         onChange={(e) => {
-                            onPublicChange?.(e.target.checked);
+                            props.onPublicChange?.(e.target.checked);
                             MusicService.playClick();
                         }}
-                        disabled={!isHost}
+                        disabled={!(props.isHost ?? false)}
                     />
                 </label>
 
                 {/* Room Password Option */}
-                <div className="flex flex-col gap-2 pt-2 border-t border-paper-edge/50">
-                    <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3 flex-1 min-w-0">
-                            {hasPassword ? (
-                                <FaLock className="text-wine mt-1 shrink-0" />
+                <div class="flex flex-col gap-2 pt-2 border-t border-paper-edge/50">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-start gap-3 flex-1 min-w-0">
+                            {(props.hasPassword ?? false) ? (
+                                <FaLock class="text-wine mt-1 shrink-0" />
                             ) : (
-                                <FaUnlock className="text-ink-muted mt-1 shrink-0" />
+                                <FaUnlock class="text-ink-muted mt-1 shrink-0" />
                             )}
                             <div>
-                                <div className="font-semibold text-ink">Hasło do pokoju</div>
-                                <div className="text-xs text-ink-muted">
-                                    {hasPassword
+                                <div class="font-semibold text-ink">Hasło do pokoju</div>
+                                <div class="text-xs text-ink-muted">
+                                    {(props.hasPassword ?? false)
                                         ? "Pokój wymaga hasła przy dołączaniu"
                                         : "Brak hasła (dołączenie z kodem)"}
                                 </div>
                             </div>
                         </div>
 
-                        {!isHost && (
-                            <span className={`chip shrink-0 ${hasPassword ? "border-wine/40 text-wine" : ""}`}>
-                                {hasPassword ? "Wymagane" : "Brak"}
+                        {!(props.isHost ?? false) && (
+                            <span class={`chip shrink-0 ${(props.hasPassword ?? false) ? "border-wine/40 text-wine" : ""}`}>
+                                {(props.hasPassword ?? false) ? "Wymagane" : "Brak"}
                             </span>
                         )}
 
-                        {isHost && !isEditingPassword && (
-                            <div className="flex items-center gap-1.5 shrink-0">
-                                {hasPassword ? (
+                        {(props.isHost ?? false) && !isEditingPassword() && (
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                {(props.hasPassword ?? false) ? (
                                     <>
                                         <button
                                             type="button"
-                                            className="btn btn-secondary btn-sm"
+                                            class="btn btn-secondary btn-sm"
                                             onClick={handleStartEditPassword}
-                                            disabled={passwordLoading}
+                                            disabled={passwordLoading()}
                                         >
                                             Zmień
                                         </button>
                                         <button
                                             type="button"
-                                            className="btn btn-danger btn-sm"
+                                            class="btn btn-danger btn-sm"
                                             onClick={handleRemovePassword}
-                                            disabled={passwordLoading}
+                                            disabled={passwordLoading()}
                                         >
                                             Usuń
                                         </button>
@@ -293,9 +285,9 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({
                                 ) : (
                                     <button
                                         type="button"
-                                        className="btn btn-secondary btn-sm"
+                                        class="btn btn-secondary btn-sm"
                                         onClick={handleStartEditPassword}
-                                        disabled={passwordLoading}
+                                        disabled={passwordLoading()}
                                     >
                                         Ustaw hasło
                                     </button>
@@ -304,44 +296,44 @@ const GameSettingsBox: React.FC<GameSettingsBoxProps> = ({
                         )}
                     </div>
 
-                    {isHost && isEditingPassword && (
-                        <div className="flex flex-col gap-1.5 animate-fade-in mt-1">
-                            <div className="flex items-center gap-2">
+                    {(props.isHost ?? false) && isEditingPassword() && (
+                        <div class="flex flex-col gap-1.5 animate-fade-in mt-1">
+                            <div class="flex items-center gap-2">
                                 <input
                                     type="password"
                                     placeholder="Wpisz hasło do pokoju"
-                                    value={passwordInput}
-                                    onChange={(e) => {
+                                    value={passwordInput()}
+                                    onInput={(e) => {
                                         setPasswordInput(e.target.value);
-                                        if (passwordError) setPasswordError(null);
+                                        if (passwordError()) setPasswordError(null);
                                     }}
-                                    maxLength={32}
-                                    className="field text-sm flex-1 min-w-0"
-                                    autoFocus
-                                    disabled={passwordLoading}
+                                    maxlength={32}
+                                    class="field text-sm flex-1 min-w-0"
+                                    autofocus
+                                    disabled={passwordLoading()}
                                 />
                                 <button
                                     type="button"
-                                    className="btn btn-primary btn-sm"
+                                    class="btn btn-primary btn-sm"
                                     onClick={handleSavePassword}
-                                    disabled={passwordLoading || !passwordInput.trim()}
+                                    disabled={passwordLoading() || !passwordInput().trim()}
                                 >
                                     Zapisz
                                 </button>
                                 <button
                                     type="button"
-                                    className="btn btn-secondary btn-sm"
+                                    class="btn btn-secondary btn-sm"
                                     onClick={() => {
                                         setIsEditingPassword(false);
                                         setPasswordError(null);
                                     }}
-                                    disabled={passwordLoading}
+                                    disabled={passwordLoading()}
                                 >
                                     Anuluj
                                 </button>
                             </div>
-                            {passwordError && (
-                                <p className="text-wine text-xs font-semibold">{passwordError}</p>
+                            {passwordError() && (
+                                <p class="text-wine text-xs font-semibold">{passwordError()}</p>
                             )}
                         </div>
                     )}

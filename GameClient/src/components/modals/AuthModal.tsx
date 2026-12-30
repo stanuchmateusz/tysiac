@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
-import { FaUser, FaLock, FaEnvelope, FaKey, FaGoogle, FaTimes } from "react-icons/fa";
+import { watch } from "../../utils/watch";
+import { createSignal, onCleanup } from "solid-js";
+import { FaUser, FaLock, FaEnvelope, FaKey, FaGoogle, FaTimes } from "../icons";
 import AccountService, { type AuthConfig } from "../../services/AccountService";
 import MusicService from "../../services/MusicService";
 
@@ -11,64 +12,58 @@ interface AuthModalProps {
     onSuccess?: () => void;
 }
 
-const AuthModal: React.FC<AuthModalProps> = ({
-    isOpen,
-    initialMode = "login",
-    initialNickname = "",
-    onClose,
-    onSuccess,
-}) => {
-    const [mode, setMode] = useState<"login" | "register">(initialMode);
-    const [loginIdentifier, setLoginIdentifier] = useState("");
-    const [loginPassword, setLoginPassword] = useState("");
+const AuthModal = (props: AuthModalProps) => {
+    const [mode, setMode] = createSignal<"login" | "register">((props.initialMode ?? "login"));
+    const [loginIdentifier, setLoginIdentifier] = createSignal("");
+    const [loginPassword, setLoginPassword] = createSignal("");
 
-    const [registerNickname, setRegisterNickname] = useState(initialNickname);
-    const [registerEmail, setRegisterEmail] = useState("");
-    const [registerPassword, setRegisterPassword] = useState("");
-    const [registerPasswordRepeat, setRegisterPasswordRepeat] = useState("");
+    const [registerNickname, setRegisterNickname] = createSignal((props.initialNickname ?? ""));
+    const [registerEmail, setRegisterEmail] = createSignal("");
+    const [registerPassword, setRegisterPassword] = createSignal("");
+    const [registerPasswordRepeat, setRegisterPasswordRepeat] = createSignal("");
 
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
+    const [busy, setBusy] = createSignal(false);
+    const [error, setError] = createSignal<string | null>(null);
+    const [authConfig, setAuthConfig] = createSignal<AuthConfig | null>(null);
 
-    const loginInputRef = useRef<HTMLInputElement>(null);
-    const registerInputRef = useRef<HTMLInputElement>(null);
+    let loginInput: HTMLInputElement | undefined;
+    let registerInput: HTMLInputElement | undefined;
 
-    useEffect(() => {
-        if (isOpen) {
-            setMode(initialMode);
+    watch(() => [props.isOpen, (props.initialMode ?? "login"), (props.initialNickname ?? "")], () => {
+        if (props.isOpen) {
+            setMode((props.initialMode ?? "login"));
             setError(null);
             setBusy(false);
-            if (initialNickname) {
-                setRegisterNickname(initialNickname);
+            if ((props.initialNickname ?? "")) {
+                setRegisterNickname((props.initialNickname ?? ""));
             }
             AccountService.getConfig()
                 .then(setAuthConfig)
                 .catch(() => setAuthConfig(null));
 
             setTimeout(() => {
-                if (initialMode === "login") {
-                    loginInputRef.current?.focus();
+                if ((props.initialMode ?? "login") === "login") {
+                    loginInput?.focus();
                 } else {
-                    registerInputRef.current?.focus();
+                    registerInput?.focus();
                 }
             }, 60);
         }
-    }, [isOpen, initialMode, initialNickname]);
+    });
 
-    useEffect(() => {
+    watch(() => [props.isOpen, busy(), props.onClose], () => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape" && isOpen && !busy) {
-                onClose();
+            if (e.key === "Escape" && props.isOpen && !busy()) {
+                props.onClose();
             }
         };
         window.addEventListener("keydown", handleKeyDown);
-        return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [isOpen, busy, onClose]);
+        onCleanup(() => window.removeEventListener("keydown", handleKeyDown));
+    });
 
     // Listen for Google OAuth popup messages
-    useEffect(() => {
-        if (!isOpen) return;
+    watch(() => [props.isOpen, props.onSuccess, props.onClose], () => {
+        if (!props.isOpen) return;
 
         const handleMessage = async (event: MessageEvent) => {
             if (event.origin !== window.location.origin) return;
@@ -79,8 +74,8 @@ const AuthModal: React.FC<AuthModalProps> = ({
                     const redirectUri = `${window.location.origin}/auth/google/callback`;
                     await AccountService.loginGoogle({ code: event.data.code, redirectUri });
                     MusicService.playClick();
-                    onSuccess?.();
-                    onClose();
+                    props.onSuccess?.();
+                    props.onClose();
                 } catch (err) {
                     setError(err instanceof Error ? err.message : "Błąd podczas logowania przez Google");
                 } finally {
@@ -93,19 +88,17 @@ const AuthModal: React.FC<AuthModalProps> = ({
         };
 
         window.addEventListener("message", handleMessage);
-        return () => window.removeEventListener("message", handleMessage);
-    }, [isOpen, onSuccess, onClose]);
+        onCleanup(() => window.removeEventListener("message", handleMessage));
+    });
 
-    if (!isOpen) return null;
-
-    const handlePasswordLogin = async (e?: React.FormEvent) => {
+    const handlePasswordLogin = async (e?: SubmitEvent) => {
         if (e) e.preventDefault();
-        const login = loginIdentifier.trim();
+        const login = loginIdentifier().trim();
         if (!login) {
             setError("Wpisz login lub adres e-mail");
             return;
         }
-        if (!loginPassword) {
+        if (!loginPassword()) {
             setError("Wpisz hasło");
             return;
         }
@@ -114,9 +107,9 @@ const AuthModal: React.FC<AuthModalProps> = ({
         setError(null);
         MusicService.playClick();
         try {
-            await AccountService.loginPassword(login, loginPassword);
-            onSuccess?.();
-            onClose();
+            await AccountService.loginPassword(login, loginPassword());
+            props.onSuccess?.();
+            props.onClose();
         } catch (err) {
             setError(err instanceof Error ? err.message : "Nieprawidłowy login lub hasło");
         } finally {
@@ -124,18 +117,18 @@ const AuthModal: React.FC<AuthModalProps> = ({
         }
     };
 
-    const handlePasswordRegister = async (e?: React.FormEvent) => {
+    const handlePasswordRegister = async (e?: SubmitEvent) => {
         if (e) e.preventDefault();
-        const nick = registerNickname.trim();
+        const nick = registerNickname().trim();
         if (nick.length < 3 || nick.length > 25) {
             setError("Pseudonim musi mieć od 3 do 25 znaków");
             return;
         }
-        if (registerPassword.length < 6) {
+        if (registerPassword().length < 6) {
             setError("Hasło musi mieć co najmniej 6 znaków");
             return;
         }
-        if (registerPassword !== registerPasswordRepeat) {
+        if (registerPassword() !== registerPasswordRepeat()) {
             setError("Podane hasła nie są identyczne");
             return;
         }
@@ -144,9 +137,9 @@ const AuthModal: React.FC<AuthModalProps> = ({
         setError(null);
         MusicService.playClick();
         try {
-            await AccountService.registerPassword(nick, registerPassword, registerEmail.trim() || undefined);
-            onSuccess?.();
-            onClose();
+            await AccountService.registerPassword(nick, registerPassword(), registerEmail().trim() || undefined);
+            props.onSuccess?.();
+            props.onClose();
         } catch (err) {
             setError(err instanceof Error ? err.message : "Nie udało się założyć konta");
         } finally {
@@ -155,7 +148,7 @@ const AuthModal: React.FC<AuthModalProps> = ({
     };
 
     const handleGoogleLogin = () => {
-        const clientId = authConfig?.googleClientId || (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined);
+        const clientId = authConfig()?.googleClientId || (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined);
         if (!clientId) {
             setError("Logowanie przez Google nie jest skonfigurowane na tym serwerze.");
             return;
@@ -188,10 +181,10 @@ const AuthModal: React.FC<AuthModalProps> = ({
         setError(null);
         MusicService.playClick();
         try {
-            if (mode === "login") {
+            if (mode() === "login") {
                 await AccountService.loginPasskey();
             } else {
-                const nick = registerNickname.trim();
+                const nick = registerNickname().trim();
                 if (nick.length < 3) {
                     setError("Wpisz pseudonim (min. 3 znaki), aby zarejestrować klucz dostępu");
                     setBusy(false);
@@ -199,8 +192,8 @@ const AuthModal: React.FC<AuthModalProps> = ({
                 }
                 await AccountService.registerPasskey(nick);
             }
-            onSuccess?.();
-            onClose();
+            props.onSuccess?.();
+            props.onClose();
         } catch (err) {
             setError(err instanceof Error ? err.message : "Błąd autoryzacji kluczem dostępu");
         } finally {
@@ -210,19 +203,19 @@ const AuthModal: React.FC<AuthModalProps> = ({
 
     const passkeysAvailable = typeof window.PublicKeyCredential !== "undefined";
 
-    return (
+    return <>{!props.isOpen ? null : (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs animate-fade-in"
+            class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs animate-fade-in"
             onClick={(e) => {
-                if (e.target === e.currentTarget && !busy) onClose();
+                if (e.target === e.currentTarget && !busy()) props.onClose();
             }}
         >
-            <div className="panel panel-framed w-full max-w-md p-6 sm:p-8 relative shadow-2xl animate-fade-in-fast max-h-[92vh] overflow-y-auto">
+            <div class="panel panel-framed w-full max-w-md p-6 sm:p-8 relative shadow-2xl animate-fade-in-fast max-h-[92vh] overflow-y-auto">
                 <button
                     type="button"
-                    className="absolute top-4 right-4 text-ink-muted hover:text-ink transition-colors p-1"
+                    class="absolute top-4 right-4 text-ink-muted hover:text-ink transition-colors p-1"
                     onClick={() => {
-                        if (!busy) onClose();
+                        if (!busy()) props.onClose();
                     }}
                     aria-label="Zamknij"
                 >
@@ -230,11 +223,11 @@ const AuthModal: React.FC<AuthModalProps> = ({
                 </button>
 
                 {/* Switcher tabs */}
-                <div className="flex border-b border-paper-edge mb-6">
+                <div class="flex border-b border-paper-edge mb-6">
                     <button
                         type="button"
-                        className={`flex-1 py-2.5 text-center font-semibold text-base transition-colors border-b-2 -mb-[2px] ${
-                            mode === "login"
+                        class={`flex-1 py-2.5 text-center font-semibold text-base transition-colors border-b-2 -mb-[2px] ${
+                            mode() === "login"
                                 ? "border-brass text-ink"
                                 : "border-transparent text-ink-muted hover:text-ink"
                         }`}
@@ -242,15 +235,15 @@ const AuthModal: React.FC<AuthModalProps> = ({
                             setMode("login");
                             setError(null);
                             MusicService.playClick();
-                            setTimeout(() => loginInputRef.current?.focus(), 50);
+                            setTimeout(() => loginInput?.focus(), 50);
                         }}
                     >
                         Logowanie
                     </button>
                     <button
                         type="button"
-                        className={`flex-1 py-2.5 text-center font-semibold text-base transition-colors border-b-2 -mb-[2px] ${
-                            mode === "register"
+                        class={`flex-1 py-2.5 text-center font-semibold text-base transition-colors border-b-2 -mb-[2px] ${
+                            mode() === "register"
                                 ? "border-brass text-ink"
                                 : "border-transparent text-ink-muted hover:text-ink"
                         }`}
@@ -258,210 +251,210 @@ const AuthModal: React.FC<AuthModalProps> = ({
                             setMode("register");
                             setError(null);
                             MusicService.playClick();
-                            setTimeout(() => registerInputRef.current?.focus(), 50);
+                            setTimeout(() => registerInput?.focus(), 50);
                         }}
                     >
                         Rejestracja
                     </button>
                 </div>
 
-                {error && (
-                    <div className="mb-5 p-3 rounded bg-wine/10 border border-wine/30 text-wine text-sm flex items-start gap-2">
-                        <span className="font-semibold">Błąd:</span>
-                        <span>{error}</span>
+                {error() && (
+                    <div class="mb-5 p-3 rounded bg-wine/10 border border-wine/30 text-wine text-sm flex items-start gap-2">
+                        <span class="font-semibold">Błąd:</span>
+                        <span>{error()}</span>
                     </div>
                 )}
 
-                {mode === "login" ? (
-                    <form onSubmit={handlePasswordLogin} className="flex flex-col gap-4">
+                {mode() === "login" ? (
+                    <form onSubmit={handlePasswordLogin} class="flex flex-col gap-4">
                         <div>
-                            <label className="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1">
+                            <label class="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1">
                                 Login lub E-mail
                             </label>
-                            <div className="relative">
-                                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                                     <FaUser size={14} />
                                 </span>
                                 <input
-                                    ref={loginInputRef}
+                                    ref={loginInput}
                                     type="text"
-                                    className="field pl-9"
+                                    class="field pl-9"
                                     placeholder="Wpisz pseudonim lub e-mail"
-                                    value={loginIdentifier}
-                                    onChange={(e) => setLoginIdentifier(e.target.value)}
-                                    disabled={busy}
-                                    autoComplete="username"
+                                    value={loginIdentifier()}
+                                    onInput={(e) => setLoginIdentifier(e.target.value)}
+                                    disabled={busy()}
+                                    autocomplete="username"
                                 />
                             </div>
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1">
+                            <label class="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1">
                                 Hasło
                             </label>
-                            <div className="relative">
-                                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                                     <FaLock size={14} />
                                 </span>
                                 <input
                                     type="password"
-                                    className="field pl-9"
+                                    class="field pl-9"
                                     placeholder="Wpisz hasło"
-                                    value={loginPassword}
-                                    onChange={(e) => setLoginPassword(e.target.value)}
-                                    disabled={busy}
-                                    autoComplete="current-password"
+                                    value={loginPassword()}
+                                    onInput={(e) => setLoginPassword(e.target.value)}
+                                    disabled={busy()}
+                                    autocomplete="current-password"
                                 />
                             </div>
                         </div>
 
                         <button
                             type="submit"
-                            className="btn btn-primary w-full py-2.5 mt-2 font-semibold flex items-center justify-center gap-2"
-                            disabled={busy}
+                            class="btn btn-primary w-full py-2.5 mt-2 font-semibold flex items-center justify-center gap-2"
+                            disabled={busy()}
                         >
-                            {busy ? "Logowanie…" : "Zaloguj się"}
+                            {busy() ? "Logowanie…" : "Zaloguj się"}
                         </button>
                     </form>
                 ) : (
-                    <form onSubmit={handlePasswordRegister} className="flex flex-col gap-3.5">
+                    <form onSubmit={handlePasswordRegister} class="flex flex-col gap-3.5">
                         <div>
-                            <label className="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1">
+                            <label class="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1">
                                 Pseudonim gracza
                             </label>
-                            <div className="relative">
-                                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                                     <FaUser size={14} />
                                 </span>
                                 <input
-                                    ref={registerInputRef}
+                                    ref={registerInput}
                                     type="text"
-                                    maxLength={25}
-                                    className="field pl-9"
+                                    maxlength={25}
+                                    class="field pl-9"
                                     placeholder="np. Stanuch (3-25 znaków)"
-                                    value={registerNickname}
-                                    onChange={(e) => setRegisterNickname(e.target.value)}
-                                    disabled={busy}
-                                    autoComplete="username"
+                                    value={registerNickname()}
+                                    onInput={(e) => setRegisterNickname(e.target.value)}
+                                    disabled={busy()}
+                                    autocomplete="username"
                                 />
                             </div>
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1">
+                            <label class="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1">
                                 Hasło
                             </label>
-                            <div className="relative">
-                                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                                     <FaLock size={14} />
                                 </span>
                                 <input
                                     type="password"
-                                    className="field pl-9"
+                                    class="field pl-9"
                                     placeholder="Minimum 6 znaków"
-                                    value={registerPassword}
-                                    onChange={(e) => setRegisterPassword(e.target.value)}
-                                    disabled={busy}
-                                    autoComplete="new-password"
+                                    value={registerPassword()}
+                                    onInput={(e) => setRegisterPassword(e.target.value)}
+                                    disabled={busy()}
+                                    autocomplete="new-password"
                                 />
                             </div>
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1">
+                            <label class="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1">
                                 Powtórz hasło
                             </label>
-                            <div className="relative">
-                                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                                     <FaLock size={14} />
                                 </span>
                                 <input
                                     type="password"
-                                    className="field pl-9"
+                                    class="field pl-9"
                                     placeholder="Powtórz hasło"
-                                    value={registerPasswordRepeat}
-                                    onChange={(e) => setRegisterPasswordRepeat(e.target.value)}
-                                    disabled={busy}
-                                    autoComplete="new-password"
+                                    value={registerPasswordRepeat()}
+                                    onInput={(e) => setRegisterPasswordRepeat(e.target.value)}
+                                    disabled={busy()}
+                                    autocomplete="new-password"
                                 />
                             </div>
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1">
-                                E-mail <span className="text-ink-muted font-normal lowercase">(opcjonalny)</span>
+                            <label class="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1">
+                                E-mail <span class="text-ink-muted font-normal lowercase">(opcjonalny)</span>
                             </label>
-                            <div className="relative">
-                                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                                     <FaEnvelope size={14} />
                                 </span>
                                 <input
                                     type="email"
-                                    className="field pl-9"
+                                    class="field pl-9"
                                     placeholder="twoj@email.com"
-                                    value={registerEmail}
-                                    onChange={(e) => setRegisterEmail(e.target.value)}
-                                    disabled={busy}
-                                    autoComplete="email"
+                                    value={registerEmail()}
+                                    onInput={(e) => setRegisterEmail(e.target.value)}
+                                    disabled={busy()}
+                                    autocomplete="email"
                                 />
                             </div>
                         </div>
 
                         <button
                             type="submit"
-                            className="btn btn-primary w-full py-2.5 mt-2 font-semibold flex items-center justify-center gap-2"
-                            disabled={busy}
+                            class="btn btn-primary w-full py-2.5 mt-2 font-semibold flex items-center justify-center gap-2"
+                            disabled={busy()}
                         >
-                            {busy ? "Rejestracja…" : "Załóż konto"}
+                            {busy() ? "Rejestracja…" : "Załóż konto"}
                         </button>
                     </form>
                 )}
 
                 {/* Social / External Logins */}
-                <div className="relative my-6 text-center">
-                    <hr className="border-paper-edge" />
-                    <span className="absolute left-1/2 -top-2.5 -translate-x-1/2 bg-paper px-3 text-xs uppercase tracking-wider text-ink-muted">
+                <div class="relative my-6 text-center">
+                    <hr class="border-paper-edge" />
+                    <span class="absolute left-1/2 -top-2.5 -translate-x-1/2 bg-paper px-3 text-xs uppercase tracking-wider text-ink-muted">
                         lub
                     </span>
                 </div>
 
-                <div className="flex flex-col gap-2.5">
+                <div class="flex flex-col gap-2.5">
                     <button
                         type="button"
-                        className="btn btn-secondary w-full py-2 flex items-center justify-center gap-2.5 hover:border-brass transition-colors"
-                        disabled={busy}
+                        class="btn btn-secondary w-full py-2 flex items-center justify-center gap-2.5 hover:border-brass transition-colors"
+                        disabled={busy()}
                         onClick={handleGoogleLogin}
                     >
-                        <FaGoogle className="text-[#EA4335]" size={16} />
-                        <span>{mode === "login" ? "Zaloguj przez Google" : "Zarejestruj przez Google"}</span>
+                        <FaGoogle class="text-[#EA4335]" size={16} />
+                        <span>{mode() === "login" ? "Zaloguj przez Google" : "Zarejestruj przez Google"}</span>
                     </button>
 
                     {passkeysAvailable && (
                         <button
                             type="button"
-                            className="btn btn-secondary w-full py-2 flex items-center justify-center gap-2.5 hover:border-brass transition-colors"
-                            disabled={busy}
+                            class="btn btn-secondary w-full py-2 flex items-center justify-center gap-2.5 hover:border-brass transition-colors"
+                            disabled={busy()}
                             onClick={handlePasskey}
                         >
-                            <FaKey className="text-brass-dark" size={15} />
+                            <FaKey class="text-brass-dark" size={15} />
                             <span>
-                                {mode === "login"
+                                {mode() === "login"
                                     ? "Zaloguj kluczem (Passkey)"
                                     : "Załóż kluczem (Passkey)"}
                             </span>
                         </button>
                     )}
 
-                    <p className="text-[11px] text-center text-ink-muted mt-3">
+                    <p class="text-[11px] text-center text-ink-muted mt-3">
                         Rejestrując się lub logując akceptujesz{" "}
-                        <a href="/terms" target="_blank" rel="noopener noreferrer" className="link">Regulamin</a>
+                        <a href="/terms" target="_blank" rel="noopener noreferrer" class="link">Regulamin</a>
                         {" "}oraz{" "}
-                        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="link">Politykę prywatności</a>.
+                        <a href="/privacy" target="_blank" rel="noopener noreferrer" class="link">Politykę prywatności</a>.
                     </p>
                 </div>
             </div>
         </div>
-    );
+    )}</>;
 };
 
 export default AuthModal;

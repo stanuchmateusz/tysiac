@@ -1,50 +1,68 @@
-import React, { useEffect, useState } from "react";
+import type { JSX } from "solid-js";
 import { cardSizeCookieName, deckSkinCookieName, getCookie } from "../utils/Cookies";
-
 import { CARD_RANKS, SUIT_ICONS } from "../utils/CardUtils";
 import type { Card } from "../pages/Models";
 
-interface CardProps {
-    card: Card;
-    style?: React.CSSProperties;
-    cardSizeRecord?: Record<string, string>;
-}
-const CARD_SVG_PATH = import.meta.env.VITE_ASSETS_PATH || "/assets/default/";
+const CUSTOM_DECKS_PATH = `${import.meta.env.VITE_ASSETS_PATH || "/assets/"}custom/`;
 
-const CardComponent: React.FC<CardProps> = ({ card, style, cardSizeRecord }) => {
+/** Built files have a hash in the name, so browsers keep them for good. */
+const DEFAULT_DECK = import.meta.glob<string>("../assets/cards/*.svg", { eager: true, query: "?url", import: "default" });
 
-    const cardSizeCookieValue = getCookie(cardSizeCookieName) || 'm';
-    const deckSkinCookieValue = getCookie(deckSkinCookieName) || 'default';
-    const [cardSize, setCardSize] = useState(cardSizeCookieValue);
-    const [deckSkin, setDeckSkin] = useState(deckSkinCookieValue);
-    const cardPath = `${CARD_SVG_PATH}${deckSkin != "default" ? "custom/" : ""}${deckSkin}/${card.shortName}.svg?v=${deckSkin}`; //?v to force reload on skin change
+const CARD_SIZE: Record<string, string> = {
+    xs: "w-12 h-17",
+    s: "w-14 h-20",
+    m: "w-16 h-24",
+    l: "w-22 h-32",
+    xl: "w-24 h-34",
+    xxl: "w-28 h-40",
+    xxxl: "w-32 h-44",
+};
 
-    const CARD_SIZE: Record<string, string> = cardSizeRecord ||
-    {
-        "xs": "w-12 h-17",
-        "s": "w-14 h-20",
-        "m": "w-16 h-24",
-        "l": "w-22 h-32",
-        "xl": "w-24 h-34",
-        "xxl": "w-28 h-40",
-        "xxxl": "w-32 h-44"
-    };
+/** Cards shown next to players, smaller than the ones on the table. */
+export const SMALL_CARD_SIZE: Record<string, string> = {
+    xs: "w-8 h-11",
+    s: "w-9 h-13",
+    m: "w-10 h-14",
+    l: "w-12 h-17",
+    xl: "w-14 h-20",
+    xxl: "w-16 h-22",
+    xxxl: "w-18 h-24",
+};
 
-    useEffect(() => {
-        setCardSize(cardSizeCookieValue);
-        setDeckSkin(deckSkinCookieValue);
-        console.debug(`CardComponent: cardSize set to ${cardSizeCookieValue}, deckSkin set to ${deckSkinCookieValue}`);
-    }, [getCookie(deckSkinCookieName), getCookie(cardSizeCookieName)]);
+export const cardSize = () => getCookie(cardSizeCookieName) || "m";
 
-    const cardStyle = () => {
-        return CARD_SIZE[cardSize] || CARD_SIZE['m']; // Default to 'm' if not found
+const cardPath = (shortName: string) => {
+    const skin = getCookie(deckSkinCookieName) || "default";
+    return skin === "default" ? DEFAULT_DECK[`../assets/cards/${shortName}.svg`] : `${CUSTOM_DECKS_PATH}${skin}/${shortName}.svg`;
+};
+
+/** Fetches the whole deck ahead of time, so cards never appear blank. */
+export const preloadDeck = () => {
+    for (const suit of "SCHD") {
+        for (const rank of ["A", "K", "Q", "J", "10", "9"]) new Image().src = cardPath(rank + suit);
     }
-    return <img
-        src={cardPath} //?v to force reload on skin change
-        alt={`${CARD_RANKS[card.rank]} ${SUIT_ICONS[card.suit]}`}
-        style={style}
-        className={`${cardStyle()} drop-shadow-lg rounded-md`}
-    />;
+};
+
+type CardProps = {
+    card: Card;
+    style?: JSX.CSSProperties;
+    cardSizeRecord?: Record<string, string>;
+};
+
+const CardComponent = (props: CardProps) => {
+    const size = () => {
+        const sizes = props.cardSizeRecord ?? CARD_SIZE;
+        return sizes[cardSize()] || sizes["m"];
+    };
+    return (
+        <img
+            src={cardPath(props.card.shortName)}
+            alt={`${CARD_RANKS[props.card.rank]} ${SUIT_ICONS[props.card.suit]}`}
+            style={props.style}
+            draggable={false}
+            class={`${size()} drop-shadow-lg rounded-md`}
+        />
+    );
 };
 
 export default CardComponent;

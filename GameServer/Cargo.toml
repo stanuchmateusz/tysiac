@@ -1,0 +1,57 @@
+[package]
+name = "tysiac-server"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+default-run = "tysiac-server"
+
+[lib]
+name = "tysiac"
+path = "src/lib.rs"
+
+[[bin]]
+name = "tysiac-server"
+path = "src/main.rs"
+
+[[bin]]
+name = "selfplay"
+path = "src/bin/selfplay.rs"
+
+[dependencies]
+anyhow = "1"
+arrayvec = { version = "0.7", features = ["serde"] }
+axum = { version = "0.8", features = ["ws"] }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+ciborium = "0.2"
+fastrand = "2"
+futures-util = "0.3"
+getrandom = "0.3"
+memchr = "2"
+mimalloc = { version = "0.1", default-features = false }
+parking_lot = "0.12"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "http2"] }
+ring = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "derive", "tls-rustls-ring-webpki", "postgres", "uuid", "chrono"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "net", "fs"] }
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+tower-http = { version = "0.6", features = ["cors"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+
+[profile.dev]
+opt-level = 1
+
+[dev-dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["cookies", "json"] }

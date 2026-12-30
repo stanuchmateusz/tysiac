@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { watch } from "../utils/watch";
+import { createSignal } from "solid-js";
+import { useNavigate, useParams } from "@solidjs/router";
 import AdminService from "../services/AdminService";
 import type { AdminGameReplay } from "./Models";
 import { adminTokenCookieName, getCookie } from "../utils/Cookies";
@@ -7,13 +8,13 @@ import ReplayPlayer from "../components/ReplayPlayer";
 
 const AdminReplay = () => {
     const navigate = useNavigate();
-    const { gameId } = useParams<{ gameId: string }>();
-    const [replay, setReplay] = useState<AdminGameReplay | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const params = useParams<{ gameId: string }>();
+    const [replay, setReplay] = createSignal<AdminGameReplay | null>(null);
+    const [error, setError] = createSignal<string | null>(null);
 
-    useEffect(() => {
+    watch(() => [params.gameId], () => {
         const token = getCookie(adminTokenCookieName);
-        if (!token || !gameId) {
+        if (!token || !params.gameId) {
             navigate("/403", { replace: true });
             return;
         }
@@ -25,7 +26,7 @@ const AdminReplay = () => {
                     navigate("/403", { replace: true });
                     return;
                 }
-                const data = await AdminService.getGameReplay(token, gameId);
+                const data = await AdminService.getGameReplay(token, params.gameId);
                 setReplay(data);
             } catch {
                 setError("Replay not found");
@@ -33,27 +34,27 @@ const AdminReplay = () => {
         };
 
         init();
-    }, [gameId, navigate]);
+    });
 
-    const last = replay && replay.frames.length > 0 ? replay.frames[replay.frames.length - 1] : null;
+    const last = () => replay() && replay()!.frames.length > 0 ? replay()!.frames[replay()!.frames.length - 1] : null;
 
     return (
-        <div className="h-screen w-full flex flex-col p-2 sm:p-3 gap-2 sm:gap-3">
-            {error && (
-                <p className="text-wine-light text-center py-4">{error}</p>
+        <div class="h-screen w-full flex flex-col p-2 sm:p-3 gap-2 sm:gap-3">
+            {error() && (
+                <p class="text-wine-light text-center py-4">{error()}</p>
             )}
 
-            {!replay && !error && (
-                <p className="text-paper/70 text-center py-8">Loading replay...</p>
+            {!replay() && !error() && (
+                <p class="text-paper/70 text-center py-8">Loading replay...</p>
             )}
 
-            {replay && (
+            {replay() && (
                 <ReplayPlayer
-                    frames={replay.frames}
-                    title={`Replay — ${replay.roomCode}`}
+                    frames={replay()!.frames}
+                    title={`Replay — ${replay()!.roomCode}`}
                     backHref="/sys/panel"
                     backLabel="Back to panel"
-                    unfinishedNote={last && last.eventType !== "game_end" ? "Unfinished — log stops before game over" : null}
+                    unfinishedNote={last() && last()!.eventType !== "game_end" ? "Unfinished — log stops before game over" : null}
                 />
             )}
         </div>

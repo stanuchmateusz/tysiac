@@ -1,6 +1,6 @@
-"""Writes ml/fixtures/bot_parity.json used by GameServer.Test to verify the C# encoder and forward pass.
+"""Writes ml/fixtures/bot_parity.json used by GameServer/tests/bots.rs to verify the Rust encoder and forward pass.
 
-Run after changing tysiac_ml/encoding.py (and update BotEncoding.cs accordingly).
+Run after changing tysiac_ml/encoding.py (and update GameServer/src/bot/encoding.rs accordingly).
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ def main() -> None:
         export_json(model, tmp.name, {"fixture": True})
         model_doc = json.load(open(tmp.name, encoding="utf-8"))
     os.unlink(tmp.name)
-    # Reload the rounded weights so expected logits match what C# will compute.
+    # Reload the rounded weights so expected logits match what Rust will compute.
     with torch.no_grad():
         for lin, layer in zip(model.linear_layers(), model_doc["layers"]):
             lin.weight.copy_(torch.tensor(layer["weights"]).view(layer["rows"], layer["cols"]))

@@ -1,4 +1,4 @@
-.PHONY: dev prod down logs config ml-deps train selfplay eval-bot
+.PHONY: dev prod down logs config test ml-deps train selfplay eval-bot
 
 # Foreground (logs in terminal)
 dev:
@@ -26,13 +26,20 @@ ml-deps:
 train:
 	cd ml && PYTHONPATH=.pydeps python3 train.py $(ARGS)
 
+# Database tests run only when TEST_DATABASE_URL is set (the user must be allowed to create databases).
+test:
+	cargo test --manifest-path GameServer/Cargo.toml
+	cd GameClient && npx tsc -b
+
+SELFPLAY = cargo run --release --manifest-path GameServer/Cargo.toml --bin selfplay --
+
 # Headless games. Labels are rollout-search moves. Train Siadany and Standard separately.
 # Siadany: make selfplay
 # Classic: make selfplay SELFPLAY_ARGS="--mode Standard --players 3 --games 200 --rollouts 4 --workers 8"
 SELFPLAY_ARGS ?= --mode Siadany --games 20 --rollouts 4
 selfplay:
-	dotnet run --project GameServer.SelfPlay -c Release -- $(SELFPLAY_ARGS)
+	$(SELFPLAY) $(SELFPLAY_ARGS)
 
 # Model vs heuristic. Point --model / --mode at the matching network.
 eval-bot:
-	dotnet run --project GameServer.SelfPlay -c Release -- --eval --games 100 --mode Siadany --model ml/models/bot-siadany.json $(EVAL_ARGS)
+	$(SELFPLAY) --eval --games 100 --mode Siadany --model ml/models/bot-siadany.json $(EVAL_ARGS)

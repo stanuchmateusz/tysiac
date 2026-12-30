@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { getCookie, setCookie, userAvatarCookieName } from "./Cookies";
 
 // Artwork: Microsoft Fluent Emoji (MIT), see public/avatars/LICENSE.
@@ -62,22 +61,6 @@ export const getSelectedAvatar = (): string => {
     return random;
 };
 
-const AVATAR_CHANGE_EVENT = "avatar-change";
-
 export const setSelectedAvatar = (id: string) => {
-    if (!isKnownAvatar(id)) return;
-    setCookie(userAvatarCookieName, id, 365);
-    window.dispatchEvent(new CustomEvent(AVATAR_CHANGE_EVENT, { detail: id }));
-};
-
-export const useSelectedAvatar = (): [string, (id: string) => void] => {
-    const [avatar, setAvatar] = useState(getSelectedAvatar);
-
-    useEffect(() => {
-        const onChange = (e: Event) => setAvatar((e as CustomEvent<string>).detail);
-        window.addEventListener(AVATAR_CHANGE_EVENT, onChange);
-        return () => window.removeEventListener(AVATAR_CHANGE_EVENT, onChange);
-    }, []);
-
-    return [avatar, setSelectedAvatar];
+    if (isKnownAvatar(id)) setCookie(userAvatarCookieName, id, 365);
 };

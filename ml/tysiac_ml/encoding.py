@@ -1,6 +1,6 @@
 """Observation -> feature vector and action <-> index mapping.
 
-Must stay byte-for-byte equivalent to GameServer/Services/Bot/BotEncoding.cs.
+Must stay byte-for-byte equivalent to GameServer/src/bot/encoding.rs.
 Bump FEATURE_VERSION whenever the layout changes; the server refuses models
 trained with a different version.
 """

@@ -1,8 +1,8 @@
-# Dockerfile for Vite/React Frontend
 FROM node:24-alpine AS build
 WORKDIR /app
 
 COPY package*.json ./
+RUN npm ci
 COPY vite.config.ts ./
 COPY tsconfig*.json ./
 COPY index.html ./
@@ -30,7 +30,6 @@ RUN sed -i 's/\r$//' ./generate_skins_json.sh && chmod +x ./generate_skins_json.
 COPY customs /customs
 RUN sh ./generate_skins_json.sh /customs ./public/assets/skins.json
 
-RUN npm ci
 RUN npm run build
 
 FROM nginx:alpine

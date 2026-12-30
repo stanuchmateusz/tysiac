@@ -1,3 +1,5 @@
+import { createSignal, type Signal } from "solid-js";
+
 export const musicVolumeCookieName = "musicVolume"
 export const soundVolumeCookieName = "soundVolume"
 export const musicMutedCookieName = "musicMuted"
@@ -10,7 +12,18 @@ export const cardSizeCookieName = "cardSize"
 export const userAvatarCookieName = "tysiac_avatar"
 export const cardSortCookieName = "cardSort"
 
+/** Counts changes of each cookie, so components that read one update when it is set. */
+const versions = new Map<string, Signal<number>>();
+
+const version = (name: string): Signal<number> => {
+    let signal = versions.get(name);
+    if (!signal) versions.set(name, (signal = createSignal(0)));
+    return signal;
+};
+
+/** Reactive: also tracks later `setCookie` calls. */
 export const getCookie = (name: string): string | null => {
+    version(name)[0]();
     const nameEQ = name + "=";
     const ca = document.cookie.split(';');
     for (let i = 0; i < ca.length; i++) {
@@ -27,11 +40,13 @@ export const setCookie = (name: string, value: string, days: number, sameSite: "
         date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
         expires = "; expires=" + date.toUTCString();
     }
-    let sameSiteAttr = `; SameSite=${sameSite}`;
-    let secureAttr = sameSite === "None" ? "; Secure" : "";
+    const sameSiteAttr = `; SameSite=${sameSite}`;
+    const secureAttr = sameSite === "None" ? "; Secure" : "";
     document.cookie = name + "=" + (value || "") + expires + "; path=/" + sameSiteAttr + secureAttr;
+    version(name)[1]((n) => n + 1);
 };
 
 export const deleteCookie = (name: string) => {
     document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/";
+    version(name)[1]((n) => n + 1);
 };
