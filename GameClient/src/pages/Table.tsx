@@ -9,7 +9,6 @@ import { rememberPlayed } from "../utils/cardFlight";
 import { dragged } from "../utils/drag";
 import { notify } from "../utils/notifications";
 import { watch } from "../utils/watch";
-import { useDiscordLayout } from "../hooks/useDiscordLayout";
 import { isTypingTarget, useKeyboardHints } from "../hooks/useKeyboardHints";
 import Options from "../components/Options";
 import OptionsButton from "../components/OptionButton";
@@ -47,7 +46,6 @@ const SEATS = [[], [TOP], [LEFT, RIGHT], [LEFT, TOP, RIGHT]];
 const Table = () => {
     const navigate = useNavigate();
     const params = useParams<{ gameCode: string }>();
-    const discord = useDiscordLayout();
 
     const [update, setUpdate] = createSignal<UpdateContext | null>(null);
     const [rematchVote, setRematchVote] = createSignal<RematchVoteState | null>(null);
@@ -343,7 +341,7 @@ const Table = () => {
                 otherPlayers={otherPlayers()}
                 onClose={() => setRoundSummary(null)}
             />
-            <div class={`${discord.isCompact() ? "h-full min-h-0 p-1.5 gap-1.5" : "h-screen p-2 sm:p-3 gap-2 sm:gap-3"} w-full flex flex-col`}>
+            <div class="h-screen p-2 sm:p-3 gap-2 sm:gap-3 w-full flex flex-col">
                 <div class={`flex-1 min-h-0 flex flex-col gap-2 sm:gap-3 ${someoneIsMissing() ? "pointer-events-none select-none opacity-60" : ""}`}>
                     <TableHeader
                         gameCtx={gameCtx()}
@@ -353,8 +351,8 @@ const Table = () => {
                         handleLeaveRoom={leave}
                         onCopyWatch={copyWatchLink}
                     />
-                    <div class={`table-rail felt-bg w-full flex-1 min-h-0 flex relative overflow-hidden ${discord.isCompact() ? "rounded-2xl" : "rounded-[2rem]"}`}>
-                        <div class={`w-full flex-1 flex ${discord.isCompact() ? "scale-[0.88] origin-top" : ""}`}>
+                    <div class="table-rail felt-bg w-full flex-1 min-h-0 flex relative overflow-hidden rounded-[2rem]">
+                        <div class="w-full flex-1 flex">
                             <div class="flex-1 flex flex-col items-center justify-center relative p-4 sm:p-6 md:p-8">
                                 <Index each={otherPlayers()}>
                                     {(player, index) => {

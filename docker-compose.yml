@@ -14,7 +14,6 @@ services:
     environment:
       BIND_ADDR: 0.0.0.0:5000
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-tysiac};Username=${POSTGRES_USER:-tysiac};Password=${POSTGRES_PASSWORD:-tysiac}
-      DISCORD_REDIRECT_URI: ${DISCORD_REDIRECT_URI:-${DOMAIN:+https://${DOMAIN}/}}
       GAME_STATE_DIR: /data/game-state
       DATA_PROTECTION_DIR: /data/keys
       GAME_LOG_DIR: ${GAME_LOG_DIR:-/data/game-logs}
@@ -55,8 +54,6 @@ services:
         VITE_BASE_PATH: ${VITE_BASE_PATH:-/}
         VITE_BACKEND_URL: ${VITE_BACKEND_URL:-/api}
         VITE_ASSETS_PATH: ${VITE_ASSETS_PATH:-/assets/}
-        VITE_DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
-        VITE_DISCORD_REDIRECT_URI: ${DISCORD_REDIRECT_URI:-${DOMAIN:+https://${DOMAIN}/}}
         VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     pull_policy: build
     ports:

@@ -11,7 +11,6 @@ export type Profile = {
     displayName: string;
     email?: string | null;
     avatar: string | null;
-    discordLinked: boolean;
     googleLinked: boolean;
     hasPasskey: boolean;
     hasPassword: boolean;
@@ -19,9 +18,7 @@ export type Profile = {
 
 export type AuthConfig = {
     googleClientId: string | null;
-    discordClientId: string | null;
     googleEnabled: boolean;
-    discordEnabled: boolean;
 };
 
 export type RankingEntry = {
@@ -296,9 +293,7 @@ export const AccountService = {
         if (!response.ok) {
             return {
                 googleClientId: null,
-                discordClientId: null,
-                googleEnabled: false,
-                discordEnabled: false
+                googleEnabled: false
             };
         }
         return response.json() as Promise<AuthConfig>;
@@ -413,17 +408,6 @@ export const AccountService = {
             throw new Error(await readError(response));
         }
         notifyAuthChanged();
-    },
-
-    loginDiscord: async (accessToken: string): Promise<Profile> => {
-        const response = await send("/api/auth/discord", {
-            method: "POST",
-            body: JSON.stringify({ accessToken })
-        });
-        if (!response.ok) {
-            throw new Error(await readError(response));
-        }
-        return response.json() as Promise<Profile>;
     }
 };
 

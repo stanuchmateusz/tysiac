@@ -22,14 +22,10 @@ const version = (name: string): Signal<number> => {
 };
 
 /**
- * What was set on this page. Browsers may refuse our cookies inside someone else's page, as in a Discord Activity.
+ * What was set on this page. Browsers may refuse our cookies, for example inside someone else's page.
  * Without this copy, code that reads a value, finds none and sets one would run in circles.
  */
 const values = new Map<string, string>();
-
-/** Whether the page runs in a frame, where only partitioned cookies are kept. */
-const isFramed = window.self !== window.top && window.location.protocol === "https:";
-const scope = isFramed ? "; SameSite=None; Secure; Partitioned" : "; SameSite=Lax";
 
 /** Reactive: also tracks later `setCookie` calls. */
 export const getCookie = (name: string): string | null => {
@@ -50,13 +46,13 @@ export const setCookie = (name: string, value: string, days: number) => {
         date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
         expires = "; expires=" + date.toUTCString();
     }
-    document.cookie = name + "=" + (value || "") + expires + "; path=/" + scope;
+    document.cookie = name + "=" + (value || "") + expires + "; path=/; SameSite=Lax";
     values.set(name, value || "");
     version(name)[1]((n) => n + 1);
 };
 
 export const deleteCookie = (name: string) => {
-    document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/" + scope;
+    document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/";
     values.delete(name);
     version(name)[1]((n) => n + 1);
 };

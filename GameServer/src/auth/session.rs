@@ -14,13 +14,12 @@ const LIFETIME: i64 = 30 * 24 * 3600;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Session {
     pub user: Uuid,
-    pub discord_id: Option<String>,
     pub issued: i64,
 }
 
 pub struct Sessions {
     key: hmac::Key,
-    /// The app runs in someone else's iframe (Discord), so the cookie has to be allowed there.
+    /// The app runs in someone else's iframe, so the cookie has to be allowed there.
     cross_site: bool,
 }
 
@@ -46,8 +45,8 @@ impl Sessions {
     }
 
     fn token(&self, session: &Session) -> String {
-        let discord = session.discord_id.as_deref().unwrap_or("");
-        let payload = format!("{}|{discord}|{}", session.user.simple(), session.issued);
+        // The empty field held a Discord id. Cookies from that time still work.
+        let payload = format!("{}||{}", session.user.simple(), session.issued);
         let payload = BASE64_URL_SAFE_NO_PAD.encode(payload);
         let mac = BASE64_URL_SAFE_NO_PAD.encode(hmac::sign(&self.key, payload.as_bytes()));
         format!("{payload}.{mac}")
@@ -68,9 +67,8 @@ impl Sessions {
         let payload = String::from_utf8(BASE64_URL_SAFE_NO_PAD.decode(payload).ok()?).ok()?;
         let mut parts = payload.split('|');
         let user = Uuid::parse_str(parts.next()?).ok()?;
-        let discord_id = parts.next().filter(|id| !id.is_empty()).map(str::to_owned);
-        let issued: i64 = parts.next()?.parse().ok()?;
-        (now < issued + LIFETIME).then_some(Session { user, discord_id, issued })
+        let issued: i64 = parts.nth(1)?.parse().ok()?;
+        (now < issued + LIFETIME).then_some(Session { user, issued })
     }
 
     /// Half way through its life a cookie gets replaced, so active players stay logged in.
@@ -78,9 +76,8 @@ impl Sessions {
         now > session.issued + LIFETIME / 2
     }
 
-    /// `embedded`: the page runs in a frame on another site, as Discord Activities do.
-    pub fn cookie(&self, session: &Session, https: bool, embedded: bool) -> HeaderValue {
-        let scope = match (self.cross_site || embedded, https) {
+    pub fn cookie(&self, session: &Session, https: bool) -> HeaderValue {
+        let scope = match (self.cross_site, https) {
             (true, _) => "; SameSite=None; Secure; Partitioned",
             (false, true) => "; SameSite=Lax; Secure",
             (false, false) => "; SameSite=Lax",
@@ -117,10 +114,10 @@ mod tests {
     #[test]
     fn only_untouched_and_fresh_cookies_count() {
         let sessions = Sessions::open(None, false).unwrap();
-        let session = Session { user: Uuid::new_v4(), discord_id: Some("123".into()), issued: 1000 };
-        let embedded = sessions.cookie(&session, true, true);
-        assert!(embedded.to_str().unwrap().contains("SameSite=None; Secure; Partitioned"));
-        let cookie = sessions.cookie(&session, true, false);
+        let session = Session { user: Uuid::new_v4(), issued: 1000 };
+        let framed = Sessions::open(None, true).unwrap().cookie(&session, true);
+        assert!(framed.to_str().unwrap().contains("SameSite=None; Secure; Partitioned"));
+        let cookie = sessions.cookie(&session, true);
         let cookie = cookie.to_str().unwrap();
         assert!(cookie.contains("HttpOnly") && cookie.contains("Secure"));
         let sent = format!("a=b; {}", cookie.split(';').next().unwrap());
@@ -132,9 +129,18 @@ mod tests {
     }
 
     #[test]
+    fn cookies_with_a_discord_id_still_work() {
+        let sessions = Sessions::open(None, false).unwrap();
+        let user = Uuid::new_v4();
+        let payload = BASE64_URL_SAFE_NO_PAD.encode(format!("{}|123|5", user.simple()));
+        let mac = BASE64_URL_SAFE_NO_PAD.encode(hmac::sign(&sessions.key, payload.as_bytes()));
+        assert_eq!(sessions.verify(&format!("{payload}.{mac}"), 6), Some(Session { user, issued: 5 }));
+    }
+
+    #[test]
     fn the_key_survives_a_restart() {
         let dir = std::env::temp_dir().join(format!("tysiac-key-{}", Uuid::new_v4()));
-        let session = Session { user: Uuid::new_v4(), discord_id: None, issued: 5 };
+        let session = Session { user: Uuid::new_v4(), issued: 5 };
         let token = Sessions::open(Some(&dir), false).unwrap().token(&session);
         assert_eq!(Sessions::open(Some(&dir), true).unwrap().verify(&token, 6), Some(session));
         std::fs::remove_dir_all(dir).unwrap();

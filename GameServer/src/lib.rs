@@ -7,7 +7,6 @@ pub mod card;
 pub mod config;
 pub mod contexts;
 pub mod db;
-pub mod discord_bot;
 pub mod game;
 pub mod http;
 pub mod hub;

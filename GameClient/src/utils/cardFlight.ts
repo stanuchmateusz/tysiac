@@ -27,12 +27,10 @@ export function flyToTable(element: HTMLElement, card: Card, playerId: string | 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const area = table.getBoundingClientRect();
-    // Inside a Discord Activity the whole table is scaled down.
-    const zoom = area.width / table.offsetWidth || 1;
-    const x = (from.x + from.width / 2 - area.x - area.width / 2) / zoom;
-    const y = (from.y + from.height / 2 - area.y - area.height / 2) / zoom;
+    const x = from.x + from.width / 2 - area.x - area.width / 2;
+    const y = from.y + from.height / 2 - area.y - area.height / 2;
     // Our card starts exactly as it looked. Cards of others start small, like their backs, and turn a little.
-    const scale = own ? own.height / zoom / element.offsetHeight : 0.6;
+    const scale = own ? own.height / element.offsetHeight : 0.6;
     const turn = own ? rotation : rotation - 30;
     element.animate(
         [{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px) rotate(${turn}deg) scale(${scale})` }, {}],

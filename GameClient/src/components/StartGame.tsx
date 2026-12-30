@@ -3,11 +3,9 @@ import { createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import GameService from "../services/GameService";
 import { ParseHubExcepion, MapErrorMessage } from "../utils/ErrorParser";
 import { useNavigate } from "@solidjs/router";
-import { getCookie, setCookie, userIdCookieName, userNicknameCookieName } from "../utils/Cookies";
+import { getCookie, setCookie, userNicknameCookieName } from "../utils/Cookies";
 import { notify } from "../utils/notifications";
 import MusicService from "../services/MusicService";
-import DiscordActivityService from "../services/DiscordActivityService";
-import { useDiscordLayout } from "../hooks/useDiscordLayout";
 import { getSelectedAvatar, setSelectedAvatar } from "../utils/Avatars";
 import Avatar from "./Avatar";
 import AvatarPicker from "./AvatarPicker";
@@ -28,7 +26,6 @@ const StartGame = (props: {
     const [passwordPromptRoom, setPasswordPromptRoom] = createSignal<string | null>(null);
     const [isReady, setIsReady] = createSignal(false);
     const [connectionError, setConnectionError] = createSignal<string | null>(null);
-    const discord = useDiscordLayout();
     const avatar = createMemo(getSelectedAvatar);
     const [showAvatarPicker, setShowAvatarPicker] = createSignal(false);
 
@@ -50,43 +47,10 @@ const StartGame = (props: {
         }
     });
 
-    const joinDiscordLobby = async (discordName?: string) => {
-        const channelId = await DiscordActivityService.getChannelId();
-        if (!channelId) return;
-        const name = nickname().trim() || discordName || getCookie(userNicknameCookieName) || "";
-        if (validateNickname(name)) {
-            await GameService.joinDiscordChannelLobby(channelId, name);
-        } else {
-            notify({ message: "Ustaw pseudonim (3–25 znaków), aby dołączyć do lobby Discord.", type: "error" });
-        }
-    };
-
     onMount(() => {
         const initializeConnection = async () => {
-            let discordUser: Awaited<ReturnType<typeof DiscordActivityService.initialize>> = null;
-
             try {
-                if (DiscordActivityService.isAvailable()) {
-                    discordUser = await DiscordActivityService.initialize();
-                }
-            } catch (error) {
-                console.error("Discord Activity init failed:", error);
-                if (DiscordActivityService.isEmbedded()) {
-                    setConnectionError("Nie udało się zainicjalizować Discord Activity. Spróbuj ponownie.");
-                    updateReady(false);
-                    return;
-                }
-            }
-
-            const preferredUserId = discordUser?.id ?? DiscordActivityService.getUserId() ?? undefined;
-            if (preferredUserId) setCookie(userIdCookieName, preferredUserId, 30);
-            if (discordUser?.username && nickname().trim().length === 0) {
-                updateNickname(discordUser.username);
-                setCookie(userNicknameCookieName, discordUser.username, 30);
-            }
-
-            try {
-                if (GameService.getConnectionState() === "Disconnected") GameService.initConnection(preferredUserId);
+                if (GameService.getConnectionState() === "Disconnected") GameService.initConnection();
                 // Set up before connecting: the server may send us back to our game at once.
                 GameService.connection?.off("ReconnectState");
                 GameService.connection?.on("ReconnectState", (code: string) => navigate("/game/" + code, { replace: true }));
@@ -94,7 +58,6 @@ const StartGame = (props: {
                 GameService.onLobbyJoined((code) => navigate(`/lobby/${code}`));
                 await GameService.startConnection();
                 updateReady(true);
-                if (DiscordActivityService.isEmbedded()) await joinDiscordLobby(discordUser?.username);
             } catch (error) {
                 console.error("Connection init failed:", error);
                 setConnectionError("Błąd podczas nawiązywania połączenia z serwerem. Sprawdź połączenie internetowe i spróbuj ponownie.");
@@ -268,8 +231,6 @@ const StartGame = (props: {
                 )}
             </div>
 
-            {!discord.isEmbedded() && (
-            <>
             <div class="flex flex-col gap-2.5">
                 <button class="btn btn-primary btn-lg w-full" onClick={handleHostGame}>
                     Załóż pokój
@@ -336,8 +297,6 @@ const StartGame = (props: {
                     Dołącz
                 </button>
             </div>
-            </>
-            )}
 
             {passwordPromptRoom() && (
                 <PasswordPromptModal

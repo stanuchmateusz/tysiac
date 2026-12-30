@@ -13,7 +13,7 @@ use sqlx::postgres::PgConnectOptions;
 use sqlx::{ConnectOptions, Connection, Executor};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-use tysiac::auth::external::{Identity, Linked, link_discord, link_google};
+use tysiac::auth::external::{Identity, Linked, link_google};
 use tysiac::auth::session::Sessions;
 use tysiac::config::Config;
 use tysiac::db::{Db, FinishedMatch, FinishedSeat, NewPasskey, NewUser};
@@ -132,7 +132,7 @@ async fn migrations_continue_where_the_old_server_stopped() {
     b.unwrap();
     let db = Db::connect(options).await.unwrap();
     let user = db.user_by_login("ALA").await.unwrap().unwrap();
-    assert_eq!((user.discord_user_id.as_deref(), user.email), (Some("d1"), None));
+    assert_eq!((&*user.display_name, user.email), ("Ala", None));
     let applied: i64 =
         sqlx::query_scalar(r#"SELECT count(*) FROM "__EFMigrationsHistory""#).fetch_one(&mut old).await.unwrap();
     assert_eq!(applied, 2);
@@ -198,8 +198,7 @@ async fn an_account_from_registration_to_removal() {
 #[tokio::test]
 async fn small_endpoints() {
     let server = server!();
-    let config =
-        json!({"googleClientId": "g-id", "discordClientId": null, "googleEnabled": true, "discordEnabled": false});
+    let config = json!({"googleClientId": "g-id", "googleEnabled": true});
     assert_eq!(server.get("/api/auth/config").await.1, config);
     let skins = json!({"skins": [{"id": "default", "locked": false}, {"id": "cats", "locked": true}]});
     assert_eq!(server.get("/api/GameData/skins").await.1, skins);
@@ -207,8 +206,6 @@ async fn small_endpoints() {
     assert_eq!(server.post("/api/GameData/skins/unlock", json!({"code": "x"})).await, error(404, "Invalid code"));
     let codes = json!({"codes": ["KOT123", "x", null]});
     assert_eq!(server.post("/api/GameData/skins/resolve", codes).await.1, json!({"unlocked": ["cats"]}));
-    assert_eq!(server.post("/api/token", json!({"code": ""})).await, error(400, "missing_code"));
-    assert_eq!(server.post("/api/token", json!({"code": "x"})).await, error(503, "discord_not_configured"));
     let (status, options) = server.post("/api/auth/register/options", json!({"displayName": "Ala"})).await;
     assert_eq!((status, &options["options"]["rp"]["id"]), (StatusCode::OK, &json!("127.0.0.1")));
     assert_eq!(server.post("/api/auth/login/options", json!({})).await.1["options"]["allowCredentials"], json!([]));
@@ -306,7 +303,7 @@ fn user(linked: Linked) -> tysiac::db::User {
 }
 
 #[tokio::test]
-async fn google_and_discord_accounts() {
+async fn google_accounts() {
     let server = server!();
     let db = &server.db;
     let person = |id: &str, name: &str, email: Option<&str>, avatar: Option<&str>| Identity {
@@ -315,9 +312,9 @@ async fn google_and_discord_accounts() {
         email: email.map(Into::into),
         avatar: avatar.map(Into::into),
     };
-    let first = user(link_discord(db, person("d1", "J.J", None, Some("https://a/1.png")), None).await.unwrap());
-    assert_eq!((&*first.display_name, first.discord_user_id.as_deref()), ("JJgracz", Some("d1")));
-    let again = user(link_discord(db, person("d1", "Inny", None, Some("https://a/2.png")), None).await.unwrap());
+    let first = user(link_google(db, person("g0", "J.J", None, Some("https://a/1.png")), None).await.unwrap());
+    assert_eq!((&*first.display_name, first.google_subject_id.as_deref()), ("JJgracz", Some("g0")));
+    let again = user(link_google(db, person("g0", "Inny", None, Some("https://a/2.png")), None).await.unwrap());
     assert_eq!((again.id, again.avatar.as_deref()), (first.id, Some("https://a/2.png")));
 
     let google = user(link_google(db, person("g1", "JJgracz", Some("j@x.pl"), None), None).await.unwrap());

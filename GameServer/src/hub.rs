@@ -28,7 +28,7 @@ use crate::card::{Card, GameMode};
 use crate::contexts::{GameSummary, UserContext};
 use crate::db::Db;
 use crate::game::{Game, Phase, Player, RuleError, Seat, new_rng};
-use crate::lobby::{DiscordLobbies, Lobby, LobbySummary, SettingsView, check_password, room_code};
+use crate::lobby::{Lobby, LobbySummary, SettingsView, check_password, room_code};
 use crate::nickname;
 use crate::persist::TableStore;
 use crate::replay::ReplayReader;
@@ -48,7 +48,6 @@ fn err<T>(text: &'static str) -> Result<T, RuleError> {
 pub struct Connection {
     pub id: String,
     pub account: Option<Uuid>,
-    pub discord_id: Option<String>,
     /// Id a guest's browser made up for itself. Lets them return to their seat.
     pub guest_id: Option<String>,
 }
@@ -106,7 +105,6 @@ pub struct Hub {
     links: RwLock<HashMap<String, Link>>,
     lobbies: Mutex<HashMap<String, Lobby>>,
     tables: RwLock<HashMap<String, Arc<Table>>>,
-    pub discord: Mutex<DiscordLobbies>,
 }
 
 #[derive(Serialize)]
@@ -175,7 +173,6 @@ impl Hub {
             links: Default::default(),
             lobbies: Default::default(),
             tables: Default::default(),
-            discord: Default::default(),
         });
         hub.restore_tables();
         hub
@@ -316,11 +313,6 @@ impl Hub {
                 let (avatar, password): (Option<String>, Option<String>) = (args.get(2)?, args.get(3)?);
                 let player = self.human(conn, nick, avatar).await?;
                 self.join_room(conn, &code, player, password.as_deref())?;
-            }
-            "JoinDiscordChannelLobby" => {
-                let channel: String = args.get(0)?;
-                let player = self.human(conn, args.get(1)?, args.get(2)?).await?;
-                self.join_discord_lobby(conn, &channel, player)?;
             }
             "GetPublicLobbies" => return reply(self.public_lobbies()),
             "GetLobbyContext" => {
@@ -605,25 +597,6 @@ impl Hub {
         Ok(())
     }
 
-    fn join_discord_lobby(&self, conn: &Connection, channel: &str, player: Player) -> Result<(), RuleError> {
-        let user = conn.discord_id.as_ref().or(conn.guest_id.as_ref()).filter(|id| !id.trim().is_empty());
-        let user = user.ok_or(RuleError::new("Discord user id required"))?;
-        let Some(session) = self.discord.lock().get(channel).filter(|l| l.may_join(user)).cloned() else {
-            return err("Not authorized to join this Discord lobby");
-        };
-        if self.lobby_exists(&session.room_code) {
-            return self.join_room(conn, &session.room_code, player, None);
-        }
-        if session.host != *user {
-            return err("Host must join first to create the lobby");
-        }
-        let lobby = Lobby::new(session.room_code.clone(), player);
-        self.lobbies.lock().insert(session.room_code.clone(), lobby);
-        self.send(&conn.id, event("RoomCreated", (&session.room_code,)));
-        tracing::info!(channel, room = session.room_code, "Created a room for a Discord channel");
-        Ok(())
-    }
-
     pub fn lobby_exists(&self, code: &str) -> bool {
         self.lobbies.lock().contains_key(code)
     }
@@ -638,12 +611,6 @@ impl Hub {
 
     pub fn public_lobbies(&self) -> Vec<LobbySummary> {
         self.lobby_summaries(|l| l.is_public && !l.is_full(), false)
-    }
-
-    /// Opens a lobby for a Discord channel and returns its code, or `Err` with the code it already has.
-    pub fn open_discord_lobby(&self, channel: &str, host: &str) -> Result<String, String> {
-        let code = self.free_code(&self.lobbies.lock());
-        self.discord.lock().create(channel, host, code.clone()).map(|()| code)
     }
 
     fn leave_lobby(&self, lobbies: &mut MutexGuard<HashMap<String, Lobby>>, code: &str, connection_id: &str) {
@@ -699,7 +666,6 @@ impl Hub {
             game
         };
         game.start()?;
-        self.discord.lock().close_room(code);
         tracing::info!(room = code, "Game started");
         self.tell_table(&game, event("GameStarted", NO_ARGS));
         self.push_state(&game);

@@ -2,7 +2,6 @@ import { watch } from "../utils/watch";
 import { createSignal, onCleanup } from "solid-js";
 import { A } from "@solidjs/router";
 import AccountService, { authChangedEvent, type Profile } from "../services/AccountService";
-import { useDiscordLayout } from "../hooks/useDiscordLayout";
 import AuthModal from "./modals/AuthModal";
 
 type AccountPanelProps = {
@@ -11,7 +10,6 @@ type AccountPanelProps = {
 };
 
 const AccountPanel = (props: AccountPanelProps) => {
-    const discord = useDiscordLayout();
     const [profile, setProfile] = createSignal<Profile | null>(null);
     const [busy, setBusy] = createSignal(false);
     const [error, setError] = createSignal<string | null>(null);
@@ -72,56 +70,47 @@ const AccountPanel = (props: AccountPanelProps) => {
                     <span class="flex gap-3 items-center">
                         <A href="/profile" class="link">Profil</A>
                         <A href="/ranking" class="link">Ranking</A>
-                        {!discord.isEmbedded() && (
-                            <button
-                                type="button"
-                                class="link text-wine"
-                                disabled={busy()}
-                                onClick={() => run(async () => {
-                                    await AccountService.logout();
-                                    setProfile(null);
-                                    window.location.reload();
-                                })}
-                            >
-                                Wyloguj
-                            </button>
-                        )}
+                        <button
+                            type="button"
+                            class="link text-wine"
+                            disabled={busy()}
+                            onClick={() => run(async () => {
+                                await AccountService.logout();
+                                setProfile(null);
+                                window.location.reload();
+                            })}
+                        >
+                            Wyloguj
+                        </button>
                     </span>
                 </div>
             ) : (
                 <div class="flex flex-col gap-2">
-                    {!discord.isEmbedded() && (
-                        <div class="flex flex-wrap gap-2 items-center">
-                            <button
-                                type="button"
-                                class="btn btn-primary btn-sm"
-                                disabled={busy()}
-                                onClick={() => {
-                                    setAuthModalMode("login");
-                                    setAuthModalOpen(true);
-                                }}
-                            >
-                                Zaloguj się
-                            </button>
-                            <button
-                                type="button"
-                                class="btn btn-secondary btn-sm"
-                                disabled={busy()}
-                                onClick={() => {
-                                    setAuthModalMode("register");
-                                    setAuthModalOpen(true);
-                                }}
-                            >
-                                Załóż konto
-                            </button>
-                            <A href="/ranking" class="btn btn-ghost btn-sm">Ranking</A>
-                        </div>
-                    )}
-                    {discord.isEmbedded() && (
-                        <div class="flex justify-end">
-                            <A href="/ranking" class="link text-sm">Ranking</A>
-                        </div>
-                    )}
+                    <div class="flex flex-wrap gap-2 items-center">
+                        <button
+                            type="button"
+                            class="btn btn-primary btn-sm"
+                            disabled={busy()}
+                            onClick={() => {
+                                setAuthModalMode("login");
+                                setAuthModalOpen(true);
+                            }}
+                        >
+                            Zaloguj się
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            disabled={busy()}
+                            onClick={() => {
+                                setAuthModalMode("register");
+                                setAuthModalOpen(true);
+                            }}
+                        >
+                            Załóż konto
+                        </button>
+                        <A href="/ranking" class="btn btn-ghost btn-sm">Ranking</A>
+                    </div>
                 </div>
             )}
             {error() && <p class="text-sm text-wine">{error()}</p>}

@@ -24,7 +24,6 @@ pub struct User {
     pub avatar: Option<String>,
     pub email: Option<String>,
     pub password_hash: Option<String>,
-    pub discord_user_id: Option<String>,
     pub google_subject_id: Option<String>,
     pub has_passkey: bool,
 }
@@ -36,7 +35,6 @@ pub struct NewUser {
     pub avatar: Option<String>,
     pub email: Option<String>,
     pub password_hash: Option<String>,
-    pub discord_user_id: Option<String>,
     pub google_subject_id: Option<String>,
 }
 
@@ -147,8 +145,8 @@ const MIGRATIONS: [(&str, &str); 2] = [
 /// How many games one page of the history has.
 pub const MATCHES_PAGE: i64 = 10;
 
-const USER: &str = r#"SELECT u."Id", u."DisplayName", u."Avatar", u."Email", u."PasswordHash", u."DiscordUserId",
-    u."GoogleSubjectId", EXISTS (SELECT 1 FROM "PasskeyCredentials" p WHERE p."UserId" = u."Id") AS "HasPasskey"
+const USER: &str = r#"SELECT u."Id", u."DisplayName", u."Avatar", u."Email", u."PasswordHash", u."GoogleSubjectId",
+    EXISTS (SELECT 1 FROM "PasskeyCredentials" p WHERE p."UserId" = u."Id") AS "HasPasskey"
     FROM "Users" u"#;
 
 /// Reads either a `postgres://` address or the `Host=..;Port=..` form used by .NET.
@@ -227,10 +225,6 @@ impl Db {
         sqlx::query_as(&format!(r#"{USER} WHERE u."Id" = $1"#)).bind(id).fetch_optional(&self.pool).await
     }
 
-    pub async fn user_by_discord(&self, id: &str) -> Result<Option<User>> {
-        self.user_where(r#"u."DiscordUserId" = $1"#, id).await
-    }
-
     pub async fn user_by_google(&self, sub: &str) -> Result<Option<User>> {
         self.user_where(r#"u."GoogleSubjectId" = $1"#, sub).await
     }
@@ -260,15 +254,14 @@ impl Db {
     pub async fn add_user(&self, user: &NewUser, passkey: Option<&NewPasskey>) -> Result<()> {
         let mut tx = self.pool.begin().await?;
         sqlx::query(
-            r#"INSERT INTO "Users" ("Id", "DisplayName", "Avatar", "Email", "PasswordHash", "DiscordUserId",
-               "GoogleSubjectId", "CreatedAt") VALUES ($1, $2, $3, $4, $5, $6, $7, now())"#,
+            r#"INSERT INTO "Users" ("Id", "DisplayName", "Avatar", "Email", "PasswordHash", "GoogleSubjectId",
+               "CreatedAt") VALUES ($1, $2, $3, $4, $5, $6, now())"#,
         )
         .bind(user.id)
         .bind(&user.display_name)
         .bind(&user.avatar)
         .bind(&user.email)
         .bind(&user.password_hash)
-        .bind(&user.discord_user_id)
         .bind(&user.google_subject_id)
         .execute(&mut *tx)
         .await?;
@@ -282,14 +275,13 @@ impl Db {
     pub async fn save_user(&self, user: &User) -> Result<()> {
         sqlx::query(
             r#"UPDATE "Users" SET "DisplayName" = $2, "Avatar" = $3, "Email" = $4, "PasswordHash" = $5,
-               "DiscordUserId" = $6, "GoogleSubjectId" = $7 WHERE "Id" = $1"#,
+               "GoogleSubjectId" = $6 WHERE "Id" = $1"#,
         )
         .bind(user.id)
         .bind(&user.display_name)
         .bind(&user.avatar)
         .bind(&user.email)
         .bind(&user.password_hash)
-        .bind(&user.discord_user_id)
         .bind(&user.google_subject_id)
         .execute(&self.pool)
         .await?;

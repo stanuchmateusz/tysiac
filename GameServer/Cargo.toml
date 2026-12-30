@@ -37,7 +37,6 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "derive", "tls-rustls-ring-webpki", "postgres", "uuid", "chrono"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "net", "fs"] }
-tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
 tower-http = { version = "0.6", features = ["cors"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -55,3 +54,4 @@ opt-level = 1
 
 [dev-dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["cookies", "json"] }
+tokio-tungstenite = "0.26"

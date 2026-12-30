@@ -292,39 +292,3 @@ async fn a_client_that_stops_reading_is_dropped() {
     }
     tokio::time::timeout(Duration::from_secs(1), ala.inbox.closed.notified()).await.expect("told to close");
 }
-
-#[tokio::test]
-async fn discord_channel_lobbies() {
-    use tysiac::discord_bot::answer;
-    let hub = hub();
-    let command = |name: &str, user: &str, options: Value| {
-        let options = json!([{"name": name, "options": options}]);
-        json!({"channel_id": "77", "member": {"user": {"id": user}}, "data": {"name": "lobby", "options": options}})
-    };
-    let run = |name: &str, user: &str| answer(&hub, &command(name, user, json!([])));
-    let (mut host, mut guest) = (Client::new(&hub, "host"), Client::new(&hub, "guest"));
-
-    assert!(run("join", "guest").text.contains("/lobby create"));
-    let created = run("create", "host");
-    assert!(!created.private);
-    let code = created.text.split("**").nth(1).unwrap().to_owned();
-    assert!(run("create", "guest").text.contains(&code));
-    let join = |name: &str| json!(["77", name, null]);
-    let refused = Err("Not authorized to join this Discord lobby".into());
-    assert_eq!(guest.call("JoinDiscordChannelLobby", join("Gosc")).await, refused);
-    run("join", "guest");
-    let refused = Err("Host must join first to create the lobby".into());
-    assert_eq!(guest.call("JoinDiscordChannelLobby", join("Gosc")).await, refused);
-    assert!(run("info", "guest").text.contains("oczekiwanie na Activity"));
-    host.ok("JoinDiscordChannelLobby", join("Host")).await;
-    assert_eq!(host.event("RoomCreated").await, code);
-    guest.ok("JoinDiscordChannelLobby", join("Gosc")).await;
-    assert_eq!(guest.event("RoomJoined").await, code);
-
-    let invited = answer(&hub, &command("invite", "host", json!([{"name": "user", "value": "9"}])));
-    assert!(invited.text.contains("Zaproszono 1 graczy") && invited.text.contains("<@9>"));
-    assert!(run("info", "guest").text.contains("Zaproszeni: 3"));
-    assert!(run("close", "guest").text.contains("Tylko host"));
-    assert!(run("close", "host").text.contains("zostało zamknięte"));
-    assert!(run("list", "x").text.contains("Brak publicznych lobby"));
-}

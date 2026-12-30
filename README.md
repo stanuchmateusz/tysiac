@@ -62,18 +62,6 @@ GAME_LOG_ENABLED=true
 
 Backend appends JSONL events (`decision`, `trick_end`, `round_end`, `game_end`, …) with full oracle state (all hands, table, bids, legal actions). Host path is `./game-logs` by default — useful later for imitation learning / RL.
 
-## Discord Activity
-Set in root `.env`:
-* `DOMAIN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`
-* optional: `DISCORD_BOT_TOKEN`
-
-### Discord developer portal
-* Embedded app URL: `https://your.domain.com`
-* OAuth2 redirect URL: `https://your.domain.com/` (or your `DISCORD_REDIRECT_URI`)
-
-### API
-* `POST /api/token` — Discord OAuth2 code → access token
-
 ## Without Docker
 ```bash
 docker compose up -d db              # or any PostgreSQL

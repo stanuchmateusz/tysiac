@@ -16,13 +16,13 @@ export const GameService = {
     currentUserId: null as string | null,
 
     /** Prepares a connection for this player. Keeps the current one while it is in use. */
-    initConnection(userId?: string) {
-        const resolvedUserId = userId ?? getCookie(userIdCookieName);
+    initConnection() {
+        const userId = getCookie(userIdCookieName);
         if (this.connection) {
-            if (this.connection.state !== "Disconnected" || this.currentUserId === resolvedUserId) return;
+            if (this.connection.state !== "Disconnected" || this.currentUserId === userId) return;
         }
-        this.connection = new Connection(url, resolvedUserId);
-        this.currentUserId = resolvedUserId;
+        this.connection = new Connection(url, userId);
+        this.currentUserId = userId;
     },
     getConnectionState() {
         return this.connection?.state ?? "Disconnected";
@@ -36,8 +36,6 @@ export const GameService = {
 
     joinRoom: (roomCode: string, nickname: string, password?: string) =>
         call("JoinRoom", roomCode, nickname, getSelectedAvatar(), password ?? null),
-    joinDiscordChannelLobby: (channelId: string, nickname: string) =>
-        call("JoinDiscordChannelLobby", channelId, nickname, getSelectedAvatar()),
     createRoom: (nickname: string, isPublic: boolean = true, password?: string) =>
         call("CreateRoom", nickname, isPublic, getSelectedAvatar(), password ?? null),
     getPublicLobbies: () => call<PublicLobbySummary[]>("GetPublicLobbies"),

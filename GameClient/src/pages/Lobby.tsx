@@ -10,14 +10,12 @@ import { setCookie, userIdCookieName } from "../utils/Cookies";
 import OptionsButton from "../components/OptionButton";
 import { notify } from "../utils/notifications";
 import CardComponent from "../components/CardComponent";
-import { useDiscordLayout } from "../hooks/useDiscordLayout";
 import Avatar from "../components/Avatar";
 
 const ignore = (error: unknown) => console.error("Lobby request failed:", error);
 
 const Lobby = () => {
     const navigate = useNavigate();
-    const discord = useDiscordLayout();
     // --- Cooldown states ---
     const [teamCooldown, setTeamCooldown] = createSignal(false);
 
@@ -262,10 +260,10 @@ const Lobby = () => {
     return (
         <>
             <OptionsButton showOptions={() => setShowOptions(true)} />
-            <div class={`w-full max-w-6xl mx-auto flex flex-col gap-4 ${discord.isCompact() ? "p-2" : "min-h-screen p-3 sm:p-6"}`}>
+            <div class="w-full max-w-6xl mx-auto flex flex-col gap-4 min-h-screen p-3 sm:p-6">
                 <header class="panel px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-baseline gap-3">
-                        <h1 class={`title ${discord.isCompact() ? "text-2xl" : "text-3xl"} text-ink`}>Lobby</h1>
+                        <h1 class="title text-3xl text-ink">Lobby</h1>
                         <span class="chip">{isStandardMode() ? "Klasyczny" : "Siadany"}</span>
                         {lobbyContext()?.hasPassword && (
                             <span class="chip flex items-center gap-1 border-wine/40 text-wine" title="Pokój chroniony hasłem">
@@ -301,7 +299,7 @@ const Lobby = () => {
                     </div>
                 </header>
 
-                <div class={`grid gap-4 ${discord.isCompact() ? "" : "md:grid-cols-[minmax(0,1fr)_20rem]"} items-start`}>
+                <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem] items-start">
                     <div class="flex flex-col gap-4 min-w-0">
                         <section class="panel p-4 sm:p-5">
                             {isStandardMode() ? (
@@ -416,18 +414,16 @@ const Lobby = () => {
                             settings={gameSettings()}
                         />
 
-                        {!discord.isCompact() && (
-                            <section class="panel p-4">
-                                <h2 class="title text-lg text-ink">Podgląd kart</h2>
-                                <p class="text-xs text-ink-muted mb-3">Talię i rozmiar kart zmienisz w ustawieniach.</p>
-                                <div class="felt-bg rounded p-4 grid grid-cols-2 gap-3 justify-items-center">
-                                    <CardComponent card={{ rank: 1, suit: 3, shortName: 'AS', points: 10 }} />
-                                    <CardComponent card={{ rank: 2, suit: 2, shortName: 'KH', points: 2 }} />
-                                    <CardComponent card={{ rank: 3, suit: 1, shortName: 'QC', points: 3 }} />
-                                    <CardComponent card={{ rank: 4, suit: 4, shortName: '10D', points: 1 }} />
-                                </div>
-                            </section>
-                        )}
+                        <section class="panel p-4">
+                            <h2 class="title text-lg text-ink">Podgląd kart</h2>
+                            <p class="text-xs text-ink-muted mb-3">Talię i rozmiar kart zmienisz w ustawieniach.</p>
+                            <div class="felt-bg rounded p-4 grid grid-cols-2 gap-3 justify-items-center">
+                                <CardComponent card={{ rank: 1, suit: 3, shortName: 'AS', points: 10 }} />
+                                <CardComponent card={{ rank: 2, suit: 2, shortName: 'KH', points: 2 }} />
+                                <CardComponent card={{ rank: 3, suit: 1, shortName: 'QC', points: 3 }} />
+                                <CardComponent card={{ rank: 4, suit: 4, shortName: '10D', points: 1 }} />
+                            </div>
+                        </section>
                     </aside>
                 </div>
             </div>

@@ -1,6 +1,6 @@
 //! A room before its game starts.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
@@ -310,67 +310,6 @@ pub fn check_password(password: Option<&str>) -> Result<(), RuleError> {
 pub fn room_code(rng: &mut fastrand::Rng) -> String {
     const CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     (0..8).map(|_| CHARS[rng.usize(..CHARS.len())] as char).collect()
-}
-
-/// Lobbies opened from a Discord channel, by channel id. The room itself appears when the host joins.
-#[derive(Default)]
-pub struct DiscordLobbies {
-    by_channel: HashMap<String, DiscordLobby>,
-}
-
-#[derive(Clone)]
-pub struct DiscordLobby {
-    pub room_code: String,
-    pub host: String,
-    pub invited: HashSet<String>,
-    pub created_at: i64,
-}
-
-impl DiscordLobby {
-    pub fn may_join(&self, user: &str) -> bool {
-        self.host == user || self.invited.contains(user)
-    }
-}
-
-impl DiscordLobbies {
-    /// `Err` holds the code of the lobby this channel already has.
-    pub fn create(&mut self, channel: &str, host: &str, code: String) -> Result<(), String> {
-        if let Some(existing) = self.by_channel.get(channel) {
-            return Err(existing.room_code.clone());
-        }
-        let invited = HashSet::from([host.to_owned()]);
-        let lobby = DiscordLobby {
-            room_code: code,
-            host: host.to_owned(),
-            invited,
-            created_at: chrono::Utc::now().timestamp(),
-        };
-        self.by_channel.insert(channel.to_owned(), lobby);
-        Ok(())
-    }
-
-    pub fn get(&self, channel: &str) -> Option<&DiscordLobby> {
-        self.by_channel.get(channel)
-    }
-
-    pub fn uses_code(&self, code: &str) -> bool {
-        self.by_channel.values().any(|l| l.room_code == code)
-    }
-
-    pub fn invite(&mut self, channel: &str, users: impl IntoIterator<Item = String>) -> usize {
-        let Some(lobby) = self.by_channel.get_mut(channel) else { return 0 };
-        users.into_iter().filter(|user| lobby.invited.insert(user.clone())).count()
-    }
-
-    /// Only the host can close it.
-    pub fn close(&mut self, channel: &str, user: &str) -> bool {
-        let is_host = self.by_channel.get(channel).is_some_and(|l| l.host == user);
-        is_host && self.by_channel.remove(channel).is_some()
-    }
-
-    pub fn close_room(&mut self, code: &str) {
-        self.by_channel.retain(|_, l| l.room_code != code);
-    }
 }
 
 #[cfg(test)]

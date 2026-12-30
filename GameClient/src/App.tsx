@@ -1,7 +1,6 @@
 import { Route, Router, type RouteSectionProps } from "@solidjs/router";
 import { lazy, Suspense } from "solid-js";
 import Notifications from "./components/modals/Notifications";
-import { useDiscordLayout } from "./hooks/useDiscordLayout";
 import Home from "./pages/Home";
 
 const Lobby = lazy(() => import("./pages/Lobby"));
@@ -28,17 +27,14 @@ const preloadGame = () => {
 if ("requestIdleCallback" in window) window.requestIdleCallback(preloadGame, { timeout: 3000 });
 else setTimeout(preloadGame, 1500);
 
-const Shell = (props: RouteSectionProps) => {
-    const { isEmbedded } = useDiscordLayout();
-    return (
-        <>
-            <Notifications />
-            <div class={`felt-bg flex flex-col items-center justify-center ${isEmbedded() ? "min-h-0 h-full overflow-auto" : "min-h-screen"}`}>
-                <Suspense>{props.children}</Suspense>
-            </div>
-        </>
-    );
-};
+const Shell = (props: RouteSectionProps) => (
+    <>
+        <Notifications />
+        <div class="felt-bg flex flex-col items-center justify-center min-h-screen">
+            <Suspense>{props.children}</Suspense>
+        </div>
+    </>
+);
 
 const App = () => (
     <Router root={Shell}>

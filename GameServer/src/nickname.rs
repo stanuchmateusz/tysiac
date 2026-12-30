@@ -10,7 +10,7 @@ pub fn is_valid(nickname: &str) -> bool {
     (3..=25).contains(&nickname.chars().count()) && nickname.chars().all(allowed)
 }
 
-/// Makes a valid nickname out of a name from Discord or Google.
+/// Makes a valid nickname out of a name from Google.
 pub fn from_external(raw: &str) -> String {
     let cut = |text: &str| text.chars().take(25).collect::<String>().trim().to_owned();
     let cleaned: String = raw.chars().filter(|c| allowed(*c)).collect();

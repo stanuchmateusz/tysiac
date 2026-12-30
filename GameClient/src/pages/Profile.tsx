@@ -2,7 +2,6 @@ import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { A, useNavigate } from "@solidjs/router";
 import {
     FaGoogle,
-    FaDiscord,
     FaKey,
     FaLock,
     FaUser,
@@ -321,7 +320,7 @@ const ProfilePage = () => {
                             <p class="text-xs sm:text-sm text-ink-muted mt-0.5">
                                 {profile()?.avatar ? (
                                     profile()!.avatar!.startsWith("http://") || profile()!.avatar!.startsWith("https://")
-                                        ? (profile()!.googleLinked ? "Awatar z konta Google" : profile()!.discordLinked ? "Awatar z konta Discord" : "Awatar zewnętrzny")
+                                        ? (profile()!.googleLinked ? "Awatar z konta Google" : "Awatar zewnętrzny")
                                         : `Wybrany zwierzak: ${AVATARS.find((a) => a.id === profile()!.avatar)?.label ?? profile()!.avatar}`
                                 ) : (
                                     "Brak ustawionego awatara"
@@ -515,14 +514,6 @@ const ProfilePage = () => {
                                         <span>Połącz z Google</span>
                                     </button>
                                 )}
-                            </div>
-
-                            {/* Discord */}
-                            <div class="p-3 rounded border border-paper-edge/60 bg-paper-2 flex flex-wrap items-center justify-between gap-2">
-                                <span class="flex items-center gap-2 text-ink font-medium">
-                                    <FaDiscord class="text-[#5865F2]" />
-                                    <span>Konto Discord: {profile()!.discordLinked ? "Połączone" : "Brak powiązania"}</span>
-                                </span>
                             </div>
 
                             {/* Passkey */}

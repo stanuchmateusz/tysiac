@@ -33,9 +33,9 @@ const Privacy = () => {
                 <li><strong>Pseudonim:</strong> unikalna nazwa konta wyświetlana w grze i w tabeli rankingu,</li>
                 <li><strong>Adres e-mail:</strong> opcjonalnie podawany przy rejestracji tradycyjnej lub pobierany z konta Google (jeśli wyrażono zgodę),</li>
                 <li><strong>Hasło:</strong> przechowywane wyłącznie w postaci bezpiecznego skrótu kryptograficznego (hasła w tekście jawnym nigdy nie są zapisywane),</li>
-                <li><strong>Logowanie przez Google / Discord:</strong> identyfikator tożsamości u dostawcy (Google Subject ID, Discord User ID) oraz adres zdjęcia profilowego,</li>
+                <li><strong>Logowanie przez Google:</strong> identyfikator konta Google (Google Subject ID) oraz adres zdjęcia profilowego,</li>
                 <li><strong>Klucze dostępu (Passkeys / WebAuthn):</strong> identyfikator poświadczenia i klucz publiczny. Dane biometryczne (odcisk palca, skan twarzy) pozostają wyłącznie w bezpiecznej enklawie Twojego urządzenia i nigdy nie są przesyłane na nasz serwer,</li>
-                <li><strong>Awatar gracza:</strong> zewnętrzny adres URL zdjęcia (z konta Google lub Discord) bądź identyfikator wybranego predefiniowanego zwierzaka,</li>
+                <li><strong>Awatar gracza:</strong> zewnętrzny adres URL zdjęcia (z konta Google) bądź identyfikator wybranego predefiniowanego zwierzaka,</li>
                 <li><strong>Historia i statystyki gier:</strong> historia ukończonych partii, liczba zwycięstw, zdobyte punkty oraz pozycje w rankingu powiązane z kontem.</li>
             </ul>
 
@@ -46,7 +46,7 @@ const Privacy = () => {
             <ul>
                 <li><strong>Świadczenie usługi Gry i utrzymanie konta (art. 6 ust. 1 lit. b RODO):</strong> umożliwienie rozgrywki wieloosobowej w czasie rzeczywistym, logowanie, zapamiętywanie postępów i statystyk.</li>
                 <li><strong>Prawnie uzasadniony interes Administratora (art. 6 ust. 1 lit. f RODO):</strong> zapewnienie stabilności i bezpieczeństwa infrastruktury, wykrywanie oszustw i nadużyć (anti-cheat), obsługa zapytań użytkowników.</li>
-                <li><strong>Zgoda użytkownika (art. 6 ust. 1 lit. a RODO):</strong> w przypadku powiązania zewnętrznych kont społecznościowych (Google, Discord).</li>
+                <li><strong>Zgoda użytkownika (art. 6 ust. 1 lit. a RODO):</strong> w przypadku powiązania konta Google.</li>
             </ul>
 
             <h2>4. Zarządzanie awatarem i wizerunkiem w Grze</h2>
@@ -54,7 +54,7 @@ const Privacy = () => {
                 Użytkownik ma pełną swobodę decydowania o swoim awatarze. W panelu <A href="/profile" class="link">Profilu</A> można w każdej chwili:
             </p>
             <ul>
-                <li>Zastąpić awatar z Google lub Discorda wybranym zwierzakiem z dostępnej galerii,</li>
+                <li>Zastąpić awatar z Google wybranym zwierzakiem z dostępnej galerii,</li>
                 <li>Trwale usunąć awatar (wówczas przy stole wyświetlana jest grafika domyślna lub inicjał).</li>
             </ul>
 
@@ -68,14 +68,14 @@ const Privacy = () => {
             <ul>
                 <li>W zakładce <A href="/profile" class="link">Profil gracza</A> dostępna jest dedykowana sekcja <em>"Strefa niebezpieczna — Usuwanie konta"</em>.</li>
                 <li>Kliknięcie przycisku <strong>Usuń konto</strong> i potwierdzenie decyzji powoduje natychmiastowe i bezpowrotne skasowanie Twojego konta z bazy danych serwera.</li>
-                <li>Wraz z kontem bezpowrotnie kasowane są: adres e-mail, hasło, klucze passkey, powiązania z Google i Discordem oraz awatar.</li>
+                <li>Wraz z kontem bezpowrotnie kasowane są: adres e-mail, hasło, klucze passkey, powiązanie z Google oraz awatar.</li>
                 <li>Wpisy dotyczące Twojego udziału w historycznych meczach zostają trwale zanonimizowane (identyfikator konta zostaje usunięty), co pozwala zachować spójność historii rozgrywek dla pozostałych uczestników stołu bez powiązania z Twoją tożsamością.</li>
             </ul>
 
             <h2>6. Odbiorcy danych i transfer poza EOG</h2>
             <p>
                 Dane osobowe nie są sprzedawane ani przekazywane podmiotom marketingowym. Dane mogą być powierzane jedynie podmiotom świadczącym usługi hostingowe i serwerowe niezbędne do utrzymania Gry.
-                W przypadku korzystania z logowania przez Google lub Discord, uwierzytelnianie odbywa się zgodnie z politykami prywatności tych dostawców.
+                W przypadku korzystania z logowania przez Google uwierzytelnianie odbywa się zgodnie z polityką prywatności Google.
             </p>
 
             <h2>7. Prawa użytkownika</h2>

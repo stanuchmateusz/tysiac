@@ -1,4 +1,4 @@
-//! Signing in with Google and Discord.
+//! Signing in with Google.
 
 use reqwest::Client;
 use serde::Deserialize;
@@ -8,7 +8,7 @@ use crate::config::Config;
 use crate::db::{Db, NewUser, Result, User};
 use crate::nickname;
 
-/// A person as Google or Discord describes them.
+/// A person as Google describes them.
 #[derive(Debug, Clone, Default)]
 pub struct Identity {
     pub id: String,
@@ -20,7 +20,7 @@ pub struct Identity {
 #[derive(Debug)]
 pub enum Linked {
     User(User),
-    /// This Google or Discord account belongs to another profile.
+    /// This Google account belongs to another profile.
     Conflict,
     /// The logged in account no longer exists.
     NoAccount,
@@ -48,13 +48,6 @@ struct GoogleUser {
 struct GoogleTokens {
     access_token: Option<String>,
     id_token: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct DiscordUser {
-    id: Option<String>,
-    username: Option<String>,
-    avatar: Option<String>,
 }
 
 fn filled(value: &Option<String>) -> Option<&str> {
@@ -115,49 +108,6 @@ fn google_user(user: GoogleUser) -> Option<Identity> {
         email: filled(&user.email).map(|e| e.trim().to_lowercase()),
         avatar: user.picture,
     })
-}
-
-pub async fn discord_identity(http: &Client, token: &str) -> Option<Identity> {
-    if token.trim().is_empty() {
-        return None;
-    }
-    let user: DiscordUser = fetch(http.get("https://discord.com/api/users/@me").bearer_auth(token)).await?;
-    let id = filled(&user.id)?.to_owned();
-    let avatar = filled(&user.avatar).map(|a| format!("https://cdn.discordapp.com/avatars/{id}/{a}.png"));
-    Some(Identity { id, name: user.username, email: None, avatar })
-}
-
-/// Logs in with Discord, or links it to the account that is already logged in.
-pub async fn link_discord(db: &Db, identity: Identity, current: Option<Uuid>) -> Result<Linked> {
-    let existing = db.user_by_discord(&identity.id).await?;
-    if let Some(current) = current {
-        let Some(mut user) = db.user(current).await? else { return Ok(Linked::NoAccount) };
-        match existing {
-            Some(other) if other.id != user.id => return Ok(Linked::Conflict),
-            Some(_) => {}
-            None => {
-                user.discord_user_id = Some(identity.id);
-                user.avatar = user.avatar.filter(|a| !a.is_empty()).or(identity.avatar);
-                db.save_user(&user).await?;
-            }
-        }
-        return Ok(Linked::User(user));
-    }
-    if let Some(mut user) = existing {
-        if identity.avatar.is_some() && user.avatar != identity.avatar {
-            user.avatar = identity.avatar;
-            db.save_user(&user).await?;
-        }
-        return Ok(Linked::User(user));
-    }
-    let user = NewUser {
-        id: Uuid::new_v4(),
-        display_name: nickname::from_external(identity.name.as_deref().unwrap_or("")),
-        avatar: identity.avatar,
-        discord_user_id: Some(identity.id),
-        ..Default::default()
-    };
-    created(db, user).await
 }
 
 /// Logs in with Google, or links it to the account that is already logged in.

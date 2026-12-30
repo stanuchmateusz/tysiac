@@ -136,7 +136,6 @@ struct Profile<'a> {
     display_name: &'a str,
     email: Option<&'a str>,
     avatar: Option<&'a str>,
-    discord_linked: bool,
     google_linked: bool,
     has_passkey: bool,
     has_password: bool,
@@ -148,7 +147,6 @@ fn profile(user: &User) -> Response {
         display_name: &user.display_name,
         email: user.email.as_deref(),
         avatar: user.avatar.as_deref(),
-        discord_linked: user.discord_user_id.is_some(),
         google_linked: user.google_subject_id.is_some(),
         has_passkey: user.has_passkey,
         has_password: user.password_hash.is_some(),
@@ -161,20 +159,11 @@ fn is_https(headers: &HeaderMap) -> bool {
     proto.is_some_and(|p| p.split(',').next().is_some_and(|p| p.trim().eq_ignore_ascii_case("https")))
 }
 
-/// Discord serves Activities in a frame, from its own domain.
-fn is_discord(headers: &HeaderMap) -> bool {
-    let page = headers.get(header::ORIGIN).or(headers.get(header::REFERER)).and_then(|v| v.to_str().ok());
-    let url = page.and_then(|page| url::Url::parse(page).ok());
-    url.is_some_and(|url| url.host_str().is_some_and(|host| host.ends_with(".discordsays.com")))
-}
-
 /// The profile together with a fresh login cookie.
 fn signed_in(app: &App, headers: &HeaderMap, user: &User) -> Response {
-    let session = Session { user: user.id, discord_id: user.discord_user_id.clone(), issued: now() };
+    let session = Session { user: user.id, issued: now() };
     let mut response = profile(user);
-    response
-        .headers_mut()
-        .append(header::SET_COOKIE, app.sessions.cookie(&session, is_https(headers), is_discord(headers)));
+    response.headers_mut().append(header::SET_COOKIE, app.sessions.cookie(&session, is_https(headers)));
     response
 }
 
@@ -199,7 +188,6 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/auth/register/password", post(register_password))
         .route("/api/auth/login/password", post(login_password))
         .route("/api/auth/google", post(login_google))
-        .route("/api/auth/discord", post(login_discord))
         .route("/api/auth/register/options", post(register_options))
         .route("/api/auth/register", post(register))
         .route("/api/auth/login/options", post(login_options))
@@ -216,7 +204,6 @@ pub fn router(app: Arc<App>) -> Router {
 
     Router::new()
         .merge(private)
-        .route("/api/token", post(discord_token))
         .route("/api/GameData/skins", get(skins))
         .route("/api/GameData/skins/unlock", post(unlock_skin))
         .route("/api/GameData/skins/resolve", post(resolve_skins))
@@ -230,7 +217,7 @@ pub fn router(app: Arc<App>) -> Router {
 /// Keeps answers out of caches and renews the cookie of people who keep coming back.
 async fn keep_private(State(app): Shared, request: Request, next: Next) -> Response {
     let headers = request.headers();
-    let (session, https, embedded) = (session(&app, headers), is_https(headers), is_discord(headers));
+    let (session, https) = (session(&app, headers), is_https(headers));
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -239,7 +226,7 @@ async fn keep_private(State(app): Shared, request: Request, next: Next) -> Respo
         && !headers.contains_key(header::SET_COOKIE)
     {
         session.issued = now();
-        headers.append(header::SET_COOKIE, app.sessions.cookie(&session, https, embedded));
+        headers.append(header::SET_COOKIE, app.sessions.cookie(&session, https));
     }
     response
 }
@@ -247,14 +234,8 @@ async fn keep_private(State(app): Shared, request: Request, next: Next) -> Respo
 // --- accounts ---
 
 async fn auth_config(State(app): Shared) -> Response {
-    let (google, discord) = (app.config.get("GOOGLE_CLIENT_ID"), app.config.get("DISCORD_CLIENT_ID"));
-    Json(json!({
-        "googleClientId": google,
-        "discordClientId": discord,
-        "googleEnabled": google.is_some(),
-        "discordEnabled": discord.is_some(),
-    }))
-    .into_response()
+    let google = app.config.get("GOOGLE_CLIENT_ID");
+    Json(json!({"googleClientId": google, "googleEnabled": google.is_some()})).into_response()
 }
 
 const MIN_PASSWORD: usize = 6;
@@ -363,27 +344,6 @@ async fn login_google(
         Linked::User(user) => Ok(signed_in(&app, &headers, &user)),
         Linked::Conflict => Err(refuse(StatusCode::CONFLICT, "To konto Google jest już powiązane z innym profilem")),
         Linked::NoAccount => unauthorized("Nie udało się zweryfikować konta Google"),
-    }
-}
-
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase", default)]
-struct DiscordLogin {
-    access_token: String,
-}
-
-async fn login_discord(
-    State(app): Shared,
-    visitor: Visitor,
-    headers: HeaderMap,
-    Body(request): Body<DiscordLogin>,
-) -> Answer {
-    let invalid = || refuse(StatusCode::UNAUTHORIZED, "discord_token_invalid");
-    let identity = external::discord_identity(&app.http, &request.access_token).await.ok_or_else(invalid)?;
-    match external::link_discord(&app.db, identity, visitor.id()).await? {
-        Linked::User(user) => Ok(signed_in(&app, &headers, &user)),
-        Linked::Conflict => Err(refuse(StatusCode::CONFLICT, "discord_already_linked")),
-        Linked::NoAccount => Err(invalid()),
     }
 }
 
@@ -568,57 +528,7 @@ async fn ranking(State(app): Shared) -> Answer {
     Ok(Json(app.db.ranking().await?).into_response())
 }
 
-// --- Discord and card decks ---
-
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase", default)]
-struct DiscordCode {
-    code: String,
-    redirect_uri: Option<String>,
-}
-
-#[derive(Serialize, Deserialize)]
-struct DiscordToken {
-    access_token: String,
-    #[serde(default)]
-    expires_in: i64,
-    #[serde(default)]
-    token_type: String,
-    #[serde(default)]
-    scope: String,
-}
-
-/// Trades the code a Discord Activity got for an access token. Needs our secret, so the browser can't.
-async fn discord_token(State(app): Shared, Body(request): Body<DiscordCode>) -> Answer {
-    if request.code.trim().is_empty() {
-        return Err(bad_request("missing_code"));
-    }
-    let (Some(id), Some(secret)) = (app.config.get("DISCORD_CLIENT_ID"), app.config.get("DISCORD_CLIENT_SECRET"))
-    else {
-        return Err(refuse(StatusCode::SERVICE_UNAVAILABLE, "discord_not_configured"));
-    };
-    let mut form = vec![
-        ("client_id", id),
-        ("client_secret", secret),
-        ("grant_type", "authorization_code"),
-        ("code", &request.code),
-    ];
-    let redirect = app.config.get("DISCORD_REDIRECT_URI").or(request.redirect_uri.as_deref());
-    form.extend(redirect.filter(|uri| !uri.is_empty()).map(|uri| ("redirect_uri", uri)));
-
-    let invalid = || refuse(StatusCode::BAD_GATEWAY, "discord_token_invalid");
-    let sent = app.http.post("https://discord.com/api/oauth2/token").form(&form).send().await;
-    let response = sent.map_err(|_| invalid())?;
-    let status = response.status();
-    let body = response.text().await.map_err(|_| invalid())?;
-    if !status.is_success() {
-        let status = StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
-        let error = json!({"error": "discord_token_exchange_failed", "details": body});
-        return Ok((status, Json(error)).into_response());
-    }
-    let token: DiscordToken = serde_json::from_str(&body).map_err(|_| invalid())?;
-    Ok(Json(token).into_response())
-}
+// --- card decks ---
 
 async fn skins(State(app): Shared) -> Json<Value> {
     let locked = app.skins.locked().map(|id| json!({"id": id, "locked": true}));
@@ -672,7 +582,7 @@ fn is_our_page(config: &Config, headers: &HeaderMap) -> bool {
     let Some(host) = url::Url::parse(origin).ok().and_then(|url| url.host_str().map(str::to_owned)) else {
         return false;
     };
-    is_discord(headers) || effective_host(headers).is_some_and(|h| h.eq_ignore_ascii_case(&host))
+    effective_host(headers).is_some_and(|h| h.eq_ignore_ascii_case(&host))
 }
 
 async fn game_hub(
@@ -692,7 +602,6 @@ async fn game_hub(
         false => Connection {
             id,
             account: visitor.id(),
-            discord_id: visitor.0.and_then(|s| s.discord_id),
             guest_id: query.user_id.filter(|id| !id.trim().is_empty() && id.len() <= 64),
         },
     };

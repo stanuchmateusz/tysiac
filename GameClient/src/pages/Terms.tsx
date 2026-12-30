@@ -28,7 +28,7 @@ const Terms = () => {
             <ul>
                 <li><strong>Hasło tradycyjne:</strong> rejestracja za pomocą unikalnego pseudonimu, hasła oraz opcjonalnego adresu e-mail.</li>
                 <li><strong>Klucze dostępu (Passkeys / WebAuthn):</strong> nowoczesne, bezhasłowe logowanie biometryczne lub sprzętowe oparte na standardzie FIDO2.</li>
-                <li><strong>Logowanie zewnętrzne (Google, Discord):</strong> logowanie za pośrednictwem zewnętrznych dostawców tożsamości z wykorzystaniem protokołów OAuth.</li>
+                <li><strong>Logowanie przez Google:</strong> logowanie kontem Google z wykorzystaniem protokołu OAuth.</li>
             </ul>
             <p>
                 Użytkownik jest odpowiedzialny za zachowanie poufności swoich danych dostępowych. Niedozwolone jest udostępnianie konta osobom trzecim
@@ -41,7 +41,7 @@ const Terms = () => {
                 Zabronione jest stosowanie pseudonimów o charakterze wulgarnym, obraźliwym, naruszającym prawa osób trzecich lub podszywających się pod Administratora bądź innych graczy.
             </p>
             <p>
-                Awatar może pochodzić z powiązanego konta zewnętrznego (Google, Discord) lub zostać wybrany z biblioteki predefiniowanych grafik zwierzaków.
+                Awatar może pochodzić z powiązanego konta Google lub zostać wybrany z biblioteki predefiniowanych grafik zwierzaków.
                 Użytkownik ma pełne prawo w dowolnym momencie zmienić swój awatar lub całkowicie go usunąć w ustawieniach profilu.
             </p>
 

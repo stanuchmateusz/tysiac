@@ -11,7 +11,6 @@ The server is Rust (axum, tokio, sqlx), the client is SolidJS (Vite, Tailwind). 
 4. `GameServer/src/http.rs`, `auth/`, `db.rs` (REST API, sign-in, accounts)
 5. `GameClient/src/services/Connection.ts` and `GameService.ts` (WebSocket client)
 6. `GameClient/src/App.tsx` (routes) and `pages/Table.tsx` (the game screen)
-7. `GameClient/src/services/DiscordActivityService.ts` (Discord embedded auth)
 
 `docs/ARCHITECTURE.md` describes the wire protocol and how state is shared between tasks.
 
@@ -36,30 +35,28 @@ All deploy settings live in the **repository root `.env`** (gitignored). None is
 
 In `.env.example`:
 - `ADMIN_TOKEN` — admin panel password; empty turns the panel off
-- `DOMAIN` — public address without `https://`; the Discord redirect address follows from it
+- `DOMAIN` — public address without `https://`
 - `COMPOSE_PROFILES=https` — also runs Caddy, which gets a certificate for `DOMAIN`
-- `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — empty turns the feature off
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — Google login; empty turns it off
 - `FRONTEND_PORT` (5173)
 - `SKIN_CODES` — `skinId:code,skinId:code`; listed custom decks stay hidden in settings until the shared code is entered (validated by backend, codes stored in browser localStorage)
 - `GAME_LOG_ENABLED` — JSONL trajectory dumps (oracle state + decisions) for replays, statistics and ML training
 - `AI_MODEL_ENABLED` — neural bots per game mode (`ml/README.md`); falls back to the heuristic bot
 
 Rarely needed:
-- `DISCORD_REDIRECT_URI` (default `https://DOMAIN/`), `DISCORD_GUILD_ID` (registers slash commands faster in dev), `GOOGLE_REDIRECT_URI`
+- `GOOGLE_REDIRECT_URI`
 - `BACKEND_PORT` (5224), `POSTGRES_PORT` (5432, localhost only), `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` (all `tysiac`; they count only when the database is first created)
 - `GAME_LOG_HOST_DIR`, `GAME_STATE_HOST_DIR`, `DATA_PROTECTION_HOST_DIR`, `POSTGRES_DATA_DIR`, `AI_MODEL_HOST_DIR` — host folders
 - `AI_MODEL_PATH_SIADANY`, `AI_MODEL_PATH_STANDARD`, `AI_MODEL_PATH`, `AI_MODEL_PHASES`
 - `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_NAME`, `WEBAUTHN_ORIGINS` — passkeys use the visited domain by default
 - `CORS_ORIGINS`, `AUTH_CROSS_SITE`, `RUST_LOG`, `BIND_ADDR`, `VITE_BACKEND_URL` (`/api`)
 
-Frontend `VITE_DISCORD_CLIENT_ID` / `VITE_DISCORD_REDIRECT_URI` are filled from the Discord fields when the image is built (`docker compose up` does it after a change). If client id is empty, Discord Activity features are disabled in the browser.
-
 Custom decks: folders under `GameClient/customs/`; `skins.json` is regenerated on frontend container start.
 
 ## Realtime API Contract (WebSocket at `/gameHub`)
 
 ### Client -> Server
-- Lobby: `CreateRoom`, `JoinRoom`, `JoinTeam`, `LeaveTeam`, `AddBots`, `KickPlayer`, `UpdateRoomSettings`, `StartRoom`, `GetLobbyContext`, `JoinDiscordChannelLobby`, `SetLobbyPassword`, `GetLobbyPassword`, `ShuffleTeams`
+- Lobby: `CreateRoom`, `JoinRoom`, `JoinTeam`, `LeaveTeam`, `AddBots`, `KickPlayer`, `UpdateRoomSettings`, `StartRoom`, `GetLobbyContext`, `SetLobbyPassword`, `GetLobbyPassword`, `ShuffleTeams`
 - Game: `StartGame`, `GetGameContext`, `PlaceBid`, `PassBid`, `GiveCard`, `PlayCard`, `LeaveGame`, `Rematch`, `VoteRematch`, `CancelRematchVote`, `GetRematchVote`
 
 ### Server -> Client
@@ -68,7 +65,6 @@ Custom decks: folders under `GameClient/customs/`; `skins.json` is regenerated o
 
 ## HTTP API (REST)
 
-- `POST /api/token` exchanges a Discord OAuth code for an access token.
 - `GET /api/GameData/skins` lists available card deck skins.
 
 ## Core Game Phases

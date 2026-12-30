@@ -6,7 +6,6 @@ use tysiac::auth::session::Sessions;
 use tysiac::bot::Policy;
 use tysiac::config::Config;
 use tysiac::db::{Db, parse_connection_string};
-use tysiac::discord_bot::Bot;
 use tysiac::http::{App, router};
 use tysiac::hub::{Hub, Services};
 use tysiac::persist::TableStore;
@@ -44,14 +43,6 @@ async fn main() -> anyhow::Result<()> {
         admin_token: config.get("ADMIN_TOKEN").or(dev(DEV_ADMIN_TOKEN)).map(str::to_owned),
         ..Default::default()
     });
-
-    match config.get("DISCORD_BOT_TOKEN") {
-        Some(token) => {
-            let guild = config.get("DISCORD_GUILD_ID").map(str::to_owned);
-            tokio::spawn(Bot { token: token.to_owned(), guild, hub: hub.clone(), http: http.clone() }.run());
-        }
-        None => tracing::info!("DISCORD_BOT_TOKEN is not set, the Discord bot is off"),
-    }
 
     let address = config.get("BIND_ADDR").unwrap_or("0.0.0.0:5224").to_owned();
     let app = Arc::new(App {
