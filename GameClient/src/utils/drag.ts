@@ -1,7 +1,7 @@
 import { createSignal, onCleanup } from "solid-js";
 import type { Card } from "../pages/Models";
 
-type Zone = { element: HTMLElement; enabled: () => boolean; onDrop: (card: Card) => void };
+type Zone = { element: HTMLElement; enabled: () => boolean; onDrop: (card: Card, from: DOMRect) => void };
 
 const zones = new Set<Zone>();
 const [dragged, setDragged] = createSignal<{ card: Card; x: number; y: number } | null>(null);
@@ -10,8 +10,8 @@ const [target, setTarget] = createSignal<Zone | null>(null);
 /** The card being dragged and how far it is from its place. */
 export { dragged };
 
-/** Makes an element accept cards. Returns whether a card is over it. */
-export function useDropZone(enabled: () => boolean, onDrop: (card: Card) => void) {
+/** Makes an element accept cards; `onDrop` also gets where the card was let go. Returns whether a card is over it. */
+export function useDropZone(enabled: () => boolean, onDrop: (card: Card, from: DOMRect) => void) {
     const [zone, setZone] = createSignal<Zone | null>(null);
     onCleanup(() => {
         const current = zone();
@@ -39,7 +39,8 @@ const overlap = (a: DOMRect, b: DOMRect) => {
 /** Handles `pointerdown` on a card. Works for mouse, pen and touch. */
 export function startDrag(event: PointerEvent & { currentTarget: HTMLElement }, card: Card) {
     if (event.button !== 0 || !event.isPrimary || dragged()) return;
-    const start = event.currentTarget.getBoundingClientRect();
+    const element = event.currentTarget;
+    const start = element.getBoundingClientRect();
     const candidates = [...zones]
         .filter((zone) => zone.enabled())
         .map((zone) => ({ zone, rect: zone.element.getBoundingClientRect() }));
@@ -60,13 +61,14 @@ export function startDrag(event: PointerEvent & { currentTarget: HTMLElement }, 
     };
     const finish = (drop: boolean) => {
         const zone = target();
+        const from = element.getBoundingClientRect();
         setTarget(null);
         setDragged(null);
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onCancel);
         window.removeEventListener("keydown", onKey);
-        if (drop && zone?.enabled()) zone.onDrop(card);
+        if (drop && zone?.enabled()) zone.onDrop(card, from);
     };
     const onUp = (up: PointerEvent) => up.pointerId === pointerId && finish(true);
     const onCancel = (cancel: PointerEvent) => cancel.pointerId === pointerId && finish(false);

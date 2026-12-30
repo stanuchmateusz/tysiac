@@ -5,6 +5,7 @@ import MusicService from "../services/MusicService";
 import type { Card, RematchVoteState, RoundSummary, UpdateContext } from "./Models";
 import { cardSortCookieName, getCookie } from "../utils/Cookies";
 import { canPlayCard, parseCardSort, sameCards, sortHand } from "../utils/CardUtils";
+import { rememberPlayed } from "../utils/cardFlight";
 import { dragged } from "../utils/drag";
 import { notify } from "../utils/notifications";
 import { watch } from "../utils/watch";
@@ -155,8 +156,9 @@ const Table = () => {
 
     const canPlayNow = (card: Card) => isMyTurnIn(PLAYING) && !!playable().get(card.shortName);
 
-    const playCard = (card: Card) => {
+    const playCard = (card: Card, from?: DOMRect) => {
         if (!canPlayNow(card)) return;
+        rememberPlayed(card, from);
         void send("PlayCard", "Nie udało się zagrać kartą. Spróbuj ponownie.", card.shortName);
         MusicService.playPlaceCard();
     };

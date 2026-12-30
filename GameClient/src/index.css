@@ -103,19 +103,3 @@ body,
     opacity: 1;
   }
 }
-
-@keyframes fly-card {
-  from {
-    transform: translate(0, 0) scale(1);
-    opacity: 1;
-  }
-
-  to {
-    transform: translate(var(--fly-x), var(--fly-y)) scale(0.7) rotate(10deg);
-    opacity: 0.7;
-  }
-}
-
-.animate-fly-card {
-  animation: fly-card 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}

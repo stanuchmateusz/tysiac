@@ -51,6 +51,7 @@ const PlayerPosition = (props: PlayerPositionProps) => {
         <div
             class={`absolute ${props.position} ${AREA[cardSize()] || AREA["m"]} flex flex-col items-center p-2 rounded-xl border-2 transition-all duration-150 ${zoneClass()}`}
             ref={zone.ref}
+            data-seat={props.player.connectionId}
             style={{
                 "pointer-events": props.isDropTargetActive ? "auto" : "none",
                 "z-index": props.isDropTargetActive ? 30 : "auto",

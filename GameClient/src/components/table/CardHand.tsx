@@ -55,7 +55,7 @@ export default function CardHand(props: CardHandProps) {
         return (
             <button
                 type="button"
-                data-hand-card=""
+                data-hand-card={shortName}
                 aria-pressed={selected() || undefined}
                 onPointerDown={(e) => canDrag() && startDrag(e, p.card)}
                 class={`relative touch-manipulation ${drag() ? "z-50" : selected() ? "z-20" : "z-10"}`}

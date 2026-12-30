@@ -1,5 +1,6 @@
-import { createMemo, For, type JSX } from "solid-js";
-import type { GameContext } from "../../pages/Models";
+import { createMemo, For, onMount, type JSX } from "solid-js";
+import type { Card, GameContext } from "../../pages/Models";
+import { flyToTable } from "../../utils/cardFlight";
 import CardComponent, { cardSize } from "../CardComponent";
 
 type TableCardsProps = {
@@ -36,16 +37,20 @@ const TableCards = (props: TableCardsProps) => {
         return ctx.gamePhase === 3 && current !== -1 ? (current - ctx.cardsOnTable.length + count) % count : 0;
     };
 
-    const style = (index: number): JSX.CSSProperties => {
+    const place = (index: number): [x: number, y: number, rotation: number] => {
         const slots = SLOTS[props.playerOrder.length] ?? SLOTS[4];
         const distance = 90 + (ADDITIONAL_OFFSET[cardSize()] ?? 0);
-        const place: Record<string, [x: number, y: number, rotation: number]> = {
+        const places: Record<string, [x: number, y: number, rotation: number]> = {
             bottom: [0, distance, 0],
             left: [-distance, 0, 90],
             top: [0, -distance, 180],
             right: [distance, 0, -90],
         };
-        const [x, y, rotation] = place[slots[(leaderIndex() + index) % slots.length]];
+        return places[slots[(leaderIndex() + index) % slots.length]];
+    };
+
+    const style = (index: number): JSX.CSSProperties => {
+        const [x, y, rotation] = place(index);
         return {
             position: "absolute",
             left: "50%",
@@ -55,10 +60,23 @@ const TableCards = (props: TableCardsProps) => {
         };
     };
 
-    return (
-        <For each={props.playerOrder.length ? props.gameCtx?.cardsOnTable : []}>
-            {(card, index) => <CardComponent card={card} style={style(index())} />}
-        </For>
-    );
+    /** What lies on the table and which card has just been thrown. Several new ones at once mean a jump, not a throw. */
+    const table = createMemo<{ cards: Card[]; thrown?: Card }>((before) => {
+        const cards = (props.playerOrder.length && props.gameCtx?.cardsOnTable) || [];
+        const isThrow = !!before && cards.length === before.cards.length + 1;
+        return { cards, thrown: isThrow ? cards[cards.length - 1] : undefined };
+    });
+
+    const TableCard = (p: { card: Card; index: number }) => {
+        let element!: HTMLImageElement;
+        onMount(() => {
+            if (table().thrown !== p.card) return;
+            const playerId = props.playerOrder[(leaderIndex() + p.index) % props.playerOrder.length];
+            flyToTable(element, p.card, playerId, place(p.index)[2]);
+        });
+        return <CardComponent ref={element} card={p.card} style={style(p.index)} />;
+    };
+
+    return <For each={table().cards}>{(card, index) => <TableCard card={card} index={index()} />}</For>;
 };
 export default TableCards;

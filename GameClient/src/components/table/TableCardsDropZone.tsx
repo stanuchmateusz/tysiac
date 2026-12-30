@@ -2,8 +2,8 @@ import { Show } from "solid-js";
 import type { Card } from "../../pages/Models";
 import { dragged, useDropZone } from "../../utils/drag";
 
-const TableCardsDropZone = (props: { allowDropping: boolean; onDrop: (card: Card) => void }) => {
-    const zone = useDropZone(() => props.allowDropping, (card) => props.onDrop(card));
+const TableCardsDropZone = (props: { allowDropping: boolean; onDrop: (card: Card, from: DOMRect) => void }) => {
+    const zone = useDropZone(() => props.allowDropping, (card, from) => props.onDrop(card, from));
     const active = () => !!dragged() && props.allowDropping;
 
     return (

@@ -44,6 +44,7 @@ export const preloadDeck = () => {
 };
 
 type CardProps = {
+    ref?: HTMLImageElement | ((element: HTMLImageElement) => void);
     card: Card;
     style?: JSX.CSSProperties;
     cardSizeRecord?: Record<string, string>;
@@ -56,6 +57,7 @@ const CardComponent = (props: CardProps) => {
     };
     return (
         <img
+            ref={props.ref}
             src={cardPath(props.card.shortName)}
             alt={`${CARD_RANKS[props.card.rank]} ${SUIT_ICONS[props.card.suit]}`}
             style={props.style}
