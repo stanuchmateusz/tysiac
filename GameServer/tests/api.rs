@@ -264,13 +264,37 @@ async fn ranking_and_history() {
     let names: Vec<&Value> = matches[1]["seats"].as_array().unwrap().iter().map(|s| &s["nickname"]).collect();
     assert_eq!(names, ["Ala", "Gosc", "BOT Ewa"]);
 
+    // Older games come in pages, without gaps or repeats, even when they ended at the same moment.
+    for n in 3..=23 {
+        server.db.record_match(&game(&format!("g{n}"), 300)).await.unwrap();
+    }
+    let mut raw = server.options.connect().await.unwrap();
+    raw.execute(r#"UPDATE "FinishedGames" SET "EndedAt" = now() WHERE "GameId" IN ('g12', 'g13', 'g14', 'g15')"#)
+        .await
+        .unwrap();
+    let (mut seen, mut sizes, mut path) = (Vec::new(), Vec::new(), "/api/me/matches".to_owned());
+    loop {
+        let page = server.get(&path).await.1;
+        let page = page.as_array().unwrap();
+        sizes.push(page.len());
+        let Some(last) = page.last() else { break };
+        assert!(page.iter().all(|m| m["seats"].as_array().unwrap().len() == 3));
+        path = format!("/api/me/matches?before={}", last["gameId"].as_str().unwrap());
+        seen.extend(page.iter().map(|m| m["gameId"].as_str().unwrap().to_owned()));
+    }
+    assert_eq!(sizes, [10, 10, 3, 0]);
+    assert_eq!(seen.last().unwrap(), "g1");
+    seen.sort();
+    seen.dedup();
+    assert_eq!(seen.len(), 23);
+    assert_eq!(server.get("/api/me/matches?before=unknown").await.1, json!([]));
+
     // The game stays when the account goes.
     server.call(Method::DELETE, "/api/me", Value::Null).await;
     assert_eq!(server.get("/api/ranking").await.1, json!([]));
-    let mut raw = server.options.connect().await.unwrap();
     let seats: i64 =
         sqlx::query_scalar(r#"SELECT count(*) FROM "FinishedGameSeats""#).fetch_one(&mut raw).await.unwrap();
-    assert_eq!(seats, 6);
+    assert_eq!(seats, 69);
 }
 
 fn user(linked: Linked) -> tysiac::db::User {

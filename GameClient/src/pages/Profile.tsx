@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { A, useNavigate } from "@solidjs/router";
 import {
     FaGoogle,
@@ -9,9 +9,7 @@ import {
     FaEnvelope,
     FaCheckCircle,
     FaTrash,
-    FaExclamationTriangle,
-    FaPaw,
-    FaTimes
+    FaPaw
 } from "../components/icons";
 import AccountService, { type MyMatch, type Profile, type AuthConfig } from "../services/AccountService";
 import MusicService from "../services/MusicService";
@@ -19,10 +17,15 @@ import Avatar from "../components/Avatar";
 import AvatarPicker from "../components/AvatarPicker";
 import { AVATARS, isKnownAvatar, setSelectedAvatar } from "../utils/Avatars";
 
+/** Same as on the server. A shorter page is the last one. */
+const MATCHES_PAGE = 10;
+
 const ProfilePage = () => {
     const navigate = useNavigate();
     const [profile, setProfile] = createSignal<Profile | null>(null);
     const [matches, setMatches] = createSignal<MyMatch[]>([]);
+    const [allMatchesLoaded, setAllMatchesLoaded] = createSignal(false);
+    const [matchesFailed, setMatchesFailed] = createSignal(false);
     const [name, setName] = createSignal("");
     const [email, setEmail] = createSignal("");
     const [authConfig, setAuthConfig] = createSignal<AuthConfig | null>(null);
@@ -38,7 +41,6 @@ const ProfilePage = () => {
 
     // Delete account state
     const [showDeleteModal, setShowDeleteModal] = createSignal(false);
-    const [deleteConfirmNick, setDeleteConfirmNick] = createSignal("");
 
     const [statusMessage, setStatusMessage] = createSignal<string | null>(null);
     const [error, setError] = createSignal<string | null>(null);
@@ -54,7 +56,6 @@ const ProfilePage = () => {
                 setProfile(me);
                 setName(me.displayName);
                 setEmail(me.email || "");
-                return AccountService.getMatches().then(setMatches);
             })
             .catch((err: unknown) => setError(err instanceof Error ? err.message : "Nie udało się wczytać profilu"));
 
@@ -87,6 +88,45 @@ const ProfilePage = () => {
         window.addEventListener("message", handleMessage);
         onCleanup(() => window.removeEventListener("message", handleMessage));
     });
+
+    // --- history, loaded page by page while scrolling ---
+
+    let loadingMatches = false;
+    let watchEndOfList = () => {};
+
+    const loadMatches = async () => {
+        if (loadingMatches || allMatchesLoaded()) return;
+        loadingMatches = true;
+        setMatchesFailed(false);
+        try {
+            const page = await AccountService.getMatches(matches()[matches().length - 1]?.gameId);
+            setMatches((shown) => [...shown, ...page]);
+            if (page.length < MATCHES_PAGE) setAllMatchesLoaded(true);
+        } catch {
+            setMatchesFailed(true);
+        } finally {
+            loadingMatches = false;
+        }
+    };
+
+    /** Loads the next page each time the end of the list comes into view. */
+    const loadWhenVisible = (element: HTMLElement) => {
+        const observer = new IntersectionObserver(async (entries) => {
+            if (!entries.some((entry) => entry.isIntersecting)) return;
+            await loadMatches();
+            if (!matchesFailed()) watchEndOfList();
+        });
+        // On a tall screen the end may stay in view after a page, and only a fresh observation reports that.
+        watchEndOfList = () => {
+            observer.disconnect();
+            if (!allMatchesLoaded()) observer.observe(element);
+        };
+        watchEndOfList();
+        onCleanup(() => {
+            watchEndOfList = () => {};
+            observer.disconnect();
+        });
+    };
 
     const saveDetails = async () => {
         setBusy(true);
@@ -219,10 +259,6 @@ const ProfilePage = () => {
     };
 
     const handleDeleteAccount = async () => {
-        if (!profile() || deleteConfirmNick().trim() !== profile()!.displayName) {
-            setError("Wpisz poprawny pseudonim, aby potwierdzić usunięcie konta");
-            return;
-        }
         setBusy(true);
         setError(null);
         try {
@@ -506,40 +542,28 @@ const ProfilePage = () => {
                             </div>
                         </div>
 
-                        {/* Strefa niebezpieczna - Usuwanie konta */}
-                        <hr class="rule my-8" />
-                        <div class="p-4 sm:p-5 rounded-lg border border-wine/40 bg-wine/5 flex flex-col gap-3">
-                            <div class="flex items-center gap-2 text-wine font-semibold text-lg">
-                                <FaExclamationTriangle />
-                                <span>Strefa niebezpieczna — Usuwanie konta</span>
-                            </div>
-                            <p class="text-sm text-ink-soft leading-relaxed">
-                                Trwałe usunięcie konta spowoduje bezpowrotne skasowanie Twojego profilu, adresu e-mail, hasła, kluczy dostępu (Passkeys) oraz odłączenie kont zewnętrznych (Google, Discord). Twoja historia rozgrywek zostanie trwale zanonimizowana zgodnie z art. 17 RODO (prawo do bycia zapomnianym). Tej operacji nie można cofnąć.
-                            </p>
-                            <div class="pt-2">
-                                <button
-                                    type="button"
-                                    class="btn btn-sm bg-wine text-white hover:bg-wine/90 border-transparent flex items-center gap-2 font-medium"
-                                    disabled={busy()}
-                                    onClick={() => {
-                                        setDeleteConfirmNick("");
-                                        setShowDeleteModal(true);
-                                        MusicService.playClick();
-                                    }}
-                                >
-                                    <FaTrash size={13} />
-                                    <span>Usuń konto</span>
-                                </button>
-                            </div>
+                        <div class="mt-6 flex justify-end">
+                            <button
+                                type="button"
+                                class="btn btn-secondary btn-sm text-wine"
+                                disabled={busy()}
+                                onClick={() => {
+                                    setShowDeleteModal(true);
+                                    MusicService.playClick();
+                                }}
+                            >
+                                <FaTrash size={12} />
+                                <span>Usuń konto</span>
+                            </button>
                         </div>
                     </>
                 )}
 
                 <hr class="rule my-6" />
-                <h2 class="text-xl text-ink mb-3 font-semibold">Ostatnie partie</h2>
-                {matches().length === 0 && <p class="text-ink-soft">Brak zakończonych partii na tym koncie.</p>}
+                <h2 class="text-xl text-ink mb-3 font-semibold">Historia gier</h2>
+                {allMatchesLoaded() && matches().length === 0 && <p class="text-ink-soft">Brak zakończonych partii na tym koncie.</p>}
                 <ul class="flex flex-col gap-3">
-                    {matches().map((match) => (
+                    <For each={matches()}>{(match) => (
                         <li class="text-sm text-ink-soft border-t border-paper-edge/40 pt-3">
                             <div class="flex flex-wrap justify-between gap-2">
                                 <span class="text-ink font-medium">{match.won ? "Wygrana" : "Przegrana"} · {match.finalScore} pkt</span>
@@ -549,8 +573,17 @@ const ProfilePage = () => {
                                 {match.gameMode} · {match.seats.map((seat) => seat.nickname).join(", ")}
                             </div>
                         </li>
-                    ))}
+                    )}</For>
                 </ul>
+                <Show when={profile() && !allMatchesLoaded()}>
+                    <div ref={loadWhenVisible} class="pt-4 text-center text-sm text-ink-muted">
+                        <Show when={matchesFailed()} fallback="Wczytywanie…">
+                            <button type="button" class="btn btn-secondary btn-sm" onClick={() => watchEndOfList()}>
+                                Nie udało się wczytać gier. Spróbuj ponownie
+                            </button>
+                        </Show>
+                    </div>
+                </Show>
             </article>
 
             {/* Modal potwierdzenia usunięcia konta */}
@@ -561,39 +594,10 @@ const ProfilePage = () => {
                         if (e.target === e.currentTarget && !busy()) setShowDeleteModal(false);
                     }}
                 >
-                    <div class="panel panel-framed w-full max-w-md p-6 sm:p-8 relative shadow-2xl animate-fade-in-fast border-2 border-wine">
-                        <button
-                            type="button"
-                            class="absolute top-4 right-4 text-ink-muted hover:text-ink transition-colors p-1"
-                            onClick={() => {
-                                if (!busy()) setShowDeleteModal(false);
-                            }}
-                            aria-label="Zamknij"
-                        >
-                            <FaTimes size={16} />
-                        </button>
-
-                        <div class="flex items-center gap-3 text-wine mb-3">
-                            <FaExclamationTriangle size={24} />
-                            <h2 class="text-xl font-bold text-ink">Potwierdź usunięcie konta</h2>
-                        </div>
-                        <p class="text-sm text-ink-soft leading-relaxed mb-4">
-                            Czy na pewno chcesz bezpowrotnie usunąć konto <strong class="text-ink">{profile()?.displayName}</strong>?
-                            Wszystkie Twoje poświadczenia, klucze dostępu i powiązania zostaną trwale skasowane.
-                        </p>
-                        <div class="mb-4">
-                            <label class="block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-1.5">
-                                Wpisz swój pseudonim (<span class="text-wine font-bold select-all">{profile()?.displayName}</span>), aby potwierdzić:
-                            </label>
-                            <input
-                                class="field"
-                                value={deleteConfirmNick()}
-                                onInput={(e) => setDeleteConfirmNick(e.target.value)}
-                                placeholder={profile()?.displayName}
-                                autofocus
-                            />
-                        </div>
-                        <div class="flex justify-end gap-3 pt-2">
+                    <div role="alertdialog" aria-modal="true" aria-labelledby="delete-title" class="panel panel-framed w-full max-w-sm p-6 shadow-2xl animate-fade-in-fast">
+                        <h2 id="delete-title" class="text-xl font-bold text-ink mb-2">Na pewno usunąć konto?</h2>
+                        <p class="text-sm text-ink-soft mb-5">Tej operacji nie można cofnąć.</p>
+                        <div class="flex justify-end gap-3">
                             <button
                                 type="button"
                                 class="btn btn-secondary btn-sm"
@@ -604,12 +608,11 @@ const ProfilePage = () => {
                             </button>
                             <button
                                 type="button"
-                                class="btn btn-sm bg-wine text-white hover:bg-wine/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
-                                disabled={busy() || deleteConfirmNick().trim() !== profile()?.displayName}
+                                class="btn btn-danger btn-sm"
+                                disabled={busy()}
                                 onClick={handleDeleteAccount}
                             >
-                                <FaTrash size={12} />
-                                <span>{busy() ? "Usuwanie..." : "Trwale usuń konto"}</span>
+                                {busy() ? "Usuwanie…" : "Usuń konto"}
                             </button>
                         </div>
                     </div>

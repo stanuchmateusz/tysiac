@@ -153,25 +153,34 @@ const Table = () => {
         }
     };
 
+    const canPlayNow = (card: Card) => isMyTurnIn(PLAYING) && !!playable().get(card.shortName);
+
     const playCard = (card: Card) => {
-        if (!isMyTurnIn(PLAYING) || !playable().get(card.shortName)) return;
+        if (!canPlayNow(card)) return;
         void send("PlayCard", "Nie udało się zagrać kartą. Spróbuj ponownie.", card.shortName);
         MusicService.playPlaceCard();
     };
 
+    const canQueue = () => [PLAYING, SHOW_TABLE].includes(phase() ?? -1);
+
+    /** Plays the card now, or keeps it for our turn. Also works while a finished trick is still on the table. */
     const queueCard = (card: Card | null) => {
-        const next = phase() === PLAYING ? card : null;
-        setCardInQueue(next);
-        if (next) playCard(next);
+        if (card && canPlayNow(card)) {
+            setCardInQueue(null);
+            playCard(card);
+        } else if (canQueue()) {
+            setCardInQueue(card);
+        }
     };
 
-    // Play the queued card once it is allowed.
+    // Play the queued card once it is allowed. Forget it when it left the hand or the round is over.
     watch(() => [gameCtx()], () => {
         const card = cardInQueue();
-        if (card && isMyTurnIn(PLAYING) && playable().get(card.shortName)) {
-            playCard(card);
-            setCardInQueue(null);
-        }
+        if (!card) return;
+        const isValid = canQueue() && hand().some((c) => c.shortName === card.shortName);
+        if (isValid && !canPlayNow(card)) return;
+        setCardInQueue(null);
+        if (isValid) playCard(card);
     });
 
     // --- sounds and windows that follow the game ---

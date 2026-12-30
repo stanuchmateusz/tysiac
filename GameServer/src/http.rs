@@ -544,8 +544,13 @@ async fn set_password(State(app): Shared, Member(mut user): Member, Body(request
     Ok(profile(&user))
 }
 
-async fn my_matches(State(app): Shared, Member(user): Member) -> Answer {
-    Ok(Json(app.db.matches(user.id).await?).into_response())
+#[derive(Deserialize)]
+struct MatchesQuery {
+    before: Option<String>,
+}
+
+async fn my_matches(State(app): Shared, Member(user): Member, Query(query): Query<MatchesQuery>) -> Answer {
+    Ok(Json(app.db.matches(user.id, query.before.as_deref()).await?).into_response())
 }
 
 async fn delete_avatar(State(app): Shared, Member(mut user): Member) -> Answer {

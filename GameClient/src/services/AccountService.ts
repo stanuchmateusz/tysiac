@@ -211,8 +211,9 @@ export const AccountService = {
         return response.json() as Promise<Profile>;
     },
 
-    getMatches: async (): Promise<MyMatch[]> => {
-        const response = await send("/api/me/matches");
+    /** One page of finished games, newest first. `before` is the last game we already have. */
+    getMatches: async (before?: string): Promise<MyMatch[]> => {
+        const response = await send("/api/me/matches" + (before ? `?before=${encodeURIComponent(before)}` : ""));
         if (!response.ok) {
             throw new Error(await readError(response));
         }

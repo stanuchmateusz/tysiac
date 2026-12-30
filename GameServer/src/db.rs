@@ -144,6 +144,9 @@ const MIGRATIONS: [(&str, &str); 2] = [
     ("20261006120000_AddPasswordAndGoogleAuth", include_str!("migrations/2_password_and_google.sql")),
 ];
 
+/// How many games one page of the history has.
+pub const MATCHES_PAGE: i64 = 10;
+
 const USER: &str = r#"SELECT u."Id", u."DisplayName", u."Avatar", u."Email", u."PasswordHash", u."DiscordUserId",
     u."GoogleSubjectId", EXISTS (SELECT 1 FROM "PasskeyCredentials" p WHERE p."UserId" = u."Id") AS "HasPasskey"
     FROM "Users" u"#;
@@ -405,8 +408,8 @@ impl Db {
         .await
     }
 
-    /// The last 50 games of an account, newest first.
-    pub async fn matches(&self, user: Uuid) -> Result<Vec<MatchView>> {
+    /// One page of an account's games, newest first. `before` is the id of the last game already shown.
+    pub async fn matches(&self, user: Uuid, before: Option<&str>) -> Result<Vec<MatchView>> {
         #[derive(sqlx::FromRow)]
         struct Row {
             game_id: String,
@@ -426,11 +429,15 @@ impl Db {
                  s."IsWinner" AS is_winner, s."IsBot" AS is_bot
                FROM (SELECT * FROM "FinishedGames" f
                      WHERE EXISTS (SELECT 1 FROM "FinishedGameSeats" m WHERE m."FinishedGameId" = f."Id" AND m."UserId" = $1)
-                     ORDER BY f."EndedAt" DESC LIMIT 50) g
+                       AND ($2::text IS NULL OR (f."EndedAt", f."Id") <
+                            (SELECT b."EndedAt", b."Id" FROM "FinishedGames" b WHERE b."GameId" = $2))
+                     ORDER BY f."EndedAt" DESC, f."Id" DESC LIMIT $3) g
                JOIN "FinishedGameSeats" s ON s."FinishedGameId" = g."Id"
-               ORDER BY g."EndedAt" DESC, g."GameId", s."Seat""#,
+               ORDER BY g."EndedAt" DESC, g."Id" DESC, s."Seat""#,
         )
         .bind(user)
+        .bind(before)
+        .bind(MATCHES_PAGE)
         .fetch_all(&self.pool)
         .await?;
 
