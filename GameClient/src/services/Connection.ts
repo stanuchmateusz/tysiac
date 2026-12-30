@@ -27,10 +27,11 @@ export class Connection {
     private opening: Pending | null = null;
     private id = createSignal<string | null>(null);
 
-    constructor(backendUrl: string, userId?: string | null) {
+    constructor(backendUrl: string, userId?: string | null, viewer = false) {
         const url = new URL(`${backendUrl.replace(/\/$/, "")}/gameHub`, window.location.href);
         url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
         if (userId) url.searchParams.set("userId", userId);
+        if (viewer) url.searchParams.set("viewer", "true");
         this.url = url.href;
     }
 

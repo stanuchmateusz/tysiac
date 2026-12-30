@@ -34,7 +34,7 @@ A WebSocket at `/gameHub?userId=<guest id>` with JSON text messages:
 | `{"e": "UpdateContext", "a": [<value>]}` | to client | event |
 | `{}` | to client | heartbeat every 15 s |
 
-Events caused by a call arrive before its result. The client reconnects by itself; the server recognises the player by the session cookie or `userId` and sends `ReconnectState`.
+Events caused by a call arrive before its result. The client reconnects by itself; the server recognises the player by the session cookie or `userId` and sends `ReconnectState`. With `viewer=true` in the address it recognises nobody, which is how watching, replays and the admin panel connect.
 
 ## Client
 

@@ -1,7 +1,7 @@
 import { watch } from "../utils/watch";
 import { createSignal, onCleanup } from "solid-js";
 import { A, useParams } from "@solidjs/router";
-import GameService from "../services/GameService";
+import { createViewer } from "../services/viewer";
 import type { AdminGameReplay } from "./Models";
 import ReplayPlayer from "../components/ReplayPlayer";
 
@@ -13,21 +13,25 @@ const Replay = () => {
     watch(() => [params.gameId], () => {
         if (!params.gameId) return;
         let cancelled = false;
+        const viewer = createViewer();
 
         const init = async () => {
             try {
-                await GameService.ensureStarted();
-                const data = await GameService.getFinishedReplay(params.gameId);
+                await viewer.start();
+                const data = await viewer.invoke<AdminGameReplay>("GetFinishedReplay", params.gameId);
                 if (!cancelled) setReplay(data);
             } catch (err) {
                 const message = err instanceof Error ? err.message : "";
                 if (!cancelled) setError(message || "Nie udało się otworzyć tej powtórki.");
+            } finally {
+                void viewer.stop();
             }
         };
 
         init();
         onCleanup(() => {
             cancelled = true;
+            void viewer.stop();
         });
     });
 

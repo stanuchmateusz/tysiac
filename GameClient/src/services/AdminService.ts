@@ -1,4 +1,4 @@
-import { Connection } from "./Connection";
+import { createViewer } from "./viewer";
 import { adminTokenCookieName, getCookie } from "../utils/Cookies";
 import type {
     AdminGameLogList,
@@ -9,13 +9,7 @@ import type {
     LobbyContext,
 } from "../pages/Models";
 
-const url = import.meta.env.VITE_BACKEND_URL;
-if (!url) {
-    throw new Error("BACKEND_URL is not defined");
-}
-
-/** The admin panel has its own connection, so it never takes over the admin's seat in a game. */
-const connection = new Connection(url);
+const connection = createViewer();
 let starting: Promise<void> | null = null;
 
 const startConnection = async () => {

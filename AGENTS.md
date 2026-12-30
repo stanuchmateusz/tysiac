@@ -89,6 +89,7 @@ AI agents should treat these as authoritative. UI logic should follow `GameConte
 
 ### Reconnect to an Active Game
 - Client sends `userId` query param in the WebSocket URL.
+- Pages that only look (watching, replays, admin panel) connect with `viewer=true` instead. The server then ignores who they are, so they never take a seat.
 - If that player sits at a table, the hub gives the place back and emits `ReconnectState`.
 - Client should call `GetGameContext` after reconnect to refresh UI.
 

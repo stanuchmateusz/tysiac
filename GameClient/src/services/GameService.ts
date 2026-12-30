@@ -1,6 +1,6 @@
 import { Connection } from "./Connection";
 import { getCookie, userIdCookieName } from "../utils/Cookies";
-import type { AdminGameReplay, AdminSpectatorContext, PublicLobbySummary } from "../pages/Models";
+import type { PublicLobbySummary } from "../pages/Models";
 import { getSelectedAvatar } from "../utils/Avatars";
 
 const url = import.meta.env.VITE_BACKEND_URL;
@@ -30,16 +30,6 @@ export const GameService = {
     async startConnection() {
         if (this.connection?.state === "Disconnected") await this.connection.start();
     },
-    async ensureStarted() {
-        this.initConnection();
-        const state = this.connection?.state;
-        if (state === "Reconnecting" || state === "Connecting") {
-            await this.connection?.stop();
-            this.connection = null;
-            this.initConnection();
-        }
-        await this.startConnection();
-    },
     async stopConnection() {
         await this.connection?.stop();
     },
@@ -54,9 +44,6 @@ export const GameService = {
     setLobbyPublic: (roomCode: string, isPublic: boolean) => call("SetLobbyPublic", roomCode, isPublic),
     setLobbyPassword: (roomCode: string, password: string | null) => call("SetLobbyPassword", roomCode, password),
     getLobbyPassword: (roomCode: string) => call<string | null>("GetLobbyPassword", roomCode),
-    getFinishedReplay: (gameId: string) => call<AdminGameReplay>("GetFinishedReplay", gameId),
-    watchGame: (roomCode: string) => call("WatchGame", roomCode),
-    stopWatching: (roomCode: string) => call("StopWatching", roomCode),
 
     onLobbyCreated(callback: (roomCode: string) => void) {
         this.connection?.on("RoomCreated", callback);
@@ -69,12 +56,6 @@ export const GameService = {
     },
     offRoomJoined() {
         this.connection?.off("RoomJoined");
-    },
-    onPublicSpectatorUpdate(callback: (ctx: AdminSpectatorContext) => void) {
-        this.connection?.on("PublicSpectatorUpdate", callback);
-    },
-    offPublicSpectatorUpdate(callback: (ctx: AdminSpectatorContext) => void) {
-        this.connection?.off("PublicSpectatorUpdate", callback);
     },
 };
 export default GameService;

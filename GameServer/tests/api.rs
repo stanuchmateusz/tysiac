@@ -11,6 +11,7 @@ use reqwest::{Client, Method, StatusCode};
 use serde_json::{Value, json};
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{ConnectOptions, Connection, Executor};
+use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tysiac::auth::external::{Identity, Linked, link_discord, link_google};
 use tysiac::auth::session::Sessions;
@@ -367,12 +368,13 @@ async fn realtime_over_a_websocket() {
     let cookie = response.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
     let account = response.json::<Value>().await.unwrap()["id"].clone();
 
-    let request = |origin: &str| {
-        let mut request = format!("ws://{}/gameHub?userId=guest-1", server.address).into_client_request().unwrap();
+    let request_as = |who: &str, origin: &str| {
+        let mut request = format!("ws://{}/gameHub?{who}", server.address).into_client_request().unwrap();
         request.headers_mut().insert("Origin", origin.parse().unwrap());
         request.headers_mut().insert("Cookie", cookie.parse().unwrap());
         request
     };
+    let request = |origin: &str| request_as("userId=guest-1", origin);
     assert!(tokio_tungstenite::connect_async(request("https://evil.example")).await.is_err());
 
     let (mut socket, _) = tokio_tungstenite::connect_async(request("http://localhost:5173")).await.unwrap();
@@ -398,4 +400,37 @@ async fn realtime_over_a_websocket() {
     assert!(code.is_string());
     // Playing under a new name renames the account.
     assert_eq!(server.get("/api/me").await.1["displayName"], "Alicja");
+
+    // Watching from another tab of the same browser leaves the player in their seat.
+    let calls = [json!({"i": 3, "m": "AddBots", "a": [code]}), json!({"i": 4, "m": "StartRoom", "a": [code]})];
+    socket.send(json!({"i": 9, "m": "JoinTeam", "a": [code, true]}).to_string().into()).await.unwrap();
+    for call in calls {
+        socket.send(call.to_string().into()).await.unwrap();
+    }
+    wait_for(&mut socket, |m| m["i"] == 4).await;
+    let viewer = request_as("viewer=true&userId=guest-1", "http://localhost:5173");
+    let (mut viewer, _) = tokio_tungstenite::connect_async(viewer).await.unwrap();
+    viewer.send(json!({"i": 1, "m": "WatchGame", "a": [code]}).to_string().into()).await.unwrap();
+    let first = wait_for(&mut viewer, |m| m["e"].is_string() || m["i"] == 1).await;
+    assert_eq!(first["e"], "PublicSpectatorUpdate", "{first}");
+    socket.send(json!({"i": 5, "m": "PassBid", "a": [code]}).to_string().into()).await.unwrap();
+    let passed = wait_for(&mut socket, |m| m["i"] == 5).await;
+    assert_eq!(passed, json!({"i": 5}));
+
+    // The same player in a new tab does get the seat.
+    let (mut again, _) = tokio_tungstenite::connect_async(request("http://localhost:5173")).await.unwrap();
+    assert_eq!(wait_for(&mut again, |m| m["e"].is_string()).await["e"], "ReconnectState");
+}
+
+async fn wait_for<S>(socket: &mut S, wanted: impl Fn(&Value) -> bool) -> Value
+where
+    S: futures_util::Stream<Item = Result<Message, tokio_tungstenite::tungstenite::Error>> + Unpin,
+{
+    loop {
+        let text = socket.next().await.unwrap().unwrap().into_text().unwrap_or_default();
+        let message: Value = serde_json::from_str(&text).unwrap_or_default();
+        if wanted(&message) {
+            return message;
+        }
+    }
 }

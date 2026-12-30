@@ -1,7 +1,7 @@
 import { watch } from "../utils/watch";
 import { createSignal, onCleanup } from "solid-js";
 import { A, useParams } from "@solidjs/router";
-import GameService from "../services/GameService";
+import { createViewer } from "../services/viewer";
 import type { AdminSpectatorContext } from "./Models";
 import { createLeader } from "../components/table/TableCards";
 import SpectatorTable from "../components/table/SpectatorTable";
@@ -13,27 +13,21 @@ const Watch = () => {
 
     watch(() => [params.gameCode], () => {
         if (!params.gameCode) return;
-        let cancelled = false;
+        const viewer = createViewer();
+        const fail = () => setError("Nie można oglądać tego stołu.");
+        viewer.on("PublicSpectatorUpdate", (ctx: AdminSpectatorContext) => setSpectatorCtx(ctx));
+        // Also after a lost connection: the server knows us by a new id then.
+        watch(() => [viewer.connectionId], () => {
+            if (viewer.connectionId) viewer.invoke("WatchGame", params.gameCode).catch(() => {
+                if (viewer.state === "Connected") fail();
+            });
+        });
 
-        const handleUpdate = (ctx: AdminSpectatorContext) => {
-            if (!cancelled) setSpectatorCtx(ctx);
-        };
-
-        const init = async () => {
-            try {
-                await GameService.ensureStarted();
-                GameService.onPublicSpectatorUpdate(handleUpdate);
-                await GameService.watchGame(params.gameCode);
-            } catch {
-                if (!cancelled) setError("Nie można oglądać tego stołu.");
-            }
-        };
-
-        init();
+        let left = false;
+        viewer.start().catch(() => left || fail());
         onCleanup(() => {
-            cancelled = true;
-            GameService.offPublicSpectatorUpdate(handleUpdate);
-            GameService.stopWatching(params.gameCode).catch(() => undefined);
+            left = true;
+            void viewer.stop();
         });
     });
 

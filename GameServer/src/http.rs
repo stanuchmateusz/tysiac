@@ -657,6 +657,9 @@ async fn resolve_skins(State(app): Shared, Body(request): Body<SkinCodes>) -> Js
 #[serde(rename_all = "camelCase")]
 struct HubQuery {
     user_id: Option<String>,
+    /// The page only looks at a table, a replay or the admin panel.
+    #[serde(default)]
+    viewer: bool,
 }
 
 /// Browsers let any page open a WebSocket here with the player's cookie, so check where it comes from.
@@ -682,11 +685,16 @@ async fn game_hub(
     if !is_our_page(&app.config, &headers) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let conn = Connection {
-        id: Uuid::new_v4().simple().to_string(),
-        account: visitor.id(),
-        discord_id: visitor.0.and_then(|s| s.discord_id),
-        guest_id: query.user_id.filter(|id| !id.trim().is_empty() && id.len() <= 64),
+    let id = Uuid::new_v4().simple().to_string();
+    // Whoever is recognised gets their seat back, taking it from the tab they play in. A viewer must not.
+    let conn = match query.viewer {
+        true => Connection { id, ..Default::default() },
+        false => Connection {
+            id,
+            account: visitor.id(),
+            discord_id: visitor.0.and_then(|s| s.discord_id),
+            guest_id: query.user_id.filter(|id| !id.trim().is_empty() && id.len() <= 64),
+        },
     };
     upgrade.max_message_size(MAX_MESSAGE).on_upgrade(move |socket| talk(app.hub.clone(), conn, socket))
 }
