@@ -21,6 +21,16 @@ const version = (name: string): Signal<number> => {
     return signal;
 };
 
+/**
+ * What was set on this page. Browsers may refuse our cookies inside someone else's page, as in a Discord Activity.
+ * Without this copy, code that reads a value, finds none and sets one would run in circles.
+ */
+const values = new Map<string, string>();
+
+/** Whether the page runs in a frame, where only partitioned cookies are kept. */
+const isFramed = window.self !== window.top && window.location.protocol === "https:";
+const scope = isFramed ? "; SameSite=None; Secure; Partitioned" : "; SameSite=Lax";
+
 /** Reactive: also tracks later `setCookie` calls. */
 export const getCookie = (name: string): string | null => {
     version(name)[0]();
@@ -31,22 +41,22 @@ export const getCookie = (name: string): string | null => {
         while (c.charAt(0) === ' ') c = c.substring(1, c.length);
         if (c.indexOf(nameEQ) === 0) return c.substring(nameEQ.length, c.length);
     }
-    return null;
+    return values.get(name) ?? null;
 };
-export const setCookie = (name: string, value: string, days: number, sameSite: "Lax" | "Strict" | "None" = "Lax") => {
+export const setCookie = (name: string, value: string, days: number) => {
     let expires = "";
     if (days) {
         const date = new Date();
         date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
         expires = "; expires=" + date.toUTCString();
     }
-    const sameSiteAttr = `; SameSite=${sameSite}`;
-    const secureAttr = sameSite === "None" ? "; Secure" : "";
-    document.cookie = name + "=" + (value || "") + expires + "; path=/" + sameSiteAttr + secureAttr;
+    document.cookie = name + "=" + (value || "") + expires + "; path=/" + scope;
+    values.set(name, value || "");
     version(name)[1]((n) => n + 1);
 };
 
 export const deleteCookie = (name: string) => {
-    document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/";
+    document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/" + scope;
+    values.delete(name);
     version(name)[1]((n) => n + 1);
 };

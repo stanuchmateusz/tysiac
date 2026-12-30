@@ -19,6 +19,9 @@ type DiscordUser = {
     avatar?: string;
 };
 
+/** Discord never answers when the client id is not the one of the running Activity. */
+const READY_LIMIT = 10_000;
+
 let sdk: DiscordSDK | null = null;
 let cachedUser: DiscordUser | null = null;
 let cachedToken: string | null = null;
@@ -81,7 +84,10 @@ export const DiscordActivityService = {
                 sdk = new DiscordSDK(clientId);
             }
 
-            await sdk.ready();
+            await Promise.race([
+                sdk.ready(),
+                new Promise((_, reject) => setTimeout(() => reject(new Error("Discord does not answer")), READY_LIMIT)),
+            ]);
             embedded = true;
             cachedChannelId = sdk.channelId;
             window.dispatchEvent(new Event("discord-layout-change"));
