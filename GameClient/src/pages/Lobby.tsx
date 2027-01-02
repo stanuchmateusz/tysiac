@@ -57,6 +57,7 @@ const Lobby = () => {
 
         // Finish lobby start the game
         const handleGameCreated = () => {
+            MusicService.playShuffle();
             navigate("/game/" + params.gameCode, { replace: true });
             return;
         }

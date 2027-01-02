@@ -1,0 +1,5 @@
+card_slide.mp3 and shuffle.mp3
+Source: Kenney Vleugels, Boardgame Pack v2, Bonus/cardSlide1-3.ogg
+https://opengameart.org/content/boardgame-pack
+Creative Commons Zero 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+Trimmed and converted to MP3. Shuffle layers the three slides at varying speeds.

@@ -2,6 +2,7 @@ import { useRoomClosed } from "../services/roomClosed";
 import { useNavigate, useParams } from "@solidjs/router";
 import { batch, createEffect, createMemo, createSignal, Index, onCleanup, onMount, Show } from "solid-js";
 import GameService from "../services/GameService";
+import { createDealSounds } from "../services/dealSounds";
 import MusicService from "../services/MusicService";
 import type { Card, RematchVoteState, RoundSummary, UpdateContext } from "./Models";
 import { cardSortCookieName, getCookie } from "../utils/Cookies";
@@ -80,8 +81,12 @@ const Table = () => {
         }
         const close = listenForClosure(connection);
         let summaryTimer: ReturnType<typeof setTimeout> | undefined;
+        const dealSounds = createDealSounds();
         const handlers = {
             UpdateContext: (next: UpdateContext) => {
+                dealSounds(connection.connectionId, next.gameCtx.gamePhase, [
+                    next.userCtx.hand.length, ...next.userCtx.otherPlayersCards,
+                ]);
                 next.userCtx.hand = sameCards(next.userCtx.hand);
                 next.gameCtx.cardsOnTable = sameCards(next.gameCtx.cardsOnTable ?? []);
                 setUpdate(next);
@@ -198,7 +203,9 @@ const Table = () => {
 
     createEffect(() => isMyTurn() && MusicService.playBell());
     const cardsOnTable = createMemo(() => gameCtx()?.cardsOnTable.map((card) => card.shortName).join());
-    watch(() => [cardsOnTable()], () => MusicService.playPlaceCard());
+    watch(() => [cardsOnTable()], () => {
+        if (cardsOnTable()) MusicService.playPlaceCard();
+    });
 
     watch(() => [phase()], () => {
         if (phase() === DISTRIBUTION) setPlayersGivenCard([]);

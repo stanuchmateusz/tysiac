@@ -25,9 +25,10 @@ const gameCtx = {
     disconnectedPlayers: [], passedPlayers: [], trumpSuit: 0, takeWinner: null,
 };
 
-async function open(t, path, handle) {
+async function open(t, path, handle, init) {
     const page = await browser.newPage();
     page.setDefaultTimeout(8000);
+    if (init) await page.addInitScript(init);
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
     t.after(async () => {
@@ -160,4 +161,37 @@ test("Idle lobby shows a specific expiry message", async t => {
     emit("RoomClosed", "ABC", "lobby");
     await page.waitForURL(origin);
     await page.getByText(/Pokój wygasł/).waitFor();
+});
+
+test("Live viewers hear every confirmed transfer and the next shuffle, respecting mute", async t => {
+    const { page, emit } = await open(t, "watch/ABC", () => {}, () => {
+        window.played = [];
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+            window.played.push(this.buffer.duration);
+            return start.apply(this, args);
+        };
+    });
+    const update = (gamePhase, counts) => emit("PublicSpectatorUpdate", {
+        gameCtx: { ...gameCtx, gamePhase },
+        players: players.map((player, i) => ({ player, team: i % 2, hand: [], handCount: counts[i] })),
+    });
+    update(2, [9, 5, 5, 5]);
+    await page.locator('[data-position="left"]').click();
+    update(2, [8, 6, 5, 5]);
+    update(2, [8, 6, 5, 5]);
+    update(2, [7, 6, 6, 5]);
+    update(3, [6, 6, 6, 6]);
+    await page.waitForFunction(() => window.played.length >= 3);
+    update(5, [0, 0, 0, 0]);
+    update(1, [5, 5, 5, 5]);
+    await page.waitForFunction(() => window.played.length >= 4);
+    await page.evaluate(() => { document.cookie = "soundMuted=true; path=/"; });
+    update(2, [9, 5, 5, 5]);
+    update(2, [8, 6, 5, 5]);
+    await page.waitForFunction(() => document.querySelectorAll(".card-back").length === 24);
+    const played = await page.evaluate(() => window.played);
+    assert.equal(played.length, 4);
+    assert(played.slice(0, 3).every(duration => duration > 0.15 && duration < 0.35));
+    assert(played[3] > 0.6);
 });

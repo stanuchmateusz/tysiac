@@ -68,6 +68,8 @@ class Effect {
 const bell = new Effect("bell.mp3");
 const click = new Effect("click.mp3");
 const placeCard = new Effect("place_card.mp3");
+const shuffle = new Effect("shuffle.mp3");
+const slide = new Effect("card_slide.mp3");
 const meld = new Effect("meld.mp3");
 
 /** Background music is streamed, and only when it can be heard. */
@@ -99,7 +101,7 @@ const startMusic = () => {
 const unlock = () => {
     if (!context) {
         context = new AudioContext();
-        for (const effect of [bell, click, placeCard, meld]) effect.load(context).catch(() => undefined);
+        for (const effect of [bell, click, placeCard, meld, shuffle, slide]) effect.load(context).catch(() => undefined);
     }
     if (context.state !== "running") void context.resume().catch(() => undefined);
     startMusic();
@@ -133,6 +135,8 @@ const MusicService = {
     playPlaceCard() {
         if (!placeCard.isPlaying) placeCard.play();
     },
+    playShuffle: () => shuffle.play(),
+    playCardSlide: () => slide.play(),
     playMeld: () => meld.play(),
 };
 export default MusicService;
