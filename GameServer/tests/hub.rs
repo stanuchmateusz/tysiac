@@ -292,3 +292,46 @@ async fn a_client_that_stops_reading_is_dropped() {
     }
     tokio::time::timeout(Duration::from_secs(1), ala.inbox.closed.notified()).await.expect("told to close");
 }
+
+#[tokio::test]
+async fn inactive_tables_expire_across_restarts() {
+    let dir = std::env::temp_dir().join(format!("tysiac-idle-{}", uuid::Uuid::new_v4()));
+    let start = || with(Services { store: Some(TableStore::open(&dir).unwrap()), ..Default::default() });
+    let hub = start();
+    let (_ala, _ola, code) = two_player_game(&hub).await;
+    hub.flush();
+    let path = dir.join(format!("{code}.json"));
+    let mut saved: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+
+    // Reconnecting rewrites the file but should leave only the original second to play.
+    saved["lastActivity"] = json!(std::time::SystemTime::now() - Duration::from_secs(86_399));
+    std::fs::write(&path, saved.to_string()).unwrap();
+    let restored = start();
+    let mut back = Client::new(&restored, "ala");
+    assert_eq!(back.event("ReconnectState").await, code);
+    tokio::time::timeout(Duration::from_secs(3), async {
+        while path.exists() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("inactive table removed");
+    assert_eq!(back.call("GetGameContext", json!([code])).await, Err("Game not found".into()));
+
+    // Old checkpoints have only the file modification time.
+    saved.as_object_mut().unwrap().remove("lastActivity");
+    std::fs::write(&path, saved.to_string()).unwrap();
+    let file = std::fs::File::options().write(true).open(&path).unwrap();
+    file.set_modified(std::time::UNIX_EPOCH).unwrap();
+    let restored = start();
+    restored.flush();
+    assert!(!path.exists());
+
+    // A recent file write must not restart the idle timer.
+    saved["lastActivity"] = json!(std::time::UNIX_EPOCH);
+    std::fs::write(&path, saved.to_string()).unwrap();
+    let restored = start();
+    restored.flush();
+    assert!(!path.exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}

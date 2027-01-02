@@ -38,6 +38,8 @@ pub struct PersistedTable {
     pub room_code: String,
     pub game_id: String,
     #[serde(default)]
+    last_activity: Option<std::time::SystemTime>,
+    #[serde(default)]
     is_public: bool,
     #[serde(with = "phase_name")]
     phase: Phase,
@@ -129,6 +131,7 @@ impl PersistedTable {
         PersistedTable {
             room_code: game.code.clone(),
             game_id: game.game_id.clone(),
+            last_activity: Some(game.last_activity),
             is_public: game.is_public,
             phase: core.phase,
             round_idx: core.round_idx,
@@ -184,6 +187,9 @@ impl PersistedTable {
             })
             .collect();
         let mut game = Game::new(self.room_code, players, settings, self.is_public, logger)?;
+        if let Some(time) = self.last_activity {
+            game.last_activity = time;
+        }
         if !self.game_id.trim().is_empty() {
             game.game_id = self.game_id;
         }
@@ -283,7 +289,13 @@ impl TableStore {
             .filter_map(|path| {
                 let table = std::fs::read(&path)
                     .map_err(anyhow::Error::from)
-                    .and_then(|raw| Ok(serde_json::from_slice::<PersistedTable>(&raw)?));
+                    .and_then(|raw| {
+                        let mut saved = serde_json::from_slice::<PersistedTable>(&raw)?;
+                        if saved.last_activity.is_none() {
+                            saved.last_activity = Some(path.metadata()?.modified()?);
+                        }
+                        Ok(saved)
+                    });
                 table
                     .map_err(|error| tracing::warn!(path = %path.display(), %error, "Skipping an unreadable table"))
                     .ok()

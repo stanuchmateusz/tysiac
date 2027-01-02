@@ -69,6 +69,10 @@ pub struct Inbox {
     pub closed: Arc<Notify>,
 }
 
+fn time_left(game: &Game) -> Duration {
+    Duration::from_secs(24 * 60 * 60).saturating_sub(game.last_activity.elapsed().unwrap_or_default())
+}
+
 pub struct Table {
     game: Mutex<Game>,
     /// Tells the table's task that something changed.
@@ -186,6 +190,10 @@ impl Hub {
                 Ok(game) if self.table(&code).is_err() => {
                     tracing::info!(room = code, phase = game.phase().name(), "Restored a table");
                     self.record_if_finished(&game);
+                    if time_left(&game).is_zero() {
+                        store.delete(&code);
+                        continue;
+                    }
                     self.open_table(game);
                 }
                 Ok(_) => tracing::warn!(room = code, "Skipping a saved table: its code is taken"),
@@ -237,6 +245,9 @@ impl Hub {
     }
 
     fn reseat(&self, table: &Table, game: &mut Game, seat: Seat, conn: &Connection) {
+        if table.removed.load(Ordering::Relaxed) {
+            return;
+        }
         tracing::info!(room = game.code, "Player is back at the table");
         game.reconnect(seat, &conn.id);
         self.send(&conn.id, event("ReconnectState", (&game.code,)));
@@ -260,6 +271,9 @@ impl Hub {
         let tables: Vec<Arc<Table>> = self.tables.read().values().cloned().collect();
         for table in tables {
             let mut game = table.game.lock();
+            if table.removed.load(Ordering::Relaxed) {
+                continue;
+            }
             game.admin_spectators.retain(|id| *id != conn.id);
             game.public_spectators.retain(|id| *id != conn.id);
             let Some(seat) = game.seat_by_connection(&conn.id) else { continue };
@@ -678,12 +692,18 @@ impl Hub {
     async fn run_table(self: Arc<Self>, table: Arc<Table>) {
         loop {
             let changed = table.changed.notified();
-            if table.removed.load(Ordering::Relaxed) {
-                return;
-            }
-            let wait = {
+            let (remaining, wait) = {
                 let game = table.game.lock();
-                match game.phase() {
+                if table.removed.load(Ordering::Relaxed) {
+                    return;
+                }
+                let remaining = time_left(&game);
+                if remaining.is_zero() {
+                    tracing::info!(room = game.code, "Closing inactive table");
+                    self.close_table(&game.code);
+                    return;
+                }
+                let wait = match game.phase() {
                     // Nobody is watching: hold the game until someone comes back.
                     _ if game.active_humans().is_empty() => None,
                     Phase::ShowTable => Some(self.services.pace.after_trick),
@@ -691,20 +711,27 @@ impl Hub {
                         Some(self.services.pace.before_bot)
                     }
                     _ => None,
-                }
+                };
+                (remaining, wait)
             };
             let Some(wait) = wait else {
-                changed.await;
+                let _ = tokio::time::timeout(remaining, changed).await;
                 continue;
             };
-            tokio::time::sleep(wait).await;
+            tokio::time::sleep(wait.min(remaining)).await;
             if table.removed.load(Ordering::Relaxed) {
                 return;
             }
-            let stepped = self.step(&mut table.game.lock());
+            let stepped = {
+                let mut game = table.game.lock();
+                if table.removed.load(Ordering::Relaxed) || time_left(&game).is_zero() {
+                    continue;
+                }
+                self.step(&mut game)
+            };
             if let Err(error) = stepped {
                 tracing::error!(room = table.game.lock().code, %error, "The table is stuck");
-                table.changed.notified().await;
+                let _ = tokio::time::timeout(remaining, changed).await;
             }
         }
     }
@@ -712,6 +739,7 @@ impl Hub {
     fn step(&self, game: &mut Game) -> Result<(), RuleError> {
         if game.phase() == Phase::ShowTable {
             let summaries = game.complete_take()?;
+            game.last_activity = std::time::SystemTime::now();
             self.push_state(game);
             for (seat, player) in game.players.iter().enumerate() {
                 let team = game.core.team_of(seat as Seat);
@@ -723,6 +751,7 @@ impl Hub {
             return Ok(());
         }
         bot::take_turn(game, self.services.policy.as_ref(), &mut new_rng())?;
+        game.last_activity = std::time::SystemTime::now();
         self.push_state(game);
         Ok(())
     }
@@ -797,6 +826,7 @@ impl Hub {
         let seat = self.actor(&table, &mut game, conn)?;
         let action = choose(&game, seat)?;
         game.act(seat, action)?;
+        game.last_activity = std::time::SystemTime::now();
         self.push_state(&game);
         table.changed.notify_one();
         Ok(())

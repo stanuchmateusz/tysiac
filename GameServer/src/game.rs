@@ -773,6 +773,7 @@ pub struct RematchVoteState {
 pub struct Game {
     pub code: String,
     pub game_id: String,
+    pub(crate) last_activity: std::time::SystemTime,
     pub is_public: bool,
     /// In seat order.
     pub players: Vec<Player>,
@@ -808,6 +809,7 @@ impl Game {
         let core = Core::new(settings, players.len(), bots)?;
         Ok(Game {
             code,
+            last_activity: std::time::SystemTime::now(),
             game_id: uuid::Uuid::new_v4().simple().to_string(),
             is_public,
             players,
