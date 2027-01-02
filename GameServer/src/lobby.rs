@@ -90,6 +90,7 @@ struct LobbyPlayer {
 }
 
 pub struct Lobby {
+    pub(crate) updated: tokio::time::Instant,
     pub code: String,
     pub settings: Settings,
     pub is_public: bool,
@@ -105,6 +106,7 @@ pub struct Lobby {
 impl Lobby {
     pub fn new(code: String, host: Player) -> Lobby {
         Lobby {
+            updated: tokio::time::Instant::now(),
             code,
             settings: Settings::default(),
             is_public: false,

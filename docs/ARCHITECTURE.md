@@ -36,9 +36,21 @@ A WebSocket at `/gameHub?userId=<guest id>` with JSON text messages:
 
 Events caused by a call arrive before its result. The client reconnects by itself; the server recognises the player by the session cookie or `userId` and sends `ReconnectState`. With `viewer=true` in the address it recognises nobody, which is how watching, replays and the admin panel connect.
 
+## Expiry and live administration
+
+A lobby expires after 24 hours without a membership or settings update. The hub checks every 30 seconds. Each game has its own 24-hour timer, reset by moves and trick collection. Reconnecting and observing leave the timers unchanged. The server sends `RoomClosed(code, reason)` to connected participants and viewers. Reasons are `lobby`, `expired` and `admin`.
+
+The panel calls `AdminCloseGame(token, code, gameId)` so a stale list cannot close a different match with a reused code. `AdminGetAllGames` includes the age and idle time in seconds and a count of public and admin viewers. Checkpoints created before start times were recorded show an unknown age.
+
+After each WebSocket connection, the admin viewer calls `AdminSpectateGame`. It receives `AdminHistory(code, moves)`, then `AdminMove(code, move)` for new moves. These messages contain private card information. Only admin connections receive them. The history is part of the checkpoint, independent of JSONL logging. For bots, each option contains an action and the raw network score or null for a rule-based decision.
+
 ## Client
 
 - `services/Connection.ts` implements the protocol, `services/GameService.ts` wraps the methods.
 - Pages load on demand; the lobby and the table are fetched while the menu is idle.
 - `sameCards` in `utils/CardUtils.ts` returns the same object for the same card, so updates from the server touch only what changed on screen.
 - Card dragging (`utils/drag.ts`), icons and charts are small own modules instead of libraries.
+
+## Browser tests
+
+In `GameClient`, run `npm ci`, then `npx playwright install chromium` once. Run `npm test` to start a local Vite server and exercise the UI against simulated WebSocket messages. The repository's `make test` also runs these tests.

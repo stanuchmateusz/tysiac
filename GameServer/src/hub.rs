@@ -69,8 +69,10 @@ pub struct Inbox {
     pub closed: Arc<Notify>,
 }
 
+const IDLE_LIMIT: Duration = Duration::from_secs(24 * 60 * 60);
+
 fn time_left(game: &Game) -> Duration {
-    Duration::from_secs(24 * 60 * 60).saturating_sub(game.last_activity.elapsed().unwrap_or_default())
+    IDLE_LIMIT.saturating_sub(game.last_activity.elapsed().unwrap_or_default())
 }
 
 pub struct Table {
@@ -179,6 +181,22 @@ impl Hub {
             tables: Default::default(),
         });
         hub.restore_tables();
+        let weak = Arc::downgrade(&hub);
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                let Some(hub) = weak.upgrade() else { break };
+                hub.lobbies.lock().retain(|code, lobby| {
+                    if lobby.updated.elapsed() < IDLE_LIMIT {
+                        return true;
+                    }
+                    for p in lobby.players().iter().filter(|p| !p.is_bot) {
+                        hub.send(&p.connection_id, event("RoomClosed", (code, "lobby")));
+                    }
+                    false
+                });
+            }
+        });
         hub
     }
 
@@ -439,6 +457,9 @@ impl Hub {
             "WatchGame" => {
                 let table = self.table(&code()?)?;
                 let mut game = table.game.lock();
+                if table.removed.load(Ordering::Relaxed) {
+                    return err("Game not found");
+                }
                 if !game.is_public {
                     return err("Ten stół nie jest publiczny");
                 }
@@ -492,12 +513,25 @@ impl Hub {
             "AdminGetLobbyDetail" => {
                 return reply(lobby_in(&mut self.lobbies.lock(), &args.get::<String>(1)?)?.context());
             }
+            "AdminCloseGame" => {
+                let table = self.table(&args.get::<String>(1)?)?;
+                let game = table.game.lock();
+                if table.removed.load(Ordering::Relaxed) || game.game_id != args.get::<String>(2)? {
+                    return err("Game not found");
+                }
+                tracing::info!(room = game.code, "Administrator closed the table");
+                self.end_table(&game, "admin");
+            }
             "AdminSpectateGame" => {
                 let table = self.table(&args.get::<String>(1)?)?;
                 let mut game = table.game.lock();
+                if table.removed.load(Ordering::Relaxed) {
+                    return err("Game not found");
+                }
                 if !game.admin_spectators.contains(&conn.id) {
                     game.admin_spectators.push(conn.id.clone());
                 }
+                self.send(&conn.id, event("AdminHistory", (&game.code, &game.history)));
                 self.send(&conn.id, event("AdminSpectatorUpdate", (game.spectator_context(true),)));
             }
             "AdminStopSpectating" => {
@@ -542,7 +576,8 @@ impl Hub {
 
     // --- lobbies ---
 
-    fn tell_lobby(&self, lobby: &Lobby) {
+    fn tell_lobby(&self, lobby: &mut Lobby) {
+        lobby.updated = tokio::time::Instant::now();
         let message = event("LobbyUpdate", (lobby.context(),));
         for player in lobby.players().iter().filter(|p| !p.is_bot) {
             self.send(&player.connection_id, message.clone());
@@ -654,6 +689,15 @@ impl Hub {
         table
     }
 
+    fn end_table(&self, game: &Game, reason: &str) {
+        let message = event("RoomClosed", (&game.code, reason));
+        self.tell_table(game, message.clone());
+        for id in game.admin_spectators.iter().chain(&game.public_spectators) {
+            self.send(id, message.clone());
+        }
+        self.close_table(&game.code);
+    }
+
     fn close_table(&self, code: &str) {
         if let Some(table) = self.tables.write().remove(code) {
             table.removed.store(true, Ordering::Relaxed);
@@ -700,7 +744,7 @@ impl Hub {
                 let remaining = time_left(&game);
                 if remaining.is_zero() {
                     tracing::info!(room = game.code, "Closing inactive table");
-                    self.close_table(&game.code);
+                    self.end_table(&game, "expired");
                     return;
                 }
                 let wait = match game.phase() {
@@ -750,10 +794,21 @@ impl Hub {
             self.record_if_finished(game);
             return Ok(());
         }
-        bot::take_turn(game, self.services.policy.as_ref(), &mut new_rng())?;
-        game.last_activity = std::time::SystemTime::now();
-        self.push_state(game);
-        Ok(())
+        let seat = game.core.current();
+        let mut options = Vec::new();
+        let choice = self.services.policy.as_ref().and_then(|policy| {
+            policy.choose_with_scores(&game.core, seat, |action, score| {
+                options.push((action.to_string(), Some(score)));
+            })
+        });
+        let action = match choice {
+            Some(action) => action,
+            None => {
+                options = game.core.legal_actions(seat).into_iter().map(|a| (a.to_string(), None)).collect();
+                bot::suggest(&game.core, seat, &mut new_rng()).ok_or(RuleError::new("No bot move"))?
+            }
+        };
+        self.apply_move(game, seat, action, options)
     }
 
     fn record_if_finished(&self, game: &Game) {
@@ -825,10 +880,25 @@ impl Hub {
         let mut game = table.game.lock();
         let seat = self.actor(&table, &mut game, conn)?;
         let action = choose(&game, seat)?;
+        self.apply_move(&mut game, seat, action, Vec::new())?;
+        table.changed.notify_one();
+        Ok(())
+    }
+
+    fn apply_move(
+        &self, game: &mut Game, seat: Seat, action: Action, options: Vec<(String, Option<f32>)>,
+    ) -> Result<(), RuleError> {
+        let round = game.core.round_idx;
         game.act(seat, action)?;
         game.last_activity = std::time::SystemTime::now();
-        self.push_state(&game);
-        table.changed.notify_one();
+        let record = crate::game::MoveRecord {
+            round, seat, action: action.to_string(), bot: game.core.is_bot(seat), options,
+        };
+        for id in &game.admin_spectators {
+            self.send(id, event("AdminMove", (&game.code, &record)));
+        }
+        game.history.push(record);
+        self.push_state(game);
         Ok(())
     }
 
@@ -922,4 +992,24 @@ impl Hub {
 
 fn update(game: &Game, seat: Seat, ctx: &RawValue) -> Utf8Bytes {
     event("UpdateContext", (Update { game_ctx: ctx, user_ctx: game.user_context(seat) },))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn idle_lobby_expires_but_changes_reset_the_timer() {
+        let hub = Hub::new(Services::default());
+        let mut room = Lobby::new("TEST".into(), Player::human("c", "Ala", None));
+        tokio::time::advance(IDLE_LIMIT - Duration::from_secs(60)).await;
+        hub.tell_lobby(&mut room);
+        hub.lobbies.lock().insert(room.code.clone(), room);
+        tokio::time::advance(Duration::from_secs(120)).await;
+        tokio::task::yield_now().await;
+        assert!(hub.lobby_exists("TEST"));
+        tokio::time::advance(IDLE_LIMIT).await;
+        tokio::task::yield_now().await;
+        assert!(!hub.lobby_exists("TEST"));
+    }
 }

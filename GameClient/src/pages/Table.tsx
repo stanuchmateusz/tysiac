@@ -1,3 +1,4 @@
+import { useRoomClosed } from "../services/roomClosed";
 import { useNavigate, useParams } from "@solidjs/router";
 import { batch, createEffect, createMemo, createSignal, Index, onCleanup, onMount, Show } from "solid-js";
 import GameService from "../services/GameService";
@@ -70,12 +71,14 @@ const Table = () => {
         });
     };
 
+    const listenForClosure = useRoomClosed(() => params.gameCode);
     onMount(() => {
         const connection = GameService.connection;
         if (!connection || connection.state === "Disconnected") {
             navigate("/join/" + params.gameCode, { replace: true });
             return;
         }
+        const close = listenForClosure(connection);
         let summaryTimer: ReturnType<typeof setTimeout> | undefined;
         const handlers = {
             UpdateContext: (next: UpdateContext) => {
@@ -96,9 +99,17 @@ const Table = () => {
             clearTimeout(summaryTimer);
             for (const [event, handler] of Object.entries(handlers)) connection.off(event, handler);
         });
-        if (connection.state === "Connected") {
-            void send("GetGameContext", "Nie udało się pobrać kontekstu gry. Spróbuj ponownie.");
-        }
+        watch(() => [connection.connectionId], () => {
+            if (!connection.connectionId) return;
+            let left = false;
+            const room = params.gameCode;
+            onCleanup(() => { left = true; });
+            connection.invoke("GetGameContext", room).catch(error => {
+                if (left) return;
+                if (error.message === "Game not found") return close(room, "missing");
+                notify({ message: "Nie udało się pobrać kontekstu gry. Spróbuj ponownie.", type: "error" });
+            });
+        });
         preloadDeck();
     });
 

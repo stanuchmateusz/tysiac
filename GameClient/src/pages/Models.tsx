@@ -60,7 +60,19 @@ export interface AdminGamePlayerSummary {
     team: number | null;
 }
 
+export interface AdminMove {
+    round: number;
+    seat: number;
+    bot: boolean;
+    action: string;
+    options: [string, number | null][];
+}
+
 export interface AdminGameSummary {
+    gameId: string;
+    durationSeconds: number | null;
+    idleSeconds: number;
+    spectators: number;
     code: string;
     gameMode: number;
     gamePhase: number;

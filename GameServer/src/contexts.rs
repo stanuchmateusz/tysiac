@@ -91,6 +91,10 @@ pub struct GamePlayerSummary {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameSummary {
+    pub game_id: String,
+    pub duration_seconds: Option<u64>,
+    pub idle_seconds: u64,
+    pub spectators: usize,
     pub code: String,
     pub game_mode: u8,
     pub game_phase: u8,
@@ -177,6 +181,10 @@ impl Game {
 
     pub fn summary(&self) -> GameSummary {
         GameSummary {
+            game_id: self.game_id.clone(),
+            duration_seconds: self.started.and_then(|t| t.elapsed().ok()).map(|d| d.as_secs()),
+            idle_seconds: self.last_activity.elapsed().unwrap_or_default().as_secs(),
+            spectators: self.admin_spectators.len() + self.public_spectators.len(),
             code: self.code.clone(),
             game_mode: self.core.settings.mode as u8,
             game_phase: self.core.phase as u8,

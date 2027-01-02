@@ -29,7 +29,7 @@ train:
 # Database tests run only when TEST_DATABASE_URL is set (the user must be allowed to create databases).
 test:
 	cargo test --manifest-path GameServer/Cargo.toml
-	cd GameClient && npx tsc -b
+	cd GameClient && npx tsc -b && npm test
 
 SELFPLAY = cargo run --release --manifest-path GameServer/Cargo.toml --bin selfplay --
 

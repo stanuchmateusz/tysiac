@@ -770,7 +770,18 @@ pub struct RematchVoteState {
     pub declined_player_nicknames: Vec<String>,
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct MoveRecord {
+    pub round: i32,
+    pub seat: Seat,
+    pub action: String,
+    pub bot: bool,
+    pub options: Vec<(String, Option<f32>)>,
+}
+
 pub struct Game {
+    pub(crate) started: Option<std::time::SystemTime>,
+    pub(crate) history: Vec<MoveRecord>,
     pub code: String,
     pub game_id: String,
     pub(crate) last_activity: std::time::SystemTime,
@@ -808,6 +819,8 @@ impl Game {
         let bots = players.iter().enumerate().fold(0u8, |mask, (i, p)| mask | (p.is_bot as u8) << i);
         let core = Core::new(settings, players.len(), bots)?;
         Ok(Game {
+            started: Some(std::time::SystemTime::now()),
+            history: Vec::new(),
             code,
             last_activity: std::time::SystemTime::now(),
             game_id: uuid::Uuid::new_v4().simple().to_string(),

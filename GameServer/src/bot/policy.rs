@@ -76,6 +76,12 @@ impl Policy {
 
     /// The best scoring legal action, or None when this phase or mode is not covered.
     pub fn choose(&self, core: &Core, seat: Seat) -> Option<Action> {
+        self.choose_with_scores(core, seat, |_, _| {})
+    }
+
+    pub(crate) fn choose_with_scores(
+        &self, core: &Core, seat: Seat, mut record: impl FnMut(Action, f32),
+    ) -> Option<Action> {
         if !self.phases.contains(&core.phase) {
             return None;
         }
@@ -84,11 +90,12 @@ impl Policy {
         let mut best = None;
         let mut top = f32::NEG_INFINITY;
         for action in core.legal_actions(seat) {
-            if let Some(index) = action_index(action, seat, core.seats)
-                && scores[index] > top
-            {
-                top = scores[index];
-                best = Some(action);
+            if let Some(index) = action_index(action, seat, core.seats) {
+                record(action, scores[index]);
+                if scores[index] > top {
+                    top = scores[index];
+                    best = Some(action);
+                }
             }
         }
         best

@@ -38,6 +38,10 @@ pub struct PersistedTable {
     pub room_code: String,
     pub game_id: String,
     #[serde(default)]
+    started: Option<std::time::SystemTime>,
+    #[serde(default)]
+    history: Vec<crate::game::MoveRecord>,
+    #[serde(default)]
     last_activity: Option<std::time::SystemTime>,
     #[serde(default)]
     is_public: bool,
@@ -131,6 +135,8 @@ impl PersistedTable {
         PersistedTable {
             room_code: game.code.clone(),
             game_id: game.game_id.clone(),
+            started: game.started,
+            history: game.history.clone(),
             last_activity: Some(game.last_activity),
             is_public: game.is_public,
             phase: core.phase,
@@ -193,6 +199,8 @@ impl PersistedTable {
         if !self.game_id.trim().is_empty() {
             game.game_id = self.game_id;
         }
+        game.started = self.started;
+        game.history = self.history;
         game.step_idx = self.step_idx;
 
         let core = &mut game.core;

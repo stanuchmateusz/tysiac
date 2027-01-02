@@ -5,7 +5,6 @@ import type {
     AdminGameReplay,
     AdminGameSummary,
     AdminLobbySummary,
-    AdminSpectatorContext,
     LobbyContext,
 } from "../pages/Models";
 
@@ -34,16 +33,9 @@ export const AdminService = {
     getAllLobbies: (token: string) => call<AdminLobbySummary[]>("AdminGetAllLobbies", token),
     getAllGames: (token: string) => call<AdminGameSummary[]>("AdminGetAllGames", token),
     getLobbyDetail: (token: string, roomCode: string) => call<LobbyContext>("AdminGetLobbyDetail", token, roomCode),
-    spectateGame: (token: string, roomCode: string) => call("AdminSpectateGame", token, roomCode),
-    stopSpectating: async (token: string, roomCode: string) => {
-        if (connection.state === "Connected") await connection.invoke("AdminStopSpectating", token, roomCode);
-    },
+    closeGame: (token: string, game: AdminGameSummary) => call("AdminCloseGame", token, game.code, game.gameId),
     listGameLogs: (token: string) => call<AdminGameLogList>("AdminListGameLogs", token),
     getGameReplay: (token: string, gameId: string) => call<AdminGameReplay>("AdminGetGameReplay", token, gameId),
-
-    onSpectatorUpdate: (handler: (ctx: AdminSpectatorContext) => void) => connection.on("AdminSpectatorUpdate", handler),
-    offSpectatorUpdate: (handler: (ctx: AdminSpectatorContext) => void) =>
-        connection.off("AdminSpectatorUpdate", handler),
 };
 
 export default AdminService;

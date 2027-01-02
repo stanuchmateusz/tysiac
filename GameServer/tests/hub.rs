@@ -316,6 +316,7 @@ async fn inactive_tables_expire_across_restarts() {
     })
     .await
     .expect("inactive table removed");
+    assert_eq!(back.event("RoomClosed").await, code);
     assert_eq!(back.call("GetGameContext", json!([code])).await, Err("Game not found".into()));
 
     // Old checkpoints have only the file modification time.
@@ -334,4 +335,56 @@ async fn inactive_tables_expire_across_restarts() {
     restored.flush();
     assert!(!path.exists());
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn admin_history_and_forced_close() {
+    let hub = hub();
+    let (mut ala, mut ola, code) = two_player_game(&hub).await;
+    let mut admin = Client::new(&hub, "admin");
+    let mut viewer = Client::new(&hub, "viewer");
+    viewer.ok("WatchGame", json!([code])).await;
+    ala.ok("PlaceBid", json!([code, 130])).await;
+    admin.ok("AdminSpectateGame", json!(["secret", code])).await;
+    assert!(admin.seen.iter().any(|(name, args)| name == "AdminHistory" && args[1][0]["action"] == "bid:130"));
+    let games = admin.ok("AdminGetAllGames", json!(["secret"])).await;
+    assert_eq!(games[0]["spectators"], 2);
+    assert!(games[0]["idleSeconds"].is_number() && games[0]["durationSeconds"].is_number());
+    let id = &games[0]["gameId"];
+    assert!(viewer.call("AdminCloseGame", json!(["bad", code, id])).await.is_err());
+    assert!(admin.call("AdminCloseGame", json!(["secret", code, "old"])).await.is_err());
+    ola.ok("PassBid", json!([code])).await;
+    admin.ok("AdminCloseGame", json!(["secret", code, id])).await;
+    assert!(admin.seen.iter().any(|(name, args)| name == "AdminMove" && args[1]["action"] == "pass"));
+    assert_eq!(admin.event("RoomClosed").await, code);
+    for client in [&mut viewer, &mut ala, &mut ola] {
+        client.call("GetGameContext", json!([code])).await.unwrap_err();
+        assert!(client.seen.iter().all(|(name, _)| name != "AdminMove" && name != "AdminHistory"));
+        assert_eq!(client.event("RoomClosed").await, code);
+    }
+    assert!(admin.ok("AdminGetAllGames", json!(["secret"])).await.as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn neural_choices_in_admin_history_have_the_highest_legal_score() {
+    use tysiac::bot::{Model, Policy};
+    let fixture: Value = serde_json::from_str(include_str!("../../ml/fixtures/bot_parity.json")).unwrap();
+    let model = Model::from_json(fixture["model"].to_string().as_bytes()).unwrap();
+    let hub = with(Services { policy: Some(Policy::shared(model)), ..Default::default() });
+    let mut ala = Client::new(&hub, "ala");
+    let code = ala.create_room("Ala").await;
+    ala.ok("JoinTeam", json!([code, false])).await;
+    ala.ok("AddBots", json!([code])).await;
+    ala.ok("StartRoom", json!([code])).await;
+    let mut admin = Client::new(&hub, "admin");
+    admin.ok("AdminSpectateGame", json!(["secret", code])).await;
+    let decision = loop {
+        let message = admin.receive().await;
+        if message["e"] == "AdminMove" {
+            break message["a"][1].clone();
+        }
+    };
+    let options = decision["options"].as_array().unwrap();
+    let chosen = options.iter().find(|pair| pair[0] == decision["action"]).unwrap()[1].as_f64().unwrap();
+    assert!(options.iter().all(|pair| pair[1].as_f64().unwrap() <= chosen));
 }

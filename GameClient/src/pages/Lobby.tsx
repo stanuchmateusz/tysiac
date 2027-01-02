@@ -1,3 +1,4 @@
+import { useRoomClosed } from "../services/roomClosed";
 import { createSignal, onCleanup, onMount } from "solid-js";
 import { FaCrown, FaLock, FaRandom, FaRegCopy, GrHide, GrView, ImExit, IoMdAddCircle, IoMdClose } from "../components/icons";
 import GameService from "../services/GameService";
@@ -33,8 +34,10 @@ const Lobby = () => {
         return;
     }
 
+    const listenForClosure = useRoomClosed(() => params.gameCode);
     onMount(() => {
         const connection = GameService.connection;
+        if (connection) listenForClosure(connection);
 
         if (!connection || connection.state === "Disconnected") {
             //Redirect to /join

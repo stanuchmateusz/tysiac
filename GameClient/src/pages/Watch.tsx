@@ -1,36 +1,11 @@
-import { watch } from "../utils/watch";
-import { createSignal, onCleanup } from "solid-js";
 import { A, useParams } from "@solidjs/router";
-import { createViewer } from "../services/viewer";
-import type { AdminSpectatorContext } from "./Models";
+import { useSpectator } from "../services/useSpectator";
 import { createLeader } from "../components/table/TableCards";
 import SpectatorTable from "../components/table/SpectatorTable";
 
 const Watch = () => {
     const params = useParams<{ gameCode: string }>();
-    const [spectatorCtx, setSpectatorCtx] = createSignal<AdminSpectatorContext | null>(null);
-    const [error, setError] = createSignal<string | null>(null);
-
-    watch(() => [params.gameCode], () => {
-        if (!params.gameCode) return;
-        const viewer = createViewer();
-        const fail = () => setError("Nie można oglądać tego stołu.");
-        viewer.on("PublicSpectatorUpdate", (ctx: AdminSpectatorContext) => setSpectatorCtx(ctx));
-        // Also after a lost connection: the server knows us by a new id then.
-        watch(() => [viewer.connectionId], () => {
-            if (viewer.connectionId) viewer.invoke("WatchGame", params.gameCode).catch(() => {
-                if (viewer.state === "Connected") fail();
-            });
-        });
-
-        let left = false;
-        viewer.start().catch(() => left || fail());
-        onCleanup(() => {
-            left = true;
-            void viewer.stop();
-        });
-    });
-
+    const { spectatorCtx, error, reconnecting } = useSpectator(() => params.gameCode);
     const gameCtx = () => spectatorCtx()?.gameCtx;
 
     const leader = createLeader(gameCtx);
@@ -45,6 +20,7 @@ const Watch = () => {
                 </A>
             </div>
 
+            {reconnecting() && !error() && <p class="text-center text-brass-light">Ponowne łączenie…</p>}
             {error() && (
                 <p class="text-wine-light text-center py-4">{error()}</p>
             )}

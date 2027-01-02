@@ -117,6 +117,7 @@ export class Connection {
     }
 
     private dropSocket() {
+        this.id[1](null);
         clearTimeout(this.silenceTimer);
         if (this.socket) {
             this.socket.onclose = this.socket.onmessage = null;

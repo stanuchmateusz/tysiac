@@ -9,7 +9,8 @@ import {
     getCookie,
     setCookie,
 } from "../utils/Cookies";
-import { FaEye, FaPlay, FaSignOutAlt, FaSync } from "../components/icons";
+import ActiveGames from "../components/ActiveGames";
+import { FaPlay, FaSignOutAlt, FaSync } from "../components/icons";
 import FloatingWindow from "../components/FloatingWindow";
 import AdminMatchStats, { formatMatchResult } from "../components/AdminMatchStats";
 import AdminLeaderboard from "../components/AdminLeaderboard";
@@ -21,16 +22,6 @@ const LOG_FILTERS = [
     { id: "unfinished", label: "Unfinished" },
     { id: "all", label: "All" },
 ] as const;
-
-const GAME_PHASES: Record<number, string> = {
-    0: "Start",
-    1: "Auction",
-    2: "Distribution",
-    3: "Playing",
-    4: "Game Over",
-    5: "Show Table",
-    6: "Increase Bet",
-};
 
 const Admin = () => {
     const navigate = useNavigate();
@@ -272,51 +263,10 @@ const Admin = () => {
             </section>
 
             <section class="panel p-5">
-                <h2 class="title text-xl text-ink mb-3">
-                    Active Games ({games().length})
-                </h2>
-                {games().length === 0 ? (
-                    <p class="text-ink-muted text-sm italic">No active games</p>
-                ) : (
-                    <div class="overflow-x-auto rounded border border-paper-edge">
-                        <table class="data-table text-left text-ink">
-                            <thead>
-                                <tr>
-                                    <th class="px-3 py-2">Code</th>
-                                    <th class="px-3 py-2">Phase</th>
-                                    <th class="px-3 py-2">Players</th>
-                                    <th class="px-3 py-2">Humans</th>
-                                    <th class="px-3 py-2">DC</th>
-                                    <th class="px-3 py-2">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {games().map((game) => (
-                                    <tr>
-                                        <td class="px-3 py-2 font-mono text-felt-600">{game.code}</td>
-                                        <td class="px-3 py-2">{GAME_PHASES[game.gamePhase] ?? game.gamePhase}</td>
-                                        <td class="px-3 py-2">
-                                            {game.playerCount}
-                                            <span class="text-ink-muted ml-1">
-                                                ({game.players.map((p) => p.nickname).join(", ")})
-                                            </span>
-                                        </td>
-                                        <td class="px-3 py-2">{game.humanCount}</td>
-                                        <td class="px-3 py-2">{game.disconnectedCount}</td>
-                                        <td class="px-3 py-2">
-                                            <A
-                                                href={`/sys/panel/spectate/${game.code}`}
-                                                class="link inline-flex items-center gap-1"
-                                            >
-                                                <FaEye /> Spectate
-                                            </A>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+                <ActiveGames games={games()} close={async game => {
+                    await AdminService.closeGame(token()!, game);
+                    await fetchData();
+                }} />
             </section>
 
             <section class="panel p-5">
