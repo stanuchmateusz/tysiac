@@ -1,7 +1,7 @@
-import { Index, Show } from "solid-js";
+import { For, Index, Show } from "solid-js";
 import type { Card, Player } from "../../pages/Models";
 import { dragged, useDropZone } from "../../utils/drag";
-import { cardSize } from "../CardComponent";
+import CardComponent, { cardSize, SMALL_CARD_SIZE } from "../CardComponent";
 import Avatar from "../Avatar";
 import Kbd from "../Kbd";
 
@@ -9,7 +9,8 @@ export interface PlayerPositionProps {
     player: Player;
     position: string;
     cardCount?: number;
-    side: boolean;
+    cards?: Card[];
+    cardDirection?: "normal" | "left" | "right";
     highlightGold?: boolean;
     hasPassed?: boolean;
     isTakeWinner?: boolean;
@@ -28,9 +29,15 @@ const AREA: Record<string, string> = {
     xxxl: "min-w-[220px] min-h-[290px]",
 };
 
+const CARD_ROTATION = { normal: "", left: "rotate-[-90deg]", right: "rotate-[90deg]" };
+const ROW_DIRECTION = { normal: "gap-0.25", left: "flex-col-reverse", right: "flex-col" };
+
 const PlayerPosition = (props: PlayerPositionProps) => {
     const zone = useDropZone(() => !!props.isDropTargetActive, (card) => props.onDrop?.(card));
+    const direction = () => props.cardDirection ?? "normal";
 
+    // A quarter turn leaves the 14-unit layout height intact. Trim 2 units per edge to match the visible 10.
+    const backLayout = () => direction() === "normal" ? "" : `-my-2 ${CARD_ROTATION[direction()]}`;
 
     const infoClass = () => {
         if (props.highlightGold) return "bg-felt-950/85 text-brass-light border-brass shadow-[0_0_0_3px_rgba(201,164,92,0.25),0_0_18px_rgba(201,164,92,0.35)]";
@@ -63,15 +70,23 @@ const PlayerPosition = (props: PlayerPositionProps) => {
                     </Show>
                 </div>
             </div>
-            {/* The last back stays fully visible when a long hand needs to overlap. */}
-            <div class={`flex gap-0.25 w-max ${props.side ? "max-w-[22vw]" : "max-w-[80vw]"}`}>
-                <Index each={Array.from({ length: props.cardCount ?? 0 })}>
-                    {() => (
-                        <div class="w-10 min-w-0 last:shrink-0">
-                            <div class="card-back w-10 h-14" />
-                        </div>
-                    )}
-                </Index>
+            <div class={`flex ${ROW_DIRECTION[direction()]}`}>
+                <Show
+                    when={props.cards?.length}
+                    fallback={
+                        <Index each={Array.from({ length: props.cardCount ?? 0 })}>
+                            {() => <div class={`card-back w-10 h-14 ${backLayout()} transition-all duration-150`} />}
+                        </Index>
+                    }
+                >
+                    <For each={props.cards}>
+                        {(card) => (
+                            <div class={CARD_ROTATION[direction()]}>
+                                <CardComponent card={card} cardSizeRecord={SMALL_CARD_SIZE} />
+                            </div>
+                        )}
+                    </For>
+                </Show>
             </div>
             <Show when={dragged() && props.isDropTargetActive}>
                 <div class="absolute inset-0 flex items-end justify-center pb-2 text-paper text-xs font-semibold pointer-events-none bg-brass/10 rounded-xl">

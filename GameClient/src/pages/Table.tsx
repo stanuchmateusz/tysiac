@@ -39,9 +39,9 @@ const INCREASE_BET = 6;
 const MAX_BET = 400;
 const SUMMARY_SHOWN_FOR = 8000;
 
-const LEFT = "left-4 sm:left-6 top-1/2 -translate-y-1/2";
-const TOP = "top-4 sm:top-6 left-1/2 -translate-x-1/2";
-const RIGHT = "right-4 sm:right-6 top-1/2 -translate-y-1/2";
+const LEFT = { position: "left-4 sm:left-6 top-1/2 -translate-y-1/2", cardDirection: "left" } as const;
+const TOP = { position: "top-4 sm:top-6 left-1/2 -translate-x-1/2", cardDirection: "normal" } as const;
+const RIGHT = { position: "right-4 sm:right-6 top-1/2 -translate-y-1/2", cardDirection: "right" } as const;
 /** Where the other players sit, by how many there are. */
 const SEATS = [[], [TOP], [LEFT, RIGHT], [LEFT, TOP, RIGHT]];
 
@@ -385,8 +385,8 @@ const Table = () => {
                                             <Show when={seat()}>
                                                 <PlayerPosition
                                                     player={player()}
-                                                    position={seat()!}
-                                                    side={seat() !== TOP}
+                                                    position={seat()!.position}
+                                                    cardDirection={seat()!.cardDirection}
                                                     cardCount={userCtx()?.otherPlayersCards[index]}
                                                     highlightGold={gameCtx()?.currentPlayer?.connectionId === id()}
                                                     hasPassed={hasPassed(id())}
