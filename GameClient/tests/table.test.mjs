@@ -163,17 +163,47 @@ test("Idle lobby shows a specific expiry message", async t => {
     await page.getByText(/Pokój wygasł/).waitFor();
 });
 
-test("Live viewers hear every confirmed transfer and the next shuffle, respecting mute", async t => {
-    const { page, emit } = await open(t, "watch/ABC", () => {}, () => {
-        window.played = [];
-        const start = AudioBufferSourceNode.prototype.start;
-        AudioBufferSourceNode.prototype.start = function (...args) {
-            window.played.push(this.buffer.duration);
-            return start.apply(this, args);
-        };
-    });
-    const update = (gamePhase, counts) => emit("PublicSpectatorUpdate", {
+function recordEffects() {
+    window.played = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+        window.played.push(this.buffer.duration);
+        return start.apply(this, args);
+    };
+}
+
+test("Auction clicks follow actual bid changes with mouse and keyboard", async t => {
+    const { page, emit } = await open(t, "", () => {}, recordEffects);
+    emit("ReconnectState", "ABC");
+    await page.waitForURL(origin + "game/ABC");
+    await page.waitForLoadState("networkidle");
+    const update = gamePhase => emit("UpdateContext", {
         gameCtx: { ...gameCtx, gamePhase },
+        userCtx: {
+            me: players[0], otherPlayers: players.slice(1), otherPlayersCards: [5, 5, 5], hand: cards,
+            myTeam: 0, myTeamScore: [0], opponentScore: [0], otherPlayersScores: [[0], [0], [0]],
+            myTeamRoundScore: 0, opponentRoundScore: 0,
+        },
+    });
+    update(1);
+    await page.getByTitle("Podbij o 10").click();
+    await page.getByTitle("Obniż o 10").click();
+    await page.keyboard.press("ArrowLeft"); // Already at the minimum.
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => window.played.length >= 3);
+    update(6);
+    await page.getByText("Wygrałeś licytację").waitFor();
+    await page.getByTitle("Podbij o 10").click();
+    await page.waitForFunction(() => window.played.length >= 4);
+    const played = await page.evaluate(() => window.played);
+    assert.equal(played.length, 4);
+    assert(played.every(duration => duration > 0.4 && duration < 0.5));
+});
+
+test("Live viewers hear the same slide for transfers and plays, then shuffle, respecting mute", async t => {
+    const { page, emit } = await open(t, "watch/ABC", () => {}, recordEffects);
+    const update = (gamePhase, counts, cardsOnTable = []) => emit("PublicSpectatorUpdate", {
+        gameCtx: { ...gameCtx, gamePhase, cardsOnTable },
         players: players.map((player, i) => ({ player, team: i % 2, hand: [], handCount: counts[i] })),
     });
     update(2, [9, 5, 5, 5]);
@@ -183,15 +213,20 @@ test("Live viewers hear every confirmed transfer and the next shuffle, respectin
     update(2, [7, 6, 6, 5]);
     update(3, [6, 6, 6, 6]);
     await page.waitForFunction(() => window.played.length >= 3);
-    update(5, [0, 0, 0, 0]);
+    update(3, [5, 6, 6, 6], cards.slice(0, 1));
+    update(3, [5, 6, 6, 6], cards.slice(0, 1));
+    update(3, [5, 5, 6, 6], cards.slice(0, 2));
+    update(3, [5, 5, 5, 6], cards.slice(0, 3));
+    update(5, [5, 5, 5, 5], cards);
+    await page.waitForFunction(() => window.played.length >= 7);
     update(1, [5, 5, 5, 5]);
-    await page.waitForFunction(() => window.played.length >= 4);
+    await page.waitForFunction(() => window.played.length >= 8);
     await page.evaluate(() => { document.cookie = "soundMuted=true; path=/"; });
     update(2, [9, 5, 5, 5]);
     update(2, [8, 6, 5, 5]);
     await page.waitForFunction(() => document.querySelectorAll(".card-back").length === 24);
     const played = await page.evaluate(() => window.played);
-    assert.equal(played.length, 4);
-    assert(played.slice(0, 3).every(duration => duration > 0.15 && duration < 0.35));
-    assert(played[3] > 0.6);
+    assert.equal(played.length, 8);
+    assert(played.slice(0, 7).every(duration => duration === played[0] && duration < 0.35));
+    assert(played[7] > 0.6);
 });

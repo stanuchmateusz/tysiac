@@ -35,10 +35,6 @@ class Effect {
         return this.buffer;
     }
 
-    get isPlaying() {
-        return this.playing !== null;
-    }
-
     stop() {
         this.playing?.stop();
         this.playing = null;
@@ -67,7 +63,6 @@ class Effect {
 
 const bell = new Effect("bell.mp3");
 const click = new Effect("click.mp3");
-const placeCard = new Effect("place_card.mp3");
 const shuffle = new Effect("shuffle.mp3");
 const slide = new Effect("card_slide.mp3");
 const meld = new Effect("meld.mp3");
@@ -101,7 +96,7 @@ const startMusic = () => {
 const unlock = () => {
     if (!context) {
         context = new AudioContext();
-        for (const effect of [bell, click, placeCard, meld, shuffle, slide]) effect.load(context).catch(() => undefined);
+        for (const effect of [bell, click, meld, shuffle, slide]) effect.load(context).catch(() => undefined);
     }
     if (context.state !== "running") void context.resume().catch(() => undefined);
     startMusic();
@@ -132,9 +127,6 @@ const MusicService = {
         bell.play();
     },
     playClick: () => click.play(),
-    playPlaceCard() {
-        if (!placeCard.isPlaying) placeCard.play();
-    },
     playShuffle: () => shuffle.play(),
     playCardSlide: () => slide.play(),
     playMeld: () => meld.play(),

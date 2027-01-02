@@ -2,7 +2,7 @@ import { useRoomClosed } from "../services/roomClosed";
 import { useNavigate, useParams } from "@solidjs/router";
 import { batch, createEffect, createMemo, createSignal, Index, onCleanup, onMount, Show } from "solid-js";
 import GameService from "../services/GameService";
-import { createDealSounds } from "../services/dealSounds";
+import { createCardSounds } from "../services/cardSounds";
 import MusicService from "../services/MusicService";
 import type { Card, RematchVoteState, RoundSummary, UpdateContext } from "./Models";
 import { cardSortCookieName, getCookie } from "../utils/Cookies";
@@ -81,10 +81,10 @@ const Table = () => {
         }
         const close = listenForClosure(connection);
         let summaryTimer: ReturnType<typeof setTimeout> | undefined;
-        const dealSounds = createDealSounds();
+        const cardSounds = createCardSounds();
         const handlers = {
             UpdateContext: (next: UpdateContext) => {
-                dealSounds(connection.connectionId, next.gameCtx.gamePhase, [
+                cardSounds(connection.connectionId, next.gameCtx, [
                     next.userCtx.hand.length, ...next.userCtx.otherPlayersCards,
                 ]);
                 next.userCtx.hand = sameCards(next.userCtx.hand);
@@ -149,10 +149,21 @@ const Table = () => {
     const [bet, setBet] = createSignal(110);
     watch(() => [minBet()], () => setBet(minBet()));
 
-    const raise = () => setBet((current) => Math.min(MAX_BET, current + 10));
-    const lower = () => setBet((current) => Math.max(minBet(), current - 10));
-    const pass = () => send("PassBid", "Nie udało się przekazać zakładu. Spróbuj ponownie.");
-    const accept = () => send("PlaceBid", "Nie udało się zaakceptować zakładu. Spróbuj ponownie.", bet());
+    const changeBet = (next: number) => {
+        if (next < minBet() || next > MAX_BET) return;
+        setBet(next);
+        MusicService.playClick();
+    };
+    const raise = () => changeBet(bet() + 10);
+    const lower = () => changeBet(bet() - 10);
+    const pass = () => {
+        MusicService.playClick();
+        return send("PassBid", "Nie udało się przekazać zakładu. Spróbuj ponownie.");
+    };
+    const accept = () => {
+        MusicService.playClick();
+        return send("PlaceBid", "Nie udało się zaakceptować zakładu. Spróbuj ponownie.", bet());
+    };
 
     const leave = () => {
         GameService.connection?.invoke("LeaveGame", params.gameCode).catch(() => undefined);
@@ -174,7 +185,6 @@ const Table = () => {
         if (!canPlayNow(card)) return;
         rememberPlayed(card, from);
         void send("PlayCard", "Nie udało się zagrać kartą. Spróbuj ponownie.", card.shortName);
-        MusicService.playPlaceCard();
     };
 
     const canQueue = () => [PLAYING, SHOW_TABLE].includes(phase() ?? -1);
@@ -202,11 +212,6 @@ const Table = () => {
     // --- sounds and windows that follow the game ---
 
     createEffect(() => isMyTurn() && MusicService.playBell());
-    const cardsOnTable = createMemo(() => gameCtx()?.cardsOnTable.map((card) => card.shortName).join());
-    watch(() => [cardsOnTable()], () => {
-        if (cardsOnTable()) MusicService.playPlaceCard();
-    });
-
     watch(() => [phase()], () => {
         if (phase() === DISTRIBUTION) setPlayersGivenCard([]);
         if (phase() === GAME_OVER) setShowEndGameModal(true);

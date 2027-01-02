@@ -1,7 +1,7 @@
 import { createSignal, onCleanup } from "solid-js";
 import { useNavigate } from "@solidjs/router";
 import { watch } from "../utils/watch";
-import { createDealSounds } from "./dealSounds";
+import { createCardSounds } from "./cardSounds";
 import { createViewer } from "./viewer";
 import { useRoomClosed } from "./roomClosed";
 import { getCookie, adminTokenCookieName } from "../utils/Cookies";
@@ -24,7 +24,7 @@ export function useSpectator(code: () => string, admin = false) {
         setHistory([]);
         setReconnecting(false);
         const viewer = createViewer();
-        const dealSounds = createDealSounds();
+        const cardSounds = createCardSounds();
         const close = listen(viewer);
         let left = false;
         const fail = (failure: Error) => {
@@ -42,7 +42,7 @@ export function useSpectator(code: () => string, admin = false) {
             });
         }
         viewer.on(admin ? "AdminSpectatorUpdate" : "PublicSpectatorUpdate", (ctx: AdminSpectatorContext) => {
-            dealSounds(viewer.connectionId, ctx.gameCtx.gamePhase, ctx.players.map(p => p.handCount ?? p.hand.length));
+            cardSounds(viewer.connectionId, ctx.gameCtx, ctx.players.map(p => p.handCount ?? p.hand.length));
             setContext(ctx);
             setReconnecting(false);
             setError("");
