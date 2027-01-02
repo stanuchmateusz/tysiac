@@ -36,7 +36,7 @@ const Watch = () => {
     const leader = createLeader(gameCtx);
 
     return (
-        <div class="h-screen w-full flex flex-col p-2 sm:p-3 gap-2 sm:gap-3">
+        <div class="h-dvh w-full flex flex-col p-2 sm:p-3 gap-2 sm:gap-3">
             <div class="hud px-4 py-2 text-center text-sm font-medium text-brass-light">
                 Oglądasz stół <span class="font-mono">{params.gameCode}</span>
                 <span class="ml-3 text-paper/70">karty graczy są zakryte</span>
@@ -50,7 +50,7 @@ const Watch = () => {
             )}
 
             {!spectatorCtx() && !error() && (
-                <p class="text-paper/70 text-center py-8">Łączenie...</p>
+                <p class="text-paper/70 text-center py-8">Łączenie…</p>
             )}
 
             {spectatorCtx() && gameCtx() && (

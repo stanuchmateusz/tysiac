@@ -9,9 +9,10 @@ type TableCardsProps = {
     playerOrder: string[];
     /** Who played the first card of the trick. */
     leaderId: string | null;
+    compact?: boolean;
 };
 
-const SLOTS: Record<number, string[]> = {
+export const SLOTS: Record<number, string[]> = {
     2: ["bottom", "top"],
     3: ["bottom", "left", "right"],
     4: ["bottom", "left", "top", "right"],
@@ -34,12 +35,14 @@ const TableCards = (props: TableCardsProps) => {
         // Joined in the middle of a trick: count back from the player to move.
         const count = props.playerOrder.length;
         const current = props.playerOrder.indexOf(ctx.currentPlayer?.connectionId);
+        // During ShowTable the turn queue still points to the last player to throw.
+        if (ctx.gamePhase === 5 && current !== -1) return (current + 1) % count;
         return ctx.gamePhase === 3 && current !== -1 ? (current - ctx.cardsOnTable.length + count) % count : 0;
     };
 
     const place = (index: number): [x: number, y: number, rotation: number] => {
         const slots = SLOTS[props.playerOrder.length] ?? SLOTS[4];
-        const distance = 90 + (ADDITIONAL_OFFSET[cardSize()] ?? 0);
+        const distance = 90 + (props.compact ? 0 : ADDITIONAL_OFFSET[cardSize()] ?? 0);
         const places: Record<string, [x: number, y: number, rotation: number]> = {
             bottom: [0, distance, 0],
             left: [-distance, 0, 90],

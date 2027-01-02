@@ -1,0 +1,86 @@
+.spectator-table {
+    container-type: inline-size;
+    min-height: 340px;
+}
+
+.spectator-seat {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    gap: 5px;
+    cursor: pointer;
+    border-radius: 12px;
+    --width: min(42px, 8 * var(--cw), 9 * var(--ch));
+}
+
+.spectator-seat:is(:hover, :focus-visible) > :first-child {
+    outline: 2px solid var(--color-brass-light);
+    outline-offset: 2px;
+}
+
+.spectator-seat[data-position="bottom"] {
+    bottom: 2%;
+    left: 50%;
+    transform: translateX(-50%);
+    --width: min(82px, 12 * var(--cw), 14 * var(--ch));
+}
+
+.spectator-seat[data-position="top"] {
+    top: 2%;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.spectator-hand {
+    display: flex;
+    justify-content: center;
+}
+
+.spectator-hand > *, .spectator-musik img {
+    width: var(--width);
+    height: calc(var(--width) * 1.42);
+    flex-shrink: 0;
+}
+
+.spectator-hand > * + * {
+    margin-left: calc(-0.4 * var(--width));
+}
+
+.spectator-seat:is([data-position="left"], [data-position="right"]) {
+    top: 50%;
+    transform: translateY(-50%);
+    --width: min(54px, 10 * var(--cw), 8 * var(--ch));
+}
+
+.spectator-seat[data-position="left"] { left: 2%; }
+.spectator-seat[data-position="right"] { right: 2%; }
+
+.spectator-seat:is([data-position="left"], [data-position="right"]) .spectator-hand {
+    flex-direction: column;
+}
+
+.spectator-seat:is([data-position="left"], [data-position="right"]) .spectator-hand > * + * {
+    margin-left: 0;
+    margin-top: calc(-1 * var(--width));
+}
+
+.spectator-musik { --width: min(38px, 6 * var(--cw), 10 * var(--ch)); }
+.spectator-trick img { width: 64px; height: 92px; }
+.spectator-trick {
+    scale: var(--trick-scale);
+    translate: 0 -3%;
+}
+
+@container (width < 620px) {
+    .spectator-seat > :first-child {
+        flex-direction: column;
+        font-size: 12px;
+        gap: 0;
+        padding: 3px 6px;
+        border-radius: 10px;
+    }
+    .spectator-seat .avatar { display: none; }
+    .spectator-seat > :first-child > .truncate { max-width: 16vw; }
+    .spectator-musik > div { flex-direction: column; }
+}

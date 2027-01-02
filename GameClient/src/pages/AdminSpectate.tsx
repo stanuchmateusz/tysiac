@@ -34,7 +34,7 @@ const AdminSpectate = () => {
                 AdminService.onSpectatorUpdate(handleUpdate);
                 await AdminService.spectateGame(token, params.gameCode);
             } catch {
-                setError("Failed to connect as spectator");
+                setError("Nie udało się połączyć ze stołem.");
             }
         };
 
@@ -51,11 +51,11 @@ const AdminSpectate = () => {
     const leader = createLeader(gameCtx);
 
     return (
-        <div class="h-screen w-full flex flex-col p-2 sm:p-3 gap-2 sm:gap-3">
+        <div class="h-dvh w-full flex flex-col p-2 sm:p-3 gap-2 sm:gap-3">
             <div class="hud px-4 py-2 text-center text-sm font-medium text-brass-light">
-                Admin spectate (hidden) — <span class="font-mono">{params.gameCode}</span>
+                Ukryty podgląd · Stół <span class="font-mono">{params.gameCode}</span>
                 <A href="/sys/panel" class="ml-4 text-paper underline underline-offset-2 hover:text-brass-light">
-                    Back to panel
+                    Wróć do panelu
                 </A>
             </div>
 
@@ -64,7 +64,7 @@ const AdminSpectate = () => {
             )}
 
             {!spectatorCtx() && !error() && (
-                <p class="text-paper/70 text-center py-8">Connecting...</p>
+                <p class="text-paper/70 text-center py-8">Łączenie…</p>
             )}
 
             {spectatorCtx() && gameCtx() && (
